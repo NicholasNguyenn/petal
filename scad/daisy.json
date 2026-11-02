@@ -1,0 +1,20 @@
+{
+  "species": "daisy",
+  "version": 1,
+  "scad": "daisy.scad",
+  "params": {"bloom_d": 60},
+  "default_color": "white",
+  "parts": {
+    "stem":   {"color": "green"},
+    "leaf":   {"color": "green"},
+    "petals": {"color": "$requested"},
+    "center": {"color": "yellow"}
+  },
+  "assembly": [
+    {"id": "stem1",  "part": "stem"},
+    {"id": "leaf1",  "part": "leaf",   "attach": ["stem1.top", "bottom"]},
+    {"id": "stem2",  "part": "stem",   "attach": ["leaf1.top", "bottom"]},
+    {"id": "head",   "part": "petals", "attach": ["stem2.top", "back"]},
+    {"id": "eye",    "part": "center", "attach": ["head.front", "back"]}
+  ]
+}

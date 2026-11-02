@@ -1,0 +1,8 @@
+{
+  "name": "ASSUMED generic FDM printer, 0.4 mm nozzle, PLA",
+  "validated": false,
+  "notes": "Placeholder until a real printer is chosen. socket_clearance_mm is a radial gap per side; calibrate it with scad/coupon.scad.",
+  "build_volume_mm": [220, 220, 250],
+  "socket_clearance_mm": 0.15,
+  "min_wall_mm": 1.2
+}
