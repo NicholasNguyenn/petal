@@ -158,7 +158,7 @@ def load_stl(path):
 
 def mesh_stats(tris):
     """Closed + consistently oriented, number of separate bodies, signed volume, bbox."""
-    v, f = np.unique(tris.reshape(-1, 3).round(4), axis=0, return_inverse=True)
+    v, f = np.unique(tris.reshape(-1, 3).round(5), axis=0, return_inverse=True)  # 0.01 um: coarser welding fakes holes at tiny features
     f = f.reshape(-1, 3)
     n = len(v)
     a, b = f.ravel(), np.roll(f, -1, axis=1).ravel()

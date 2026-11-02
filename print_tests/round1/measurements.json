@@ -1,0 +1,98 @@
+[
+ {
+  "piece": "daisy_petal_lying",
+  "errors": [],
+  "warnings": [
+   "244.5 mm2 of unsupported overhang; needs supports or reorientation"
+  ],
+  "size_mm": [
+   27.8,
+   12.5,
+   4.5
+  ],
+  "solid_g_max": 0.5,
+  "overhang_mm2": 244.5,
+  "thin_p5_mm": 0.71,
+  "closed": true,
+  "bodies": 1
+ },
+ {
+  "piece": "daisy_petal_standing",
+  "errors": [],
+  "warnings": [],
+  "size_mm": [
+   8.0,
+   12.5,
+   28.3
+  ],
+  "solid_g_max": 0.6,
+  "overhang_mm2": 0.0,
+  "thin_p5_mm": 0.97,
+  "closed": true,
+  "bodies": 1
+ },
+ {
+  "piece": "daisy_ring_flat",
+  "errors": [],
+  "warnings": [],
+  "size_mm": [
+   66.8,
+   67.3,
+   3.4
+  ],
+  "solid_g_max": 9.2,
+  "overhang_mm2": 0.0,
+  "thin_p5_mm": 2.13,
+  "closed": true,
+  "bodies": 1
+ },
+ {
+  "piece": "daisy_center",
+  "errors": [],
+  "warnings": [],
+  "size_mm": [
+   17.2,
+   17.4,
+   6.5
+  ],
+  "solid_g_max": 1.2,
+  "overhang_mm2": 9.6,
+  "thin_p5_mm": 1.73,
+  "closed": true,
+  "bodies": 1
+ },
+ {
+  "piece": "rose_ring",
+  "errors": [],
+  "warnings": [
+   "28.5 mm2 of unsupported overhang; needs supports or reorientation"
+  ],
+  "size_mm": [
+   40.7,
+   42.2,
+   23.3
+  ],
+  "solid_g_max": 5.7,
+  "overhang_mm2": 28.5,
+  "thin_p5_mm": 0.33,
+  "closed": true,
+  "bodies": 1
+ },
+ {
+  "piece": "tulip_ring",
+  "errors": [],
+  "warnings": [
+   "59.2 mm2 of unsupported overhang; needs supports or reorientation"
+  ],
+  "size_mm": [
+   28.6,
+   31.0,
+   46.9
+  ],
+  "solid_g_max": 8.2,
+  "overhang_mm2": 59.2,
+  "thin_p5_mm": 0.66,
+  "closed": true,
+  "bodies": 1
+ }
+]

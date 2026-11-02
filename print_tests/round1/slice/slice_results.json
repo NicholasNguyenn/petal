@@ -1,0 +1,44 @@
+[
+ {
+  "piece": "daisy_center",
+  "exit": 0,
+  "prediction": "290",
+  "weight": "0.86",
+  "warnings": []
+ },
+ {
+  "piece": "daisy_petal_lying",
+  "exit": 0,
+  "prediction": "192",
+  "weight": "0.59",
+  "warnings": []
+ },
+ {
+  "piece": "daisy_petal_standing",
+  "exit": 0,
+  "prediction": "419",
+  "weight": "0.73",
+  "warnings": []
+ },
+ {
+  "piece": "daisy_ring_flat",
+  "exit": 0,
+  "prediction": "1150",
+  "weight": "7.75",
+  "warnings": []
+ },
+ {
+  "piece": "rose_ring",
+  "exit": 0,
+  "prediction": "945",
+  "weight": "5.25",
+  "warnings": []
+ },
+ {
+  "piece": "tulip_ring",
+  "exit": 0,
+  "prediction": "1511",
+  "weight": "7.71",
+  "warnings": []
+ }
+]

@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Petal Look Study</title>
+<style>
+  :root { --bg: #f6f1ea; --ink: #2e2a26; --muted: #6f675e; --panel: #fffdfaee; --line: #e3dbd0; --accent: #a92c46; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 15px/1.4 system-ui, sans-serif; overflow: hidden; }
+  canvas { display: block; touch-action: none; }
+  #ui { position: fixed; left: 16px; top: 16px; width: min(280px, calc(100vw - 32px)); box-sizing: border-box; padding: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+  h1 { margin: 0 0 2px; font-size: 17px; }
+  p { margin: 0 0 10px; color: var(--muted); font-size: 13px; }
+  .row { display: flex; gap: 6px; margin-bottom: 12px; }
+  button { flex: 1; min-height: 36px; font: inherit; color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 7px; cursor: pointer; }
+  button[aria-pressed="true"] { color: #fff; background: var(--accent); border-color: var(--accent); }
+  label { display: block; font-size: 13px; }
+  input[type=range] { width: 100%; accent-color: var(--accent); margin: 4px 0 8px; }
+  #count { font-weight: 600; color: var(--ink); }
+</style>
+</head>
+<body>
+<div id="ui">
+  <h1>Petal look study</h1>
+  <p>Drag to rotate, scroll to zoom. Looks only: not print-checked.</p>
+  <div class="row">
+    <button id="bouquet" aria-pressed="true">Bouquet</button>
+    <button id="lineup" aria-pressed="false">Flowers</button>
+  </div>
+  <label for="apart">Pull the pieces apart</label>
+  <input id="apart" type="range" min="0" max="1" step="0.01" value="0">
+  <p style="margin:0"><span id="count"></span> shown, before connectors</p>
+</div>
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const TAU = Math.PI * 2, deg = d => d * Math.PI / 180;
+const FLOOR = -85;
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.95;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#f6f1ea');
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(renderer), 0.04).texture;
+
+const key = new THREE.DirectionalLight('#fff3e4', 1.5);
+key.position.set(140, 300, 190);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+Object.assign(key.shadow.camera, { left: -260, right: 260, top: 300, bottom: -260, near: 10, far: 900 });
+key.shadow.bias = -0.0004;
+key.shadow.normalBias = 0.6;
+scene.add(key);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(1600, 48), new THREE.ShadowMaterial({ opacity: 0.16 }));
+floor.rotation.x = -Math.PI / 2;
+floor.position.y = FLOOR;
+floor.receiveShadow = true;
+scene.add(floor);
+
+const camera = new THREE.PerspectiveCamera(30, 1, 1, 4000);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.autoRotate = true;
+controls.autoRotateSpeed = 0.7;
+renderer.domElement.addEventListener('pointerdown', () => { controls.autoRotate = false; });
+
+const mats = new Map();
+function plastic(color, roughness = 0.46) {
+  const k = color + roughness;
+  if (!mats.has(k)) mats.set(k, new THREE.MeshPhysicalMaterial({
+    color, roughness, clearcoat: 0.3, clearcoatRoughness: 0.4, envMapIntensity: 0.75,
+    emissive: color, emissiveIntensity: 0.05, side: THREE.DoubleSide }));
+  return mats.get(k);
+}
+
+// One printed piece: a closed, thick, curved petal. Local +x runs base to tip; +z is the inner face.
+const geos = new Map();
+function petalGeo(p) {
+  const k = JSON.stringify(p);
+  if (geos.has(k)) return geos.get(k);
+  const { len, width, cup = 0.4, curl = 0, tip = 0, pointed = false, wave = 0, thick = 2.2 } = p;
+  const nu = 30, nv = 14, pos = [], idx = [];
+  const point = (u, v, under) => {
+    const s = pointed ? Math.pow(Math.sin(Math.PI * Math.pow(u, 0.86)), 0.78)
+                      : Math.pow(Math.sin(Math.PI * Math.pow(u, 1.55)), 0.58);
+    const w = Math.max(width / 2 * s, 0.05);
+    let z = cup * v * v * w + curl * len * u * u - tip * len * Math.pow(u, 5) + wave * Math.sin(v * 7.5) * u * u;
+    if (under) z -= thick * (0.6 + 0.4 * (1 - u)) * Math.sqrt(1 - 0.86 * v * v);
+    return [len * u * (1 - 0.25 * Math.abs(curl) * u), v * w, z];
+  };
+  for (const under of [false, true])
+    for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) pos.push(...point(i / nu, j / nv * 2 - 1, under));
+  const n = (nu + 1) * (nv + 1), id = (i, j, under) => i * (nv + 1) + j + (under ? n : 0);
+  const quad = (a, b, c, d) => idx.push(a, b, c, a, c, d);
+  for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
+    quad(id(i, j), id(i + 1, j), id(i + 1, j + 1), id(i, j + 1));
+    quad(id(i, j, 1), id(i, j + 1, 1), id(i + 1, j + 1, 1), id(i + 1, j, 1));
+  }
+  for (let i = 0; i < nu; i++) {
+    quad(id(i, 0), id(i, 0, 1), id(i + 1, 0, 1), id(i + 1, 0));
+    quad(id(i, nv), id(i + 1, nv), id(i + 1, nv, 1), id(i, nv, 1));
+  }
+  for (let j = 0; j < nv; j++) {
+    quad(id(0, j), id(0, j + 1), id(0, j + 1, 1), id(0, j, 1));
+    quad(id(nu, j), id(nu, j, 1), id(nu, j + 1, 1), id(nu, j + 1));
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  geos.set(k, g);
+  return g;
+}
+
+function shadowed(m) { m.castShadow = true; m.receiveShadow = true; return m; }
+const sphere = new THREE.SphereGeometry(1, 32, 22);
+
+class Set3D {
+  constructor() { this.root = new THREE.Group(); this.root.rotation.x = -Math.PI / 2; this.movers = []; this.pieces = 0; scene.add(this.root); }
+  piece(m, dir) {
+    this.pieces++;
+    if (dir) { m.userData.base = m.position.clone(); m.userData.dir = dir; this.movers.push(m); }
+    return m;
+  }
+  flower(spec) {
+    const g = new THREE.Group();
+    for (const t of spec.tiers) for (let i = 0; i < t.n; i++) {
+      const holder = new THREE.Group();
+      holder.rotation.z = (i / t.n) * TAU + deg(t.phase || 0);
+      const m = shadowed(new THREE.Mesh(petalGeo(t.petal), plastic(t.color)));
+      m.position.set(t.r, 0, t.h);
+      m.rotation.y = -deg(t.tilt);
+      this.piece(m, new THREE.Vector3(Math.cos(deg(t.tilt)), 0, Math.sin(deg(t.tilt))));
+      holder.add(m);
+      g.add(holder);
+    }
+    if (spec.center) {
+      const c = spec.center(this);
+      this.piece(c, new THREE.Vector3(0, 0, 1));
+      g.add(c);
+    }
+    return g;
+  }
+  stem(points, r = 2.8) {
+    const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)));
+    this.root.add(shadowed(new THREE.Mesh(new THREE.TubeGeometry(curve, 48, r, 12), plastic('#3f7a4e', 0.5))));
+    this.pieces++;
+    return curve;
+  }
+  place(curve, spec, scale, aim) {
+    const g = this.flower(spec);
+    g.scale.setScalar(scale);
+    g.position.copy(curve.getPoint(1));
+    const d = (aim || curve.getTangent(1)).clone().normalize();
+    g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d);
+    this.root.add(g);
+  }
+  leaf(curve, t, azimuth, len = 62, width = 17, color = '#4d8f58') {
+    const p = curve.getPoint(t), tan = curve.getTangent(t);
+    const x = new THREE.Vector3(Math.cos(azimuth), Math.sin(azimuth), 0).multiplyScalar(0.85).addScaledVector(tan, 0.55).normalize();
+    const up = new THREE.Vector3(0, 0, 1);
+    const z = up.clone().addScaledVector(x, -x.dot(up)).normalize();
+    const y = z.clone().cross(x);
+    const m = shadowed(new THREE.Mesh(petalGeo({ len, width, cup: 0.42, curl: -0.1, pointed: true, thick: 2 }), plastic(color)));
+    m.position.copy(p);
+    m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+    this.piece(m, x.clone());
+    this.root.add(m);
+  }
+  lavender(curve) {
+    const g = new THREE.Group(), n = 34;
+    for (let k = 0; k < n; k++) {
+      const t = 0.6 + 0.4 * k / (n - 1);
+      const b = shadowed(new THREE.Mesh(sphere, plastic(k % 3 ? '#8b77c9' : '#a896dc')));
+      const a = k * 2.39996, r = 4.2 * (1 - 0.65 * k / n);
+      const p = curve.getPoint(t);
+      b.position.set(p.x + r * Math.cos(a), p.y + r * Math.sin(a), p.z);
+      b.scale.set(2.8, 2.8, 4);
+      g.add(b);
+    }
+    this.root.add(g);
+    this.pieces++;
+  }
+}
+
+const sepals = { n: 5, r: 2, h: -2, tilt: -28, color: '#4d8f58', petal: { len: 13, width: 7, cup: 0.2, pointed: true, thick: 1.8 } };
+const rose = (a, b, c, d, e) => ({ tiers: [ sepals,
+  { n: 5, r: 7, h: -2, tilt: 26, phase: 0, color: a, petal: { len: 28, width: 29, cup: 0.42, curl: 0.05, tip: 0.2, wave: 0.8 } },
+  { n: 5, r: 6, h: 0, tilt: 46, phase: 36, color: b, petal: { len: 25, width: 27, cup: 0.55, tip: 0.13, wave: 0.6 } },
+  { n: 5, r: 5, h: 2, tilt: 62, phase: 12, color: c, petal: { len: 22, width: 24, cup: 0.7, tip: 0.08 } },
+  { n: 4, r: 3.8, h: 3, tilt: 74, phase: 50, color: d, petal: { len: 19, width: 21, cup: 0.9, curl: 0.04 } },
+  { n: 3, r: 2.2, h: 4, tilt: 84, phase: 20, color: e, petal: { len: 16, width: 17, cup: 1.1, curl: 0.08 } },
+] });
+const dahlia = (cs) => ({ tiers: [ sepals,
+  ...[[13, 8, -1, 6, 31, 12], [13, 7, 1, 22, 28, 11.5], [11, 6, 3, 38, 24, 11], [9, 5, 5, 54, 20, 10], [7, 3.5, 6, 70, 15, 8.5]].map(([n, r, h, tilt, len, width], i) =>
+    ({ n, r, h, tilt, phase: i * 14, color: cs[i], petal: { len, width: width * 1.2, cup: 0.72, pointed: true, curl: 0.04, thick: 2 } })),
+] });
+const tulip = (outer, inner) => ({ tiers: [
+  { n: 3, r: 5, h: -1, tilt: 72, phase: 0, color: outer, petal: { len: 46, width: 31, cup: 0.8, curl: 0.09, tip: -0.05, pointed: true, thick: 2.4 } },
+  { n: 3, r: 4, h: 0, tilt: 79, phase: 60, color: inner, petal: { len: 44, width: 29, cup: 0.9, curl: 0.07, pointed: true, thick: 2.4 } },
+] });
+const daisyCenter = () => {
+  const g = new THREE.Group();
+  const dome = shadowed(new THREE.Mesh(sphere, plastic('#efb51f')));
+  dome.scale.set(8.5, 8.5, 5.5);
+  g.add(dome);
+  const dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.95, 10, 8), plastic('#d98d12'), 72);
+  const m = new THREE.Matrix4();
+  for (let i = 0; i < 72; i++) {
+    const r = 8.1 * Math.sqrt((i + 0.5) / 72), a = i * 2.39996;
+    m.setPosition(r * Math.cos(a), r * Math.sin(a), 5.5 * Math.sqrt(Math.max(0, 1 - (r / 8.5) ** 2)) + 0.1);
+    dots.setMatrixAt(i, m);
+  }
+  dots.castShadow = true;
+  g.add(dots);
+  return g;
+};
+const daisy = (color) => ({ tiers: [ sepals,
+  { n: 13, r: 6, h: -0.5, tilt: 4, color, petal: { len: 28, width: 12.5, cup: 0.3, curl: 0.03, tip: 0.08, thick: 2 } },
+  { n: 13, r: 6, h: 1.2, tilt: 14, phase: 13.8, color, petal: { len: 25, width: 12, cup: 0.32, curl: 0.03, tip: 0.07, thick: 2 } },
+], center: daisyCenter });
+
+const SPECS = {
+  deepRose: rose('#a51632', '#b91e3b', '#c92a46', '#d73a53', '#e04c62'),
+  blushRose: rose('#eba6ad', '#efb2b6', '#f2bcbd', '#f4c7c4', '#f6d2cc'),
+  dahlia: dahlia(['#ef8f62', '#f29b6c', '#f5a97a', '#f7b88b', '#f8c8a0']),
+  tulip: tulip('#ea6f8f', '#f28ea6'),
+  creamTulip: tulip('#f7e6bd', '#f9eecd'),
+  daisy: daisy('#fbf8f0'),
+};
+
+function makeBouquet() {
+  const s = new Set3D();
+  const vaseProfile = new THREE.SplineCurve([[0, -85], [28, -85], [36, -80], [47, -52], [44, -28], [30, -11], [26, -3], [30, 2], [33, 5]].map(p => new THREE.Vector2(...p))).getPoints(70);
+  const vase = shadowed(new THREE.Mesh(new THREE.LatheGeometry(vaseProfile, 72), plastic('#7f9fb2', 0.32)));
+  vase.rotation.x = Math.PI / 2;
+  s.root.add(vase);
+  s.pieces++;
+  const blooms = [
+    ['deepRose', 2, -14, 158, 1.22], ['blushRose', -54, -30, 124, 1.08], ['blushRose', 60, -30, 118, 1.02],
+    ['deepRose', 40, 42, 150, 1], ['dahlia', -8, -68, 110, 1.08], ['dahlia', -44, 36, 156, 1],
+    ['tulip', 92, 18, 128, 0.84], ['creamTulip', 8, 58, 174, 0.84], ['tulip', -98, -2, 108, 0.84],
+    ['daisy', 44, -78, 92, 0.86], ['daisy', -62, -76, 88, 0.8], ['daisy', -24, 84, 118, 0.84], ['daisy', 88, -48, 86, 0.76],
+  ];
+  blooms.forEach(([kind, x0, y0, z0, scale0], i) => {
+    const a = i * 2.39996, x = x0 * 1.22, y = y0 * 1.22, z = z0 * 0.92, scale = scale0 * 1.16;
+    const c = s.stem([[3 * Math.cos(a), 3 * Math.sin(a), -68], [x * 0.09, y * 0.09, 8], [x * 0.58, y * 0.58, z * 0.62], [x, y, z]]);
+    s.place(c, SPECS[kind], scale, new THREE.Vector3(x * 1.5, y * 1.5, z * 0.8).normalize());
+    s.leaf(c, 0.5, Math.atan2(y, x) + (i % 2 ? 0.8 : -0.8), 58, 18, i % 2 ? '#4d8f58' : '#5e9d67');
+  });
+  [[-76, 54, 196], [76, 60, 196], [-18, 30, 222], [106, -30, 150], [-112, -38, 150]].forEach(([x, y, z], i) => {
+    const c = s.stem([[2 * Math.cos(i), 2 * Math.sin(i), -68], [x * 0.08, y * 0.08, 10], [x * 0.55, y * 0.55, z * 0.52], [x, y, z * 0.86]], 1.8);
+    s.lavender(c);
+  });
+  for (let i = 0; i < 8; i++) {
+    const a = i / 8 * TAU;
+    const c = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, -20), new THREE.Vector3(14 * Math.cos(a), 14 * Math.sin(a), 8)]);
+    s.leaf(c, 1, a, 88, 25, i % 2 ? '#4d8f58' : '#5e9d67');
+  }
+  return s;
+}
+
+function makeLineup() {
+  const s = new Set3D();
+  ['deepRose', 'dahlia', 'tulip', 'daisy'].forEach((kind, i) => {
+    const x = (i - 1.5) * 100;
+    const c = s.stem([[x, 0, FLOOR], [x + 3, 0, -25], [x - 2, -3, 5], [x, -10, 34]], 3);
+    s.place(c, SPECS[kind], 1.25, new THREE.Vector3(0, kind === 'tulip' ? -0.15 : -0.68, 1).normalize());
+    s.leaf(c, 0.3, i % 2 ? 0.4 : Math.PI - 0.4, 58, 16);
+  });
+  return s;
+}
+
+const sets = { bouquet: makeBouquet(), lineup: makeLineup() };
+const views = { bouquet: { pos: [40, 130, 720], target: [-10, 56, 0] }, lineup: { pos: [-40, 70, 640], target: [-40, 12, 0] } };
+let current = 'bouquet';
+const apart = document.getElementById('apart'), count = document.getElementById('count');
+function applyApart() {
+  for (const m of sets[current].movers) m.position.copy(m.userData.base).addScaledVector(m.userData.dir, apart.value * 26);
+}
+function show(name) {
+  current = name;
+  for (const k in sets) {
+    sets[k].root.visible = k === name;
+    document.getElementById(k).setAttribute('aria-pressed', k === name);
+  }
+  camera.position.set(...views[name].pos);
+  controls.target.set(...views[name].target);
+  count.textContent = sets[name].pieces + ' pieces';
+  applyApart();
+}
+for (const k in sets) document.getElementById(k).addEventListener('click', () => show(k));
+apart.addEventListener('input', applyApart);
+show(location.hash === '#lineup' ? 'lineup' : 'bouquet');
+
+function resize() {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+</script>
+</body>
+</html>
