@@ -4,11 +4,15 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>A card for you · Petal</title>
-<meta name="description" content="A personal card and flowers.">
+<meta name="description" content="Open a personal card and a bouquet of flowers.">
+<meta name="theme-color" content="#0f4a3b">
+<meta property="og:title" content="A card for you · Petal"><meta property="og:description" content="Open a personal card and a bouquet of flowers."><meta property="og:type" content="website">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Figtree:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="receive.css">
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
 </head>
 <body data-phase="loading">
 <main id="experience" aria-label="A card and flowers">
@@ -19,7 +23,7 @@
   <button id="skip" class="skip-control" type="button">Skip animation</button>
   <section class="personal-note" id="personal-note" hidden aria-labelledby="note-heading">
     <p id="note-heading" class="note-heading">Note</p><blockquote id="gift-note"></blockquote><p id="gift-signature"></p>
-    <div class="note-actions"><button id="keep" type="button">Save image</button><button id="replay" type="button">Replay</button></div>
+    <div class="note-actions"><button id="retry-gift" type="button" hidden>Retry flowers</button><button id="keep" type="button">Save image</button><button id="replay" type="button">Replay</button></div>
     <p class="keep-status" id="keep-status" role="status"></p>
   </section>
   <section id="gift-error" class="gift-error" hidden><h2>This card could not be opened.</h2><p id="gift-error-text"></p><a href="./">Back to Petal</a></section>
@@ -29,6 +33,7 @@
   <a id="edit-card" href="export.html?delivery=digital" aria-label="Back to card editor" hidden>←</a>
   <div class="quiet-controls"><button id="sound" type="button" aria-pressed="false" aria-label="Turn on sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 5-5 4H2v6h3l5 4zM15 8c3 2 3 6 0 8m3-11c5 4 5 10 0 14"/></svg><span class="sr">Sound off</span></button></div>
 </header>
+<noscript><p style="position:fixed;inset:30% 10% auto;text-align:center;z-index:20">Petal needs JavaScript to display and edit a bouquet. Enable it, then reload.</p></noscript>
 <script type="module" src="receive.js"></script>
 </body>
 </html>

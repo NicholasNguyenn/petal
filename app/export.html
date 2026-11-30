@@ -2,21 +2,25 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Export your bouquet · Petal</title>
+<title>Share your bouquet · Petal</title>
+<meta name="description" content="Create a personal digital gift or plan the colors, plates and parts for your 3D printer.">
+<meta name="theme-color" content="#0f4a3b">
+<meta property="og:title" content="Share your bouquet · Petal"><meta property="og:description" content="Create a personal digital gift or plan the colors, plates and parts for your 3D printer."><meta property="og:type" content="website">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Permanent+Marker&display=swap">
 <link rel="stylesheet" href="export.css">
 </head>
 <body>
-<header class="export-top"><a class="logo" href="./?resume=export">Petal</a><span>A little something, made by you.</span><a id="back-bouquet" class="back" href="./?resume=export">← Back to bouquet</a></header>
+<header class="export-top"><a class="logo" href="./?resume=export">Petal</a><a id="back-bouquet" class="back" href="./?resume=export">← Back to bouquet</a></header>
 <main>
   <section id="no-bouquet" class="empty" hidden><h1>Start with a few flowers.</h1><p>Make a bouquet first, then come back to choose how to share it.</p><a class="button primary" href="./">Make a bouquet</a></section>
   <div id="export-content" hidden>
     <section id="choose" aria-labelledby="choose-title">
-      <div class="intro"><p class="eyebrow">THE FINISHING TOUCH</p><h1 id="choose-title">A bouquet.<br>Two ways to give it.</h1><p>Keep the feeling. Choose the form.</p></div>
+      <div class="intro"><h1 id="choose-title">Share your bouquet</h1></div>
       <div class="delivery-options">
-        <button class="delivery-card digital" data-route="digital" type="button"><span class="option-art" aria-hidden="true"><svg viewBox="0 0 240 155"><rect x="45" y="32" width="150" height="103" rx="8" fill="#f8c4d6" transform="rotate(-8 120 84)"/><path d="M40 63h158v80H40z" fill="#fff8e8" stroke="#214d3b" stroke-width="2"/><path d="m40 65 79 56 79-56M40 143l57-47m101 47-57-47" fill="none" stroke="#214d3b" stroke-width="2"/><path d="M119 77c-30-17-22-35-10-34 7 0 10 7 10 7s7-14 17-6c11 9-2 24-17 33" fill="#dc729f"/></svg></span><span class="route-label">Digital delivery <span aria-hidden="true">↗</span></span><span class="option-copy">All the flowers. A few words from you.<br>A digital card to brighten someone’s day.</span><span class="tag">Personalize a card draft</span></button>
-        <button class="delivery-card print" data-route="print" type="button"><span class="option-art" aria-hidden="true"><svg viewBox="0 0 240 155"><path d="m43 111 80-27 78 27-80 29z" fill="#bdd4c0" stroke="#214d3b" stroke-width="2"/><path d="M76 30h90v79H76z" fill="none" stroke="#214d3b" stroke-width="5"/><path d="M60 51h123m-62-21v28" stroke="#214d3b" stroke-width="4"/><path d="m112 58 9 14 9-14" fill="#214d3b"/><path d="M121 112V87m0 9-13-7m13 3 12-10" stroke="#397d50" stroke-width="4"/><path d="M121 89c-28-11-25-28-12-27 8 1 12 12 12 12s10-16 20-8c11 9-5 22-20 23" fill="#df8bb0"/></svg></span><span class="route-label">3D print <span aria-hidden="true">↗</span></span><span class="option-copy">From a lovely idea to something you can hold.<br>Plan the colors, plates, and printed pieces.</span><span class="tag">Prepare your print kit</span></button>
+        <button class="delivery-card digital" data-route="digital" type="button"><span class="option-art" aria-hidden="true"><svg viewBox="0 0 240 155"><rect x="45" y="32" width="150" height="103" rx="8" fill="#f8c4d6" transform="rotate(-8 120 84)"/><path d="M40 63h158v80H40z" fill="#fff8e8" stroke="#214d3b" stroke-width="2"/><path d="m40 65 79 56 79-56M40 143l57-47m101 47-57-47" fill="none" stroke="#214d3b" stroke-width="2"/><path d="M119 77c-30-17-22-35-10-34 7 0 10 7 10 7s7-14 17-6c11 9-2 24-17 33" fill="#dc729f"/></svg></span><span class="route-label">Digital delivery <span aria-hidden="true">↗</span></span><span class="option-copy">An animated card with your flowers and message.</span><span class="tag">Create a card or gift file</span></button>
+        <button class="delivery-card print" data-route="print" type="button"><span class="option-art" aria-hidden="true"><svg viewBox="0 0 240 155"><path d="m43 111 80-27 78 27-80 29z" fill="#bdd4c0" stroke="#214d3b" stroke-width="2"/><path d="M76 30h90v79H76z" fill="none" stroke="#214d3b" stroke-width="5"/><path d="M60 51h123m-62-21v28" stroke="#214d3b" stroke-width="4"/><path d="m112 58 9 14 9-14" fill="#214d3b"/><path d="M121 112V87m0 9-13-7m13 3 12-10" stroke="#397d50" stroke-width="4"/><path d="M121 89c-28-11-25-28-12-27 8 1 12 12 12 12s10-16 20-8c11 9-5 22-20 23" fill="#df8bb0"/></svg></span><span class="route-label">3D print <span aria-hidden="true">↗</span></span><span class="option-copy">Checked STL files, filament colors, and a plate guide for your printer.</span><span class="tag">Prepare your print kit</span></button>
       </div>
       <p class="bouquet-caption" id="bouquet-caption"></p>
     </section>
@@ -36,10 +40,10 @@
             <label class="wrap-choice"><input type="radio" name="gift-wrap" value="newspaper"><span class="wrap-thumb" data-wrap-art="newspaper"></span><span>Newspaper</span></label>
           </fieldset>
           <button class="button primary" id="preview-surprise" type="button">Preview card <span aria-hidden="true">↗</span></button>
-          <button class="button secondary" type="submit">Save card draft</button>
+          <button class="button secondary" id="download-gift" type="button">Download gift file</button><button class="text-button" type="submit">Save card draft</button>
           <button class="text-button" id="copy-gift-link" type="button">Copy gift link</button>
           <label id="gift-link-label" hidden>Your card’s link<input id="gift-link" readonly></label>
-          <p class="small">The preview opens like a real gift. Your note stays on this device until you choose to share a link; nothing is sent automatically.</p>
+          <p class="small">Send the downloaded HTML file as an attachment. It opens on its own in a browser, including offline. Gift links work for other people when this site is publicly hosted. Nothing is sent automatically.</p>
           <p id="gift-status" role="status" class="small"></p>
         </form>
         <article class="gift-preview" aria-label="Your digital card preview"><img id="gift-image" alt="Your bouquet"><div class="gift-words" hidden><p class="eyebrow" id="preview-to" hidden></p><h2 id="preview-message" hidden></h2><p id="preview-from" hidden></p></div></article>
@@ -48,10 +52,10 @@
 
     <section id="print-panel" hidden aria-labelledby="print-title">
       <button class="text-button" data-choose type="button">← Delivery options</button>
-      <div class="section-heading"><p class="eyebrow">3D PRINT PREPARATION</p><h1 id="print-title">Let’s make it real.</h1><p>Your bouquet, broken down into a practical print plan.</p></div>
+      <div class="section-heading"><p class="eyebrow">3D PRINT PREPARATION</p><h1 id="print-title">Prepare your print</h1><p>Your bouquet, broken down into a practical print plan.</p></div>
       <div class="print-layout">
         <div class="setup-column">
-          <section class="card-paper"><span class="step-number">01</span><h2>Meet your printer.</h2>
+          <section class="card-paper"><span class="step-number">01</span><h2>Printer</h2>
             <label>Which printer do you have?<select id="printer"><option value="">Choose your printer</option></select></label>
             <fieldset id="dimensions" disabled><legend>Build volume, in millimeters</legend><div class="dimensions"><label>Width · X<input id="bed-width" type="number" min="80" max="1000" value="256" step="1" required></label><label>Depth · Y<input id="bed-depth" type="number" min="80" max="1000" value="256" step="1" required></label><label>Height · Z<input id="bed-height" type="number" min="80" max="1000" value="256" step="1" required></label></div></fieldset>
             <p class="small" id="printer-source">Pick a model or enter your own dimensions.</p>
@@ -60,7 +64,7 @@
             <p class="small" id="color-explanation">No multicolor upgrade needed. Every piece is a single color; change spools between plates, then assemble.</p>
             <label class="check" id="include-vase-label"><input id="include-vase" type="checkbox" checked> Print the vase too</label>
           </section>
-          <section class="card-paper"><span class="step-number">02</span><h2>Your color shopping list.</h2><p class="small" id="palette-caption">Reading the colors in your bouquet…</p><ul id="print-colors" class="color-list"></ul>
+          <section class="card-paper"><span class="step-number">02</span><h2>Filament colors</h2><p class="small" id="palette-caption">Reading the colors in your bouquet…</p><ul id="print-colors" class="color-list"></ul>
             <details class="filaments"><summary>A good place to start with filament</summary><p>Choose standard PLA for the first fit test, stems and keyed joints. A matte finish is a lovely option for the petals and vase; test that filament’s fit before printing the whole kit.</p><p>Two options to compare: <a href="https://prusament.com/materials/pla/" target="_blank" rel="noopener">Prusament PLA</a> and <a href="https://bambu-lab-global.myshopify.com/products/pla-basic-filament" target="_blank" rel="noopener">Bambu Lab PLA Basic</a>. Match the filament diameter and slicer profile to your printer. The swatches are color references, not exact brand matches.</p><a class="small" href="https://help.prusa3d.com/article/pla_2062" target="_blank" rel="noopener">Read the PLA material guide ↗</a></details>
           </section>
         </div>
@@ -77,7 +81,8 @@
     </section>
   </div>
 </main>
-<footer>Made to mean something. <span>Petal · a bouquet, your way.</span></footer>
+<footer>Petal <span>Digital cards and modular flower kits.</span></footer>
+<noscript><p style="position:fixed;inset:30% 10% auto;text-align:center;z-index:20">Petal needs JavaScript to display and edit a bouquet. Enable it, then reload.</p></noscript>
 <script type="module" src="export.js"></script>
 </body>
 </html>

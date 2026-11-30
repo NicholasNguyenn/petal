@@ -209,7 +209,7 @@ export function createGiftScene(stage, gift, { control, onPhase, onReady, onNote
     // Crop the vase-bound portion in this presentation only, so the flowers bloom out of the card.
     const modelFloor = bounds.min.y - portal.position.y, lowestBloom = Math.min(...flowers.map(f => placed.at.get(f.id).z));
     const trim = Math.max(0, Math.min((placed.vase?.profile.at(-1)[1] ?? lowestBloom * .7) - 50, lowestBloom - modelFloor - 48, size.y * .55));
-    const scale = Math.min(1.1, 238 / (size.y - trim), 205 / size.x); model.scale.setScalar(scale); model.position.y = -(modelFloor + trim) * scale;
+    const scale = Math.min(1.1, 208 / (size.y - trim), 205 / size.x); model.scale.setScalar(scale); model.position.y = -(modelFloor + trim) * scale;
     const gatherHeight=Math.max(30,Math.min(94,(size.y-trim)*scale*.42)),wrapHeight=gatherHeight*1.65+30;
     // Gather only the presentation's cropped stem ends into the paper's tied waist.
     // The upper flowers and all printable geometry keep their original arrangement.

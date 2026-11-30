@@ -2,7 +2,9 @@ import { naturalRoses } from './model.js';
 import { decodeGift, normalizeGift } from './gift-data.js';
 const $ = id => document.getElementById(id);
 let controller = null, gift = null, worker = null, ready = false, phase = 'loading', queuedSkip = false, focusOnArrival = false;
-const preview = new URLSearchParams(location.search).has('preview');
+const portable=window.PETAL_GIFT;
+const preview = !portable && new URLSearchParams(location.search).has('preview');
+let workerUrl=null,loadTimer=null;
 $('edit-card').hidden = !preview;
 let audio = null, enabledSound = false;
 async function setSound(on) {
@@ -49,7 +51,7 @@ function setPhase(next) {
   if (next === 'open') { showNote(); $('gift-status').textContent = gift.message.trim() ? 'Card open. Flowers and note.' : 'Card open. Flowers.'; }
 }
 function fallback(error, invalid = false) {
-  worker?.terminate(); worker = null; controller?.stop(); phase = 'fallback';
+  clearTimeout(loadTimer);worker?.terminate(); worker = null;if(workerUrl)URL.revokeObjectURL(workerUrl); controller?.stop(); phase = 'fallback';
   $('open-card').hidden = true; $('skip').hidden = true;
   if (invalid || !gift) {
     document.body.dataset.phase = 'error'; $('gift-error').hidden = false;
@@ -58,8 +60,10 @@ function fallback(error, invalid = false) {
   }
   document.body.dataset.phase = 'fallback'; showNote(); $('keep').hidden = true;
   $('gift-status').textContent = 'The 3D view could not load. Your note is available.';
-  $('keep-status').textContent = 'The 3D view couldn’t load. Refresh to try again.';
+  $('keep-status').textContent=gift.message.trim()?'The flowers couldn’t load. Your message is still here.':'The flowers couldn’t load in this browser. Retry or try another browser.';
+  $('retry-gift').hidden=false;
 }
+$('retry-gift').addEventListener('click',()=>location.reload());
 $('open-card').addEventListener('click', () => controller?.open());
 $('open-card').addEventListener('focus', () => controller?.peek($('open-card').matches(':focus-visible')));
 $('open-card').addEventListener('blur', () => controller?.peek(false));
@@ -109,7 +113,7 @@ function wrappedHeader(c, value) { wrapLines(c, value, 900).slice(0, 2).forEach(
 
 async function init() {
   try {
-    gift = location.hash ? await decodeGift(location.hash) : normalizeGift({ v: 1, flowers: naturalRoses(), loose: true, rounded: true, to: '', from: '', message: '' });
+    gift = portable?.packet ? await decodeGift(portable.packet) : location.hash ? await decodeGift(location.hash) : normalizeGift({ v: 1, flowers: naturalRoses(), loose: true, rounded: true, to: '', from: '', message: '' });
   } catch (error) { fallback(error, true); return; }
   document.body.dataset.hasMessage = String(gift.message.trim().length > 0);
   $('gift-note').textContent = gift.message;
@@ -123,9 +127,11 @@ async function init() {
       control: $('open-card'), onPhase: setPhase, onNote: showNote,
       onReady: () => { ready = true; $('open-card').disabled = phase !== 'waiting'; if (queuedSkip) controller.open(true); },
     });
-    worker = new Worker(new URL('./gift-worker.js', import.meta.url), { type: 'module' });
+    if(portable?.poses){controller.attachBouquet(gift.flowers,{...portable.poses,at:new Map(portable.poses.at)});return;}
+    worker=portable ? new Worker(workerUrl=URL.createObjectURL(new Blob([portable.worker],{type:'text/javascript'}))) : new Worker(new URL('./gift-worker.js',document.baseURI),{type:'module'});
+    loadTimer=setTimeout(()=>fallback(new Error('The bouquet took too long to load.')),60000);
     worker.onmessage = ({ data }) => {
-      worker.terminate(); worker = null;
+      clearTimeout(loadTimer);worker.terminate(); worker = null;if(workerUrl)URL.revokeObjectURL(workerUrl);
       if (data.error) { fallback(new Error(data.error)); return; }
       try { controller.attachBouquet(gift.flowers, data.result); } catch (error) { fallback(error); }
     };

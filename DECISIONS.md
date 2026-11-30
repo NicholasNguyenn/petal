@@ -22,4 +22,21 @@ Put presets, arrangement options and file actions inside a keyboard-accessible d
 
 ## 2026-11-29 — Keep runtime dependencies local
 
-Retain Three.js0.160.0, the version already used, and include only its needed modules with the MIT license. Use pinned esbuild0.25.12 only to package gifts; no framework or runtime account is introduced. Alternative: keep CDN-only scripts or migrate frameworks. Reason: offline gifts and the local editor must not depend on a live CDN. Optional web fonts have system fallbacks.
+Retain Three.js 0.160.0, the version already used, and include only its needed modules with the MIT license. Use pinned esbuild 0.25.12 only to package gifts; no framework or runtime account is introduced. Alternative: keep CDN-only scripts or migrate frameworks. Reason: offline gifts and the local editor must not depend on a live CDN. Optional web fonts have system fallbacks.
+
+
+## 2026-11-29 — Standalone digital delivery
+
+Provide a single HTML gift containing the renderer, CSS, encoded bouquet/message and already-arranged positions. Recipients need no account, server, network or arrangement worker. Hosted links remain available, while localhost links are explicitly labeled local previews. Alternative: email API, paid hosting, or pretending localhost links can be sent. Reason: a real downloadable gift completes the local workflow and keeps personal content on the device. Some mail/browser attachment restrictions remain outside Petal; test direct file opening manually where the automated browser blocks file URLs.
+
+## 2026-11-29 — Honest print preparation
+
+Use actual checked STL bounds, keep fit tests and vase settings separate, and reject fractional quantities or oversized parts. Save a readable printable HTML plate guide; keep the numeric plan in the ZIP. Alternative: fake instant dimensions or provide only raw JSON. Reason: users need a guide they can read, but a plate estimate must not be confused with slicing, G-code or a physical fit guarantee. OpenSCAD availability and failures are surfaced with a retry path.
+
+## 2026-11-29 — Fit the whole receiving bouquet
+
+Include the longer paper sleeve in the digital presentation height budget by reducing the bloom-only height limit from 238 to 208 units. Wide rose crowns keep their width-based scale. Alternative: keep the old bloom cap after adding 30 units below it. Reason: tall mixed bouquets could otherwise clip at the top of the receiving view.
+
+## 2026-11-29 — Keep the physical verification boundary explicit
+
+A downloaded test kit was checked end to end:18unique parts,35printed pieces and a matching3plate automatic-color plan (7plates with single spools). Mesh checks, slicing estimates and physical print calibration remain different claims. Capture the existing geometry regressions with the project; leave unrelated print experiments and personal notes untouched.

@@ -1,3 +1,5 @@
+import { printGuide } from './print-guide.js';
+import { downloadGift } from './portable-gift.js';
 import { COLORS, GLAZES } from './model.js';
 import { PRINTERS, palette, planPlates } from './print-planner.js';
 import { encodeGift } from './gift-data.js';
@@ -51,7 +53,8 @@ function init() {
     for (const id of ['preview-to','preview-message','preview-from']) $(id).hidden = !$(id).textContent;
     $('preview-message').parentElement.hidden = !to && !message && !from;
   }
-  $('card-form').addEventListener('input', previewCard); previewCard();
+  let draftTimer;
+  $('card-form').addEventListener('input',()=>{previewCard();clearTimeout(draftTimer);draftTimer=setTimeout(()=>rememberCard(),300);});previewCard();
   $('card-form').addEventListener('submit', e => {
     e.preventDefault();
     try {
@@ -67,19 +70,25 @@ function init() {
     const url = new URL('receive.html', location.href); url.hash = await encodeGift(data);
     return url;
   }
+  if(['localhost','127.0.0.1','[::1]'].includes(location.hostname))$('copy-gift-link').textContent='Copy local preview link';
   const rememberCard = () => { try { localStorage.setItem('petal:card-draft', JSON.stringify({ to: $('gift-to').value, from: $('gift-from').value, message: $('gift-message').value, wrap: selectedWrap() })); } catch { /* The link itself carries the note. */ } };
   $('preview-surprise').addEventListener('click', async () => {
     $('preview-surprise').disabled = true;
     try { const url = await giftLink(); rememberCard(); url.searchParams.set('preview', '1'); location.assign(url); }
     catch (error) { $('gift-status').textContent = error.message; $('preview-surprise').disabled = false; }
   });
+  $('download-gift').addEventListener('click',async()=>{
+    $('download-gift').disabled=true;$('gift-status').textContent='Preparing the card file…';
+    try{const url=await giftLink();rememberCard();await downloadGift(url.hash.slice(1),bundle.poses);$('gift-status').textContent='Gift file downloaded. Send petal-gift.html as an attachment; it opens in a browser without Petal running.';}
+    catch(error){$('gift-status').textContent=error.message;}finally{$('download-gift').disabled=false;}
+  });
   $('copy-gift-link').addEventListener('click', async () => {
     try {
       const url = await giftLink(); rememberCard();
       const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
       $('gift-link-label').hidden = false; $('gift-link').value = url.href;
-      try { await navigator.clipboard.writeText(url.href); $('gift-status').textContent = local ? 'Preview link copied. It works on this computer; sharing with others goes live when Petal is hosted.' : 'Gift link copied. Anyone with the link can open this card.'; }
-      catch { $('gift-link').focus(); $('gift-link').select(); $('gift-status').textContent = local ? 'Copy the selected preview link. It currently works on this computer only.' : 'Copy the selected link to share your card.'; }
+      try { await navigator.clipboard.writeText(url.href); $('gift-status').textContent = local ? 'Local preview link copied. To send this gift now, download the gift file instead.' : 'Gift link copied. Anyone with the link can open this card.'; }
+      catch { $('gift-link').focus(); $('gift-link').select(); $('gift-status').textContent = local ? 'This link works on this computer only. Download the gift file to send it to someone.' : 'Copy the selected link to share your card.'; }
     } catch (error) { $('gift-status').textContent = error.message; }
   });
 
@@ -110,7 +119,11 @@ function init() {
   async function measure() {
     if (measured || measuring) return;
     $('retry-measure').hidden = true;
-    measuring = fetch('api/measure', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(order) });
+    measuring=(async()=>{
+      const health=await fetch('api/status',{signal:AbortSignal.timeout(10000)});
+      if(health.ok){const status=await health.json();if(!status.print_available)throw new Error(status.message);}
+      return fetch('api/measure',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(order),signal:AbortSignal.timeout(300000)});
+    })();
     update();
     try {
       const response = await measuring;
@@ -141,7 +154,7 @@ function init() {
     for (const c of colors) {
       const li = node('li'), swatch = node('span', undefined, 'swatch'); swatch.style.background = colorHex(c.color);
       const description = node('div'); description.append(node('strong', c.color), node('small', c.uses.join(' · ')));
-      li.append(swatch, description, node('span', `${c.qty} pieces`, 'qty')); $('print-colors').append(li);
+      li.append(swatch, description, node('span', `${c.qty} ${c.qty===1?'piece':'pieces'}`, 'qty')); $('print-colors').append(li);
     }
     $('palette-caption').textContent = `${colors.length} colors to match this bouquet. The two fit-test pieces can use any one of them.`;
     $('color-count').textContent = colors.length;
@@ -170,7 +183,7 @@ function init() {
     const svgNode = (tag, attrs) => { const n = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [key, value] of Object.entries(attrs)) n.setAttribute(key, value); return n; };
     for (const plate of plan.plates) {
       const card = node('article', undefined, 'plate-card');
-      card.append(node('h3', `Plate ${plate.number} · ${plate.kind === 'fit' ? 'Joint test first' : plate.kind === 'vase' ? 'Vase only' : 'Bouquet pieces'}`), node('p', `${plate.parts.length} pieces · ${plate.colors.join(', ')}${plate.singleColor ? ' · no tower' : ''}`));
+      card.append(node('h3', `Plate ${plate.number} · ${plate.kind === 'fit' ? 'Joint test first' : plate.kind === 'vase' ? 'Vase only' : 'Bouquet pieces'}`), node('p', `${plate.parts.length} ${plate.parts.length===1?'piece':'pieces'} · ${plate.colors.join(', ')}${plate.singleColor ? ' · no tower' : ''}`));
       const svg = svgNode('svg', { viewBox: `0 0 ${plan.printer.width} ${plan.printer.depth}`, role: 'img', 'aria-label': `Plate ${plate.number}, ${plate.parts.length} parts arranged on a ${plan.printer.width} by ${plan.printer.depth} millimeter plate` });
       if (plate.tower) { const r = svgNode('rect', { x: plate.tower.x, y: plate.tower.y, width: plate.tower.w, height: plate.tower.h, class: 'tower' }); const title = svgNode('title', {}); title.textContent = 'Reserved color-change tower area'; r.append(title); svg.append(r); }
       for (const p of plate.parts) { const r = svgNode('rect', { x: p.x, y: p.y, width: p.width, height: p.depth, rx: Math.min(3, p.width / 4), fill: colorHex(p.color), stroke: '#214532', 'stroke-width': '.5' }); const title = svgNode('title', {}); title.textContent = `${p.name}, ${p.color}, copy ${p.copy}`; r.append(title); svg.append(r); }
@@ -181,13 +194,13 @@ function init() {
       card.append(details); $('plates').append(card);
     }
   }
-  $('download-plan').addEventListener('click', () => { if (currentPlan && !currentPlan.blocked.length) saveFile(JSON.stringify(currentPlan, null, 2), 'application/json', 'petal-plate-guide.json'); });
+  $('download-plan').addEventListener('click', () => { if (currentPlan && !currentPlan.blocked.length) saveFile(printGuide(currentPlan),'text/html','petal-plate-guide.html'); });
   $('download-kit').addEventListener('click', async () => {
     if (!currentPlan || currentPlan.blocked.length || building) return;
     building = true; update(); $('download-kit').disabled = true; $('download-status').textContent = 'Checking the meshes and preparing your kit…';
     const plan = currentPlan, rows = order.rows.filter(r => $('include-vase').checked || r.geometry.piece !== 'vase');
     try {
-      const response = await fetch('api/build', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...order, rows, print_plan: plan }) });
+      const response = await fetch('api/build', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...order, rows, print_plan: plan }),signal:AbortSignal.timeout(300000) });
       if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || `The server answered ${response.status}.`);
       saveFile(await response.blob(), 'application/zip', 'petal-kit.zip');
       $('download-status').textContent = 'Downloaded: checked STLs, parts list and plate guide. Open the STLs in your slicer to make the printer-specific print files.';

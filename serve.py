@@ -10,12 +10,14 @@ import io
 import json
 import math
 import re
+import shutil
 import sys
 import threading
 import zipfile
 from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import urlsplit, unquote
 
 import numpy as np
 
@@ -46,6 +48,21 @@ def num(d, key, lo, hi):
     if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or not lo <= v <= hi:
         raise Rejected(f"{key} must be a number from {lo} to {hi}, got {v!r}")
     return v
+
+
+def whole(d, key, lo, hi):
+    value = num(d, key, lo, hi)
+    if value != int(value):
+        raise Rejected(f"{key} must be a whole number")
+    return int(value)
+
+def capabilities():
+    try:
+        executable = b.openscad_exe()
+        available = bool(Path(executable).is_file() or shutil.which(executable))
+    except b.BuildError:
+        available = False
+    return {"print_available": available, "message": "Ready to measure print parts." if available else "Install OpenSCAD and put it on PATH (or set OPENSCAD), then restart Petal. Digital gifts still work."}
 
 
 def scad_tiers(tiers):
@@ -213,6 +230,8 @@ def part_filename(i, name, detail, color):
 
 def measure_order(order):
     """Use checked mesh bounds, including the two real fit-test pieces."""
+    if not isinstance(order, dict):
+        raise Rejected("send a bouquet object")
     rows = order.get("rows")
     if not isinstance(rows, list) or not 1 <= len(rows) <= 100:
         raise Rejected("send 1 to 100 kit rows")
@@ -225,7 +244,7 @@ def measure_order(order):
         except (Rejected, b.BuildError) as error:
             raise Rejected(f"{name or 'piece'}: {error}")
         measured.append({"file": part_filename(i, name, detail, color), "name": name,
-                         "detail": detail, "color": color, "qty": int(num(row, "qty", 1, 1000)),
+                         "detail": detail, "color": color, "qty": whole(row, "qty", 1, 1000),
                          "piece": geo["piece"], "fit_test": i <= len(FIT_TEST),
                          "size_mm": np.subtract(st["max"], st["min"]).round(3).tolist(), "warnings": warnings})
     return {"rows": measured}
@@ -233,6 +252,8 @@ def measure_order(order):
 
 def build_zip(order):
     """order = {"request": text, "rows": the app's kit rows}. Returns ZIP bytes."""
+    if not isinstance(order, dict):
+        raise Rejected("send a bouquet object")
     rows = order.get("rows")
     # A 24-rose bouquet already needs 52 rows (each head size, form and colour is its own print).
     if not isinstance(rows, list) or not 1 <= len(rows) <= 100:
@@ -254,7 +275,7 @@ def build_zip(order):
                 raise Rejected(f"{name or 'piece'}: {e}")
             file = part_filename(i, name, detail, color)  # variants (width, bend) stay apart
             z.writestr(file, data)
-            m["rows"].append({"file": file, "name": name, "detail": detail, "color": color, "qty": int(num(row, "qty", 1, 1000)),
+            m["rows"].append({"file": file, "name": name, "detail": detail, "color": color, "qty": whole(row, "qty", 1, 1000),
                               "size_mm": np.subtract(st["max"], st["min"]).round(1).tolist(), "overhang_mm2": st["overhang_mm2"], "warnings": warnings})
         if order.get("print_plan") is not None:
             if not isinstance(order["print_plan"], dict):
@@ -287,23 +308,63 @@ class Handler(SimpleHTTPRequestHandler):
                 del self.headers[name]
         return super().send_head()
 
+    def json_response(self, value, status=HTTPStatus.OK):
+        body = json.dumps(value).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        path = unquote(urlsplit(self.path).path)
+        if path == "/api/status":
+            return self.json_response(capabilities())
+        if path.startswith('/api/'):
+            return self.json_response({"error": "No such endpoint."}, HTTPStatus.NOT_FOUND)
+        if any(part.startswith('.') or part == 'node_modules' for part in path.split('/') if part):
+            return self.send_error(HTTPStatus.NOT_FOUND)
+        return super().do_GET()
+
+    def list_directory(self, path):
+        return self.send_error(HTTPStatus.NOT_FOUND)
+
+    def send_error(self, code, message=None, explain=None):
+        if urlsplit(self.path).path.startswith('/api/'):
+            return self.json_response({"error": message or HTTPStatus(code).phrase}, code)
+        if code == HTTPStatus.NOT_FOUND:
+            body = (ROOT / 'app' / '404.html').read_bytes()
+            self.send_response(code)
+            self.send_header('Content-Type', 'text/html; charset=utf-8')
+            self.send_header('Content-Length', str(len(body)))
+            self.end_headers()
+            if self.command != 'HEAD': self.wfile.write(body)
+            return
+        return super().send_error(code, message, explain)
+
     def do_POST(self):
         if self.path not in ("/api/build", "/api/measure"):
             return self.send_error(HTTPStatus.NOT_FOUND)
         origin = self.headers.get("Origin")
         if origin and origin != f"http://{self.headers.get('Host')}":  # only the app's own page may build
             return self.send_error(HTTPStatus.FORBIDDEN)
-        size = int(self.headers.get("Content-Length") or 0)
+        try:
+            size = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            return self.json_response({"error": "Content-Length must be a number."}, HTTPStatus.BAD_REQUEST)
         if not 0 < size <= 1_000_000:
             return self.send_error(HTTPStatus.REQUEST_ENTITY_TOO_LARGE if size else HTTPStatus.LENGTH_REQUIRED)
         try:
             order = json.loads(self.rfile.read(size))
+            status = capabilities()
+            if not status["print_available"]:
+                return self.json_response({"error": status["message"]}, HTTPStatus.SERVICE_UNAVAILABLE)
             with BUILD:
                 if self.path == "/api/measure":
                     body, ctype, status = json.dumps(measure_order(order)).encode(), "application/json", HTTPStatus.OK
                 else:
                     body, ctype, status = build_zip(order), "application/zip", HTTPStatus.OK
-        except (b.BuildError, ValueError, TypeError, AttributeError) as e:
+        except (b.BuildError, ValueError, TypeError, AttributeError, OSError) as e:
             body, ctype, status = json.dumps({"error": str(e)}).encode(), "application/json", HTTPStatus.UNPROCESSABLE_ENTITY
         self.send_response(status)
         self.send_header("Content-Type", ctype)
