@@ -69,7 +69,7 @@ function petal_pt(p, u, v, under, floor) = let(
   z = cup * v * v * w + curl * len * u * u - tip * len * pow(u, 5) + wave * sin(v * 7.5 * 180 / PI) * u * u,
   // the app measures thickness straight down; steep cupped edges get the slope back so they print thicker
   t = thick * (0.6 + 0.4 * (1 - u)) * sqrt(1 - 0.6 * v * v) * sqrt(1 + pow(2 * cup * v, 2))
-) is_undef(floor) ? [x, v * w, under ? z - t : z] : [x, v * w, under ? floor : floor + thick + cup * v * v * w];
+) is_undef(floor) ? [x, v * w, under ? z - t : z] : [x, v * w, under ? floor : floor + thick + cup * v * v * w + curl * len * u * u];
 
 module petal(p, floor, nu = 26, nv = 12) {
   n = (nu + 1) * (nv + 1);
@@ -112,8 +112,12 @@ module head() {
 
 // ---- fixed pieces ----
 // Low dome of nubs over the 6 mm of peg left above a petal layer.
-module center(d = 17, h = 7) {
-  foot = 1.2;
+DAISY_D = 17;
+DAISY_H = 8.5;
+DAISY_FOOT = 1.2;
+DAISY_ROOF_D = 1.6;
+module center(d = DAISY_D, h = DAISY_H) {
+  foot = DAISY_FOOT;
   dome_z = function(p) foot + h * sqrt(max(0, 1 - pow(p / (d / 2), 2)));
   difference() {
     union() {
@@ -123,9 +127,10 @@ module center(d = 17, h = 7) {
         translate([-d, -d, 0]) cube(2 * d);
       }
       for (ring = [[0, 1], [2.6, 6], [5.1, 11], [7.2, 15]], i = [0 : ring[1] - 1])
-        rotate(i * 360 / ring[1] + ring[0] * 9) translate([ring[0], 0, dome_z(ring[0]) - 0.5]) cylinder(d1 = 1.9, d2 = 1.3, h = 1.1, $fn = 10);
+        rotate(i * 360 / ring[1] + ring[0] * 9) translate([ring[0], 0, foot]) cylinder(d1 = 1.9, d2 = 1.3, h = dome_z(ring[0]) + 0.6 - foot, $fn = 10);
     }
     rib_hole(depth = PEG_L - LAYER + 0.4);
+    translate([0,0,PEG_L-LAYER+0.39]) cylinder(d1=HOLE_D,d2=DAISY_ROOF_D,h=(HOLE_D-DAISY_ROOF_D)/2+0.01);
   }
 }
 
@@ -265,13 +270,23 @@ module flat_stem(len, bend) {
   if (!LOOSE) translate([-FLAT_W / 2 - TAB_X, -TAB, 0]) cube([FLAT_W, TAB + 0.5, FLAT_T]);
 }
 
-// Flat buds on both sides of the top of the stem, and one at the tip.
+// Fuller tapered whorls, shared with model.js lavenderFlorets().
+LAVENDER_SPAN = 66;
+LAVENDER_NODES = 9;
+LAVENDER_REACH = 4.4;
+LAVENDER_RX = 2.55;
+LAVENDER_RY = 3;
+LAVENDER_THICK = 4;
+LAVENDER_TOP_SCALE = 0.65;
+function lavender_florets(len) = let(span=min(LAVENDER_SPAN,len-25)) concat(
+  [for(k=[0:LAVENDER_NODES-1]) let(t=k/LAVENDER_NODES,s=len-span+span*(1-pow(1-t,1.15)),taper=1-.48*t)
+    each concat([for(side=[-1,1]) [s+side*.7,side*LAVENDER_REACH*(1-.65*t),LAVENDER_RX*taper,LAVENDER_RY*(1-.3*t),side*24+(k%2?5:-5)]],
+      [[s+1,0,1.8*taper,2.6*(1-.3*t),k%2?8:-8]])], [[len-1,0,1.5,2.5,0]]);
 module thin_lavender(len, bend) {
-  span = min(70, len - 25);
   flat_stem(len, bend);
-  for (k = [0 : 15]) let(s = len - span + k * span / 16, side = k % 2 ? 1 : -1)
-    translate(arc_pt(len, bend, s)) rotate(arc_turn(len, bend, s)) translate([side * 2.6, 0, 0]) scale([1, 1.5, 1]) cylinder(d = 4.2 - k * 0.08, h = BLOOM_T, $fn = 16);
-  translate(arc_pt(len, bend, len)) scale([1, 1.4, 1]) cylinder(d = 3.6, h = BLOOM_T, $fn = 16);
+  for (bud=lavender_florets(len))
+    translate(arc_pt(len,bend,bud[0])) rotate(arc_turn(len,bend,bud[0])) translate([bud[1],0,0]) rotate(bud[4])
+      scale([bud[2],bud[3],1]) cylinder(r1=1,r2=LAVENDER_TOP_SCALE,h=LAVENDER_THICK,$fn=20);
 }
 
 // Baby's breath as its own small round bouquet, a slotted X of n: the flat stem's tip pushes into a hub, and

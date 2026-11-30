@@ -82,7 +82,7 @@ for (const { species, stage, form, mm, width } of headCases) {
   for (const piece of design(f)) for (const t of piece.tiers || []) for (let i = 0; i < t.n; i++) for (let u = 0; u <= 1 + 1e-9; u += 1 / 26) for (let v = -1; v <= 1 + 1e-9; v += 1 / 6) {
     const top = petalPoint(t.petal, u, v), w = petalPoint(t.petal, u, 1)[1], ph = r((i * 360) / t.n + t.phase), s = piece.scale;
     const thick = t.petal.thick * (0.6 + 0.4 * (1 - u)) * Math.sqrt(1 - 0.6 * v * v) * Math.sqrt(1 + (2 * t.petal.cup * v) ** 2);
-    for (const z of t.flat ? [-t.h, -t.h + t.petal.thick + t.petal.cup * v * v * w] : [top[2], top[2] - thick]) {
+    for (const z of t.flat ? [-t.h, -t.h + t.petal.thick + t.petal.cup * v * v * w + t.petal.curl*t.petal.len*u*u] : [top[2], top[2] - thick]) {
       const px = top[0] * Math.cos(r(t.tilt)) - z * Math.sin(r(t.tilt)) + t.r, pz = top[0] * Math.sin(r(t.tilt)) + z * Math.cos(r(t.tilt)) + t.h;
       const q = [s * px * Math.cos(ph) - s * top[1] * Math.sin(ph), s * px * Math.sin(ph) + s * top[1] * Math.cos(ph), s * pz + piece.z];
       assert.ok(balls.some((b) => segGap(q, b) <= 1e-9), `${species} ${stage} form ${form} ${mm} mm: a printed petal point is outside its head shapes`);
@@ -154,6 +154,10 @@ const head = (f) => design(f).find((p) => p.role === 'bloom');
 const tulip = demo.flowers.find((f) => f.species === 'tulip');
 assert.ok(Math.abs(head({ ...tulip, mm: 80 }).scale / head(tulip).scale - 80 / tulip.mm) < 1e-9, 'scale follows bloom size');
 assert.ok(head(tulip).tiers.every((t) => t.flat ? t.tilt === 0 : t.tilt >= 48), 'petals lie flat or rise at least 48 degrees');
+// Wider tulip petals fold over and need supports, so tulips stop at their designed width; narrower still works.
+assert.equal(read('wider petals on the tulip', demo.flowers).ok, false, 'tulips refuse wider petals');
+assert.equal(read('narrower petals on the tulip', demo.flowers).ok, true, 'tulips can still narrow');
+assert.deepEqual(head({ ...tulip, width: 1.5 }).tiers, head({ ...tulip, width: 1 }).tiers, 'tulip geometry caps width at 1');
 
 // One flower changes alone, and identical pieces split into a separate row.
 const wider = read('wider petals on the left daisy', demo.flowers);
@@ -192,10 +196,12 @@ assert.match(read('make the daisy 39 mm', [demo.flowers[0]]).message, /outside/)
 assert.ok(read('make the daisy 110 mm', [demo.flowers[0]]).ok);
 assert.match(read('wider petals on the daisy', demo.flowers).message, /Which daisy/);
 assert.match(read('wider petals on the roses', demo.flowers).message, /aren't any roses/);
+// The general width limit (tulips stop sooner; see above).
 let w = demo.flowers;
-for (let i = 0; i < 2; i++) w = read('wider petals on the tulip', w).flowers;
-assert.equal(w.find((f) => f.species === 'tulip').width, 1.5);
-assert.match(read('wider petals on the tulip', w).message, /already as wide/);
+const leftDaisy = read('wider petals on the left daisy', w).flowers.find((f, i) => f.width !== w[i].width).id;
+for (let i = 0; i < 2; i++) w = read('wider petals on the left daisy', w).flowers;
+assert.equal(w.find((f) => f.id === leftDaisy).width, 1.5);
+assert.match(read('wider petals on the left daisy', w).message, /already as wide/);
 
 // A new bouquet resets provenance; an edit doesn't.
 assert.equal(read('two daisies').fresh, true);

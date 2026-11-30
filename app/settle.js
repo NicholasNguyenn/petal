@@ -31,6 +31,9 @@ function placement(s) {
     const side = sub(s.aim, mul(d, s.aim[0] * d[0] + s.aim[1] * d[1] + s.aim[2] * d[2])), len = Math.hypot(...side);
     if (len > 1e-6) out = mul(side, 1 / len);
   }
+  // A flat lavender can turn freely in a vase. Present its flowered face, rather than its thin edge.
+  // This clocking is part of the solved pose, so preview and collision geometry agree.
+  if(s.item.species==='lavender'&&!s.angle&&!s.kink)out=norm(sub([1,0,0],mul(d,d[0])));
   const base = [s.x, s.y, VASE.floor + (s.thin ? s.r : SLIM.collarD / 2 * Math.hypot(d[0], d[1]))];
   const b = rad(s.angle || 0), offset = s.angle ? connectorOffset(s.angle) : { x: 0, z: 0 };
   // A bent stem (s.kink) turns its top toward out; its head and connector follow the turned top.

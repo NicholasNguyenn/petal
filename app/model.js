@@ -372,6 +372,19 @@ export const layout = (flowers) => arrange(flowers).at;
 // they come within CLEAR mm. app/model.test.mjs checks the balls really contain sampled petal surfaces and
 // that the stem capsules end where the heads sit.
 export const CLEAR = 1;
+// Flat lavender whorls: mirrored constants in parts.scad are checked by floral.test.mjs.
+export const DAISY_CENTER={diameter:17,height:8.5,foot:1.2,roofD:1.6};
+export const LAVENDER={span:66,nodes:9,reach:4.4,rx:2.55,ry:3,thick:4,topScale:.65};
+export function lavenderFlorets(length){
+  const span=Math.min(LAVENDER.span,length-25),buds=[];
+  for(let k=0;k<LAVENDER.nodes;k++){
+    const t=k/LAVENDER.nodes,s=length-span+span*(1-Math.pow(1-t,1.15)),taper=1-.48*t;
+    for(const side of [-1,1])buds.push({s:s+side*.7,x:side*LAVENDER.reach*(1-.65*t),rx:LAVENDER.rx*taper,ry:LAVENDER.ry*(1-.3*t),angle:side*24+(k%2?5:-5)});
+    buds.push({s:s+1,x:0,rx:1.8*taper,ry:2.6*(1-.3*t),angle:k%2?8:-8});
+  }
+  buds.push({s:length-1,x:0,rx:1.5,ry:2.5,angle:0});return buds;
+}
+
 // Baby's breath as its own small round bouquet, a slotted X of n: the flat stem's tip pushes into a hub
 // (printed upright) with SPRIG.fins radial slots, and each slot takes one identical flat fin. A fin is a tab
 // plus twigs [angle out from the stem, length] rooted SPRIG.root mm off the axis at the hub's top, each
@@ -400,7 +413,7 @@ export function headShapes(f) {
 function formShapes(f) {
   const out = [];
   for (const piece of design(f)) {
-    if (piece.piece === 'center') { out.push(orb([0, 0, piece.z + 4.5], 9)); continue; }
+    if (piece.piece === 'center') { out.push(orb([0, 0, piece.z + 5], 10)); continue; }
     if (!piece.tiers) continue;
     const s = piece.scale;
     if (piece.core) out.push(...coreShapes(piece.core, s, piece.z));
@@ -456,7 +469,7 @@ function coreShapes(core, s, z0) {
 // cupped edge is steep; a flat petal fills from the bed (floor, in petal coordinates) up to its top.
 function printedPoint(p, u, v, under, floor) {
   const [x, y, z] = petalPoint(p, u, v);
-  if (floor !== undefined) return [x, y, under ? floor : floor + p.thick + p.cup * v * v * petalPoint(p, u, 1)[1]];
+  if (floor !== undefined) return [x, y, under ? floor : floor + p.thick + p.cup * v * v * petalPoint(p, u, 1)[1] + p.curl*p.len*u*u];
   return [x, y, under ? z - p.thick * (0.6 + 0.4 * (1 - u)) * Math.sqrt(1 - 0.6 * v * v) * Math.sqrt(1 + (2 * p.cup * v) ** 2) : z];
 }
 // Thin capsules that hug one printed petal. Rows across the petal every HEAD_ROW mm run along its mid-surface. Each cell of the printed 26 x 12 mesh goes to its nearest capsule, which
@@ -621,8 +634,12 @@ export function stemShapes(p, leaves, kind, withLeaves = true) {
     if (!p.loose) shapes.push(capsule(W(0, 0, 0), W(0, 0, THIN.foot), 5));
     for (let k = 0; k < 6; k++) shapes.push(capsule(at((p.len * k) / 6), at((p.len * (k + 1)) / 6), 2.3));
     if (kind === 'lavender') {
-      const span = Math.min(70, p.len - 25);
-      shapes.push(capsule(at(p.len - span), at(p.len - span / 2), 5.6), capsule(at(p.len - span / 2), at(p.len), 5.6));
+      const normal=cross(dir,out);
+      for(const bud of lavenderFlorets(p.len)){
+        const angle=rad(bud.angle),axis=add(mul(along(bud.s),Math.cos(angle)),mul(inPlane(bud.s),-Math.sin(angle)));
+        const center=sub(add(at(bud.s),mul(inPlane(bud.s),bud.x)),mul(normal,LAVENDER.thick/2)),half=Math.max(0,bud.ry-bud.rx);
+        shapes.push(capsule(sub(center,mul(axis,half)),add(center,mul(axis,half)),Math.hypot(bud.rx,LAVENDER.thick/2)));
+      }
     } else {
       // The hub on the tip, then its fins all round. A cluster reaches 5 mm from its twig tip in the fin's
       // plane, and a fin is 4 mm thick.
@@ -775,6 +792,8 @@ export function readRequest(raw, flowers, selectedId = null) {
     const step = /wider|broader|fuller/.test(widen[1]) ? 0.25 : -0.25;
     for (const f of targets) {
       const next = f.width + step;
+      // Tulip petals print without supports only up to their designed width (HEADS.tulip): wider closed cups fold over.
+      if (f.species === 'tulip' && next > 1) return fail('Tulip petals are already as wide as they can print without supports. Try narrower, or another flower.');
       if (next > LIMITS.maxWidth || next < LIMITS.minWidth) return fail(`Those petals are already as ${step > 0 ? 'wide' : 'narrow'} as this demo allows. Try the opposite, or another flower.`);
       find(f).width = next;
     }
@@ -854,20 +873,30 @@ const HEADS = {
   })[stage]
     .map(([n, r, h, tilt, len, width], i) => ({ n, r, h, tilt, phase: i * 14, flat: tilt === 0,
       petal: P(len, width * 1.2 * w, tilt ? 0.72 : 0.3, { pointed: true, curl: tilt ? 0.04 : 0, thick: tilt ? 2.4 : 1.6 }) })),
-  // Open, opening and closed: the two rings of three petals lean out less as the tulip closes.
-  tulip: (w, stage) => {
-    const [a, b] = { open: [62, 68], half: [72, 79], bud: [80, 85] }[stage];
+  // Two rings of three broad, deeply cupped petals with soft points, overlapping into a tulip's egg-shaped cup;
+  // each curls up and in from the hub, which rounds the cup's base instead of making a cone. The rings lean out
+  // less as the tulip closes (open, half-open, bud). Checked through serve.build_piece at 45 mm: 3.0 / 6.3 / 8.3 mm²
+  // of residual overhang, below the 10 mm² warning threshold. Rounded tips overhung (their flat top edge folds over once curled), and more
+  // curl than this tips the petals past vertical, so maxCurl stops the tight form from curling them further.
+  // Width stays at most 1. Larger closed cups ease their curl and support their inner roots; scaling the small
+  // bud unchanged made unsupported lips at 110 mm. Open flowers keep their original curves.
+  tulip: (width, stage, extra = 0, mm = 45) => {
+    const w = Math.min(width, 1), safety=stage==='open'?0:Math.max(0,Math.min(1,(mm-45)/15)), [a, b, originalCurl] = { open: [56, 61, 0.14], half: [62, 68, 0.16], bud: [64, 70, 0.12] }[stage],curl=originalCurl-.12*safety,cup=1-.25*safety;
     return [
-      { n: 3, r: 5, h: 0, tilt: a, phase: 0, flat: false, petal: P(46, 31 * w, 0.8, { curl: 0.09, tip: -0.05, pointed: true }) },
-      { n: 3, r: 4, h: 1, tilt: b, phase: 60, flat: false, petal: P(44, 29 * w, 0.9, { curl: 0.07, pointed: true }) }];
+      { n: 3, r: 4, h: 0, tilt: a, phase: 0, flat: false, petal: P(48, 37 * w, (stage === 'bud' ? 0.95 : 1)*cup, { curl, pointed: true, maxCurl: curl + 0.02*(1-safety) }) },
+      { n: 3, r: 3, h: 1, tilt: b, phase: 60, flat: false, petal: P(45, 35 * w, (stage === 'bud' ? 1.05 : 1.1)*cup, { curl: curl + 0.03, pointed: true, maxCurl: curl + 0.05*(1-safety) }) }];
   },
-  // Double: two flat rows, the second 1 mm prouder; single: one row of 16 slim petals; young: 11 short ones.
+  // Alternating rays leave a readable scalloped edge; short inner rays make a gentle cushion.
+  // Every ray is bed-backed, so the deeper channel needs no unsupported shell.
   daisy: (w, stage) => ({
     open: [
-      { n: 13, r: 6, h: 0, tilt: 0, phase: 0, flat: true, petal: P(28, 12.5 * w, 0.3, { thick: 1.8 }) },  // >= 1.2 mm even at 40 mm
-      { n: 13, r: 6, h: 0, tilt: 0, phase: 13.8, flat: true, petal: P(25, 12 * w, 0.32, { thick: 2.8 }) }],
-    half: [{ n: 16, r: 6, h: 0, tilt: 0, phase: 0, flat: true, petal: P(27, 9.5 * w, 0.3, { thick: 1.8 }) }],
-    bud: [{ n: 11, r: 6.3, h: 0, tilt: 0, phase: 0, flat: true, petal: P(18, 11 * w, 0.3, { thick: 1.8 }) }],  // 6.3: at 6 a petal edge landed exactly on another
+      { n: 9, r: 6, h: 0, tilt: 0, phase: 0, flat: true, petal: P(29, 10.5*w, .55, {thick:1.9,curl:.075}) },
+      { n: 9, r: 6, h: 0, tilt: 0, phase: 20, flat: true, petal: P(25.5, 10*w, .55, {thick:2.2,curl:.065}) },
+      { n: 9, r: 5.8, h: 0, tilt: 0, phase: 10, flat: true, petal: P(18.5, 9*w, .58, {thick:2.8,curl:.055}) }],
+    half: [
+      { n: 9, r: 6, h: 0, tilt: 0, phase: 0, flat: true, petal: P(28, 9*w, .5, {thick:1.9,curl:.075}) },
+      { n: 9, r: 6, h: 0, tilt: 0, phase: 20, flat: true, petal: P(24.5, 8.6*w, .5, {thick:2.2,curl:.065}) }],
+    bud: [{ n: 12, r: 6.3, h: 0, tilt: 0, phase: 0, flat: true, petal: P(18, 10*w, .48, {thick:1.9,curl:.075}) }],
   })[stage],
 };
 
@@ -885,7 +914,7 @@ function vary(tiers, form = 0) {
   return tiers.map((t, k) => {
     const heart = k >= tiers.length * 0.4, tilt = t.tilt + (heart ? v.heart : v.outer);
     return { ...t, ...(!t.flat && { tilt: Math.min(88, Math.max(48, heart ? low + 2 : 48, tilt)) }),
-      petal: { ...t.petal, ...(t.flat ? { width: t.petal.width * v.width } : { width: t.petal.width * Math.min(1, v.width), curl: t.petal.curl + v.curl }) } };
+      petal: { ...t.petal, ...(t.flat ? { width: t.petal.width * v.width } : { width: t.petal.width * Math.min(1, v.width), curl: Math.min(t.petal.maxCurl ?? Infinity, t.petal.curl + v.curl) }) } };
   });
 }
 
@@ -896,7 +925,7 @@ export function petalPoint(p, u, v, under = false) {
   const s = pointed ? Math.pow(Math.sin(Math.PI * Math.pow(u, 0.86)), 0.78) : Math.pow(Math.sin(Math.PI * Math.pow(u, 1.55)), 0.58);
   const w = Math.max((width / 2) * s, 0.05);
   let z = cup * v * v * w + curl * len * u * u - tip * len * Math.pow(u, 5) + wave * Math.sin(v * 7.5) * u * u;
-  if (under) z -= thick * (0.6 + 0.4 * (1 - u)) * Math.sqrt(1 - 0.6 * v * v);
+  if (under) z -= thick * (0.6 + 0.4 * (1 - u)) * Math.sqrt(1 - 0.6 * v * v) * Math.sqrt(1 + (2 * cup * v) ** 2);
   return [len * u * (1 - 0.25 * Math.abs(curl) * u), v * w, z];
 }
 
@@ -916,14 +945,15 @@ function spread(tiers) {
 // The pieces of one flower's head, bottom up, with each piece's height in the stack.
 export function design(f) {
   if (f.species === 'lavender') return [{ piece: 'lavender', color: f.color, z: 0 }];
-  const s = SPECIES[f.species], form = f.form || 0, base = HEADS[f.species](f.width, f.stage || 'open');
+  const s = SPECIES[f.species], form = f.form || 0, base = HEADS[f.species](f.width, f.stage || 'open',0,f.mm);
   // Every form prints at the classic form's scale, so a form changes the look, not the bloom's size.
-  const tiers = form ? vary(HEADS[f.species](f.width, f.stage || 'open', FORM[form].extra), form) : base, scale = f.mm / spread(base), out = [];
+  const tiers = form ? vary(HEADS[f.species](f.width, f.stage || 'open', FORM[form].extra,f.mm), form) : base, scale = f.mm / spread(base), out = [];
   let z = 0;
   if (s.sepals) { out.push({ piece: 'head', role: 'sepals', color: 'green', tiers: SEPALS, scale, z }); z += LAYER; }
   out.push({ piece: 'head', role: 'bloom', color: f.color, tiers, scale, z,
     // A flared support cup under upright petals holds up their roots (roses, tulips, dahlias print without overhang).
-    ...(tiers.some((t) => !t.flat) && { core: [[14, 0], [19, 9], [7, 14], [2, 22]] }) });
+    // The tulip's is slim and stays inside its petals: the wide one showed below them as a skirt.
+    ...(tiers.some((t) => !t.flat) && { core: f.species === 'tulip' ? (f.mm>45&&(f.stage||'open')!=='open'?[[9,0],[11,4],[11,9],[2,16]]:[[9, 0], [11, 4], [7, 10], [2, 16]]) : [[14, 0], [19, 9], [7, 14], [2, 22]] }) });
   if (s.center) out.push({ piece: 'center', color: 'yellow', z: z + LAYER });
   return out;
 }

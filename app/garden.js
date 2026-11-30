@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
-import { COLORS, SPECIES, HOLDER, VASE, vaseFor, SLIM, LAYER, FILLER, THIN, SPRIG, KINK, arrange, design, petalPoint, stemPieces, slimPieces, connectorPoint, connectorOffset, stemPlan, vaseFlutes, fluted, GLAZES } from './model.js';
+import { COLORS, SPECIES, HOLDER, VASE, vaseFor, SLIM, LAYER, FILLER, THIN, SPRIG, LAVENDER, lavenderFlorets, DAISY_CENTER, KINK, arrange, design, petalPoint, stemPieces, slimPieces, connectorPoint, connectorOffset, stemPlan, vaseFlutes, fluted, GLAZES } from './model.js';
 
 import { landing, stemTiming, pieceTiming } from './assembly.js';
 
@@ -31,11 +31,15 @@ function plastic(color, roughness = 0.52) {
 }
 
 const geos = new Map();
-function petalGeo(p) {
-  const k = JSON.stringify(p);
+function petalGeo(p, floor) {
+  const k = JSON.stringify([p,floor]);
   if (geos.has(k)) return geos.get(k);
   const nu = 26, nv = 12, pos = [], idx = [];
-  for (const under of [false, true]) for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) pos.push(...petalPoint(p, i / nu, (j / nv) * 2 - 1, under));
+  for (const under of [false, true]) for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) {
+    const u=i/nu,v=j/nv*2-1,point=petalPoint(p,u,v,under);
+    if(floor!==undefined)point[2]=under?floor:floor+p.thick+p.cup*v*v*petalPoint(p,u,1)[1]+p.curl*p.len*u*u;
+    pos.push(...point);
+  }
   const n = (nu + 1) * (nv + 1), id = (i, j, under) => i * (nv + 1) + j + (under ? n : 0);
   const quad = (a, b, c, d) => idx.push(a, b, c, a, c, d);
   for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
@@ -61,21 +65,19 @@ function petalGeo(p) {
 const sphere = new THREE.SphereGeometry(1, 28, 20);
 const shadow = (m) => { m.castShadow = true; m.receiveShadow = true; return m; };
 
-// The printed center: a 7 mm dome on a 1.2 mm foot, covered in nubs.
+// The printed center: a raised dome on a flat foot, with bed-supported pollen nubs.
 function daisyEye() {
-  const g = new THREE.Group();
-  const dome = shadow(new THREE.Mesh(sphere, plastic(COLORS.yellow)));
-  dome.scale.set(8.5, 8.5, 7);
-  dome.position.z = 1.2;
-  g.add(dome);
-  const dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.95, 8, 6), plastic('#d98d12'), 64);
-  const m = new THREE.Matrix4();
-  for (let i = 0; i < 64; i++) {
-    const r = 8.1 * Math.sqrt((i + 0.5) / 64), a = i * 2.39996;
-    m.setPosition(r * Math.cos(a), r * Math.sin(a), 1.3 + 7 * Math.sqrt(Math.max(0, 1 - (r / 8.5) ** 2)));
-    dots.setMatrixAt(i, m);
+  const g=new THREE.Group(),gold=plastic(COLORS.yellow);
+  const domeGeo=geos.get('daisy-dome')||new THREE.SphereGeometry(1,32,16,0,TAU,0,Math.PI/2).rotateX(Math.PI/2);geos.set('daisy-dome',domeGeo);
+  const dome=shadow(new THREE.Mesh(domeGeo,gold));
+  dome.scale.set(DAISY_CENTER.diameter/2,DAISY_CENTER.diameter/2,DAISY_CENTER.height);dome.position.z=DAISY_CENTER.foot;g.add(dome);
+  const footGeo=geos.get('daisy-foot')||new THREE.CylinderGeometry(DAISY_CENTER.diameter/2,DAISY_CENTER.diameter/2,DAISY_CENTER.foot,48).rotateX(Math.PI/2);geos.set('daisy-foot',footGeo);
+  const foot=shadow(new THREE.Mesh(footGeo,gold));foot.position.z=DAISY_CENTER.foot/2;g.add(foot);
+  // Same raised seed rings and frustum nubs as parts.scad center().
+  const nubGeo=geos.get('daisy-nub')||new THREE.CylinderGeometry(.65,.95,1,10).rotateX(Math.PI/2);geos.set('daisy-nub',nubGeo);
+  for(const [r,n]of [[0,1],[2.6,6],[5.1,11],[7.2,15]])for(let i=0;i<n;i++){
+    const a=deg(i*360/n+r*9),nub=shadow(new THREE.Mesh(nubGeo,gold)),h=DAISY_CENTER.height*Math.sqrt(1-(r/(DAISY_CENTER.diameter/2))**2)+.6;nub.scale.z=h;nub.position.set(r*Math.cos(a),r*Math.sin(a),DAISY_CENTER.foot+h/2);g.add(nub);
   }
-  g.add(dots);
   return g;
 }
 
@@ -101,7 +103,7 @@ function bloom(f) {
       for (let i = 0; i < t.n; i++) {
         const holder = new THREE.Group();
         holder.rotation.z = (i / t.n) * TAU + deg(t.phase);
-        const m = shadow(new THREE.Mesh(petalGeo(t.petal), plastic(COLORS[piece.color] || LEAF)));
+        const m = shadow(new THREE.Mesh(petalGeo(t.petal,t.flat?-t.h:undefined), plastic(COLORS[piece.color] || LEAF)));
         m.position.set(t.r, 0, t.h);
         m.rotation.y = -deg(t.tilt);
         m.userData.petal = piece.role === 'bloom';
@@ -273,12 +275,12 @@ function buildThin(p, kind, color, index) {
     part.add(m);
   };
   if (kind === 'lavender') {
-    const span = Math.min(70, p.len - 25);
-    for (let k = 0; k < 16; k++) {
-      const s = p.len - span + (k * span) / 16;
-      dot(at(s).addScaledVector(across(s), k % 2 ? 2.6 : -2.6), 2.1, 2, 3.1, k % 3 ? color : mix(color, '#ffffff', 0.25));
+    const budGeo=geos.get('lavender-bud')||new THREE.CylinderGeometry(LAVENDER.topScale,1,LAVENDER.thick,20).rotateX(Math.PI);geos.set('lavender-bud',budGeo);
+    for(const bud of lavenderFlorets(p.len)){
+      const m=shadow(new THREE.Mesh(budGeo,plastic(color)));m.scale.set(bud.rx,1,bud.ry);
+      m.position.copy(at(bud.s)).addScaledVector(across(bud.s),bud.x);m.position.y=-LAVENDER.thick/2;
+      m.rotation.y=b*bud.s/p.len-deg(bud.angle);part.add(m);
     }
-    dot(at(p.len), 1.8, 2, 2.5, color);
   } else {
     // A hub on the tip holds SPRIG.fins flat fins all round, each a fan of twigs ending in clusters of tiny florets.
     const up = along(p.len), side = across(p.len), top = at(p.len).addScaledVector(up, SPRIG.hubH - SPRIG.socket);

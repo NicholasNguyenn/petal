@@ -1,4 +1,4 @@
-"""Self-check: python test_bouquet.py  (needs OpenSCAD, ~10 s)."""
+"""Self-check: python test_bouquet.py (needs OpenSCAD and Node; cached runs are faster)."""
 import json
 import tempfile
 from pathlib import Path
@@ -268,6 +268,32 @@ def test_print_calibration():
         _, st, warnings = serve.build_piece({'piece':'vase_neck', 'profile':[[45,0],[49,8],[49,25],[18,92],[18,105]], 'wall':.8, 'floor':4, 'flutes':flutes, 'fluteDepth':.025})
         assert not warnings and st['closed'] and st['bodies'] == 1, (st, warnings)
         assert st['min'][2] == 0 and st['max'][2] == 12, st
+
+
+def test_floral_redesign():
+    """Real app recipes must remain closed, bed-backed and free of support warnings."""
+    import subprocess
+    import serve
+    script = """
+import {design} from './app/model.js';
+const cases=[];
+for(const species of ['daisy','tulip'])for(const stage of ['open','half','bud']){
+ const sizes=species==='tulip'?[45,110]:[40,110];
+ for(const mm of sizes)for(const form of [0,2]){
+  const flower={species,stage,mm,width:1,form},p=design(flower).find(p=>p.role==='bloom');
+  cases.push({label:`${species} ${stage} ${mm}/${form}`,geometry:{piece:'head',tiers:p.tiers,scale:p.scale,...(p.core?{core:p.core}:{})}});
+ }
+}
+console.log(JSON.stringify(cases));
+"""
+    cases=json.loads(subprocess.check_output(['node','--input-type=module','-e',script],cwd=b.ROOT,text=True))
+    cases.append({'label':'raised daisy center','geometry':{'piece':'center'}})
+    for length,bend in [(165,0),(240,20),(300,0)]:
+        cases.append({'label':f'lavender {length}/{bend}','geometry':{'piece':'thin_lavender','length':length,'bend':bend,'loose':True}})
+    for case in cases:
+        _,st,warnings=serve.build_piece(case['geometry'])
+        assert st['closed'] and st['bodies']==1 and st['min'][2]==0, (case['label'],st)
+        assert not warnings and st['overhang_mm2']<=10, (case['label'],warnings)
 
 
 if __name__ == "__main__":
