@@ -1,3 +1,6 @@
+/* Fonts ship with Petal (app/fonts, licenses beside them) so pages render offline. */
+@font-face { font-family:'Figtree'; font-style:normal; font-weight:400 800; font-display:swap; src:url(fonts/figtree-latin.woff2) format('woff2'); }
+@font-face { font-family:'Permanent Marker'; font-style:normal; font-weight:400; font-display:swap; src:url(fonts/permanent-marker-latin.woff2) format('woff2'); }
 /* Export: the same market stall as the builder. A stage on the green shows the thing being sent or printed;
    a cream sheet beside it holds the choices, like the builder's kit sheet. */
 :root {

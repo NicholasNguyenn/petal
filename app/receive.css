@@ -1,3 +1,5 @@
+/* Fonts ship with Petal (app/fonts, licenses beside them) so pages render offline. */
+@font-face { font-family:'Figtree'; font-style:normal; font-weight:400 800; font-display:swap; src:url(fonts/figtree-latin.woff2) format('woff2'); }
 :root { color-scheme:dark; --ivory:#f7ecdc; --gold:#ddbd88; --muted:#b8a9b5; font-family:Figtree,system-ui,sans-serif; color:var(--ivory); background:#09080f; }
 * { box-sizing:border-box; }
 [hidden] { display:none!important; }
