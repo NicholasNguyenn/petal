@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Share your bouquet · Petal</title>
 <meta name="description" content="Create a personal digital gift or plan the colors, plates and parts for your 3D printer.">
-<meta name="theme-color" content="#0f4a3b">
+<meta name="theme-color" content="#0a3328">
 <meta property="og:title" content="Share your bouquet · Petal"><meta property="og:description" content="Create a personal digital gift or plan the colors, plates and parts for your 3D printer."><meta property="og:type" content="website">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -13,86 +13,113 @@
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
 </head>
 <body>
-<header class="export-top"><a class="logo" href="./?resume=export">Petal</a><a id="back-bouquet" class="back" href="./?resume=export">← Back to bouquet</a></header>
-<main>
-  <section id="no-bouquet" class="empty" hidden><h1>Start with a few flowers.</h1><p>Make a bouquet first, then come back to choose how to share it.</p><a class="button primary" href="./">Make a bouquet</a></section>
+<header class="top">
+  <a class="logo" href="./?resume=export" aria-label="Petal, back to your bouquet"><svg viewBox="0 0 260 100" aria-hidden="true"><g transform="rotate(-3 130 50)"><path class="logo-string" d="M2 6C10 26 22 42 34 50M14 2C16 24 24 40 34 50"/><path class="logo-card" d="M44 10H232Q240 10 240 18V82Q240 90 232 90H44L14 62V38ZM40.5 50a6.5 6.5 0 1 0-13 0a6.5 6.5 0 1 0 13 0Z"/><circle class="logo-eyelet" cx="34" cy="50" r="9"/><text x="62" y="71">Petal</text></g></svg></a>
+  <a id="back-bouquet" class="back" href="./?resume=export"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Back to bouquet</a>
+</header>
+<div class="awning" aria-hidden="true"><div></div></div>
+
+<main class="stall">
+  <section id="no-bouquet" class="empty" hidden><h1>Start with a few flowers.</h1><p>Make a bouquet first, then come back to send it or print it.</p><a class="button primary" href="./">Make a bouquet</a></section>
   <div id="export-content" hidden>
-    <section id="choose" aria-labelledby="choose-title">
-      <div class="intro"><h1 id="choose-title">Share your bouquet</h1></div>
-      <div class="delivery-options">
-        <button class="delivery-card digital" data-route="digital" type="button"><span class="option-art" aria-hidden="true"><svg viewBox="0 0 240 155"><rect x="45" y="32" width="150" height="103" rx="8" fill="#f8c4d6" transform="rotate(-8 120 84)"/><path d="M40 63h158v80H40z" fill="#fff8e8" stroke="#214d3b" stroke-width="2"/><path d="m40 65 79 56 79-56M40 143l57-47m101 47-57-47" fill="none" stroke="#214d3b" stroke-width="2"/><path d="M119 77c-30-17-22-35-10-34 7 0 10 7 10 7s7-14 17-6c11 9-2 24-17 33" fill="#dc729f"/></svg></span><span class="route-label">Digital delivery <span aria-hidden="true">↗</span></span><span class="option-copy">An animated card with your flowers and message.</span><span class="tag">Create a card or gift file</span></button>
-        <button class="delivery-card print" data-route="print" type="button"><span class="option-art" aria-hidden="true"><svg viewBox="0 0 240 155"><path d="m43 111 80-27 78 27-80 29z" fill="#bdd4c0" stroke="#214d3b" stroke-width="2"/><path d="M76 30h90v79H76z" fill="none" stroke="#214d3b" stroke-width="5"/><path d="M60 51h123m-62-21v28" stroke="#214d3b" stroke-width="4"/><path d="m112 58 9 14 9-14" fill="#214d3b"/><path d="M121 112V87m0 9-13-7m13 3 12-10" stroke="#397d50" stroke-width="4"/><path d="M121 89c-28-11-25-28-12-27 8 1 12 12 12 12s10-16 20-8c11 9-5 22-20 23" fill="#df8bb0"/></svg></span><span class="route-label">3D print <span aria-hidden="true">↗</span></span><span class="option-copy">Checked STL files, filament colors, and a plate guide for your printer.</span><span class="tag">Prepare your print kit</span></button>
+
+    <section id="choose" class="view" aria-labelledby="choose-title">
+      <div class="view-stage"><img id="choose-image" class="bouquet-shot" alt="Your bouquet"></div>
+      <div class="sheet">
+        <h1 id="choose-title">Share your bouquet</h1>
+        <p class="said" id="bouquet-caption"></p>
+        <ul class="routes">
+          <li><button class="route" data-route="digital" type="button">
+            <svg class="route-art" viewBox="0 0 64 48" aria-hidden="true"><rect x="14" y="4" width="34" height="25" fill="#ff7ba2" transform="rotate(-7 31 16)"/><rect x="6" y="16" width="52" height="29" rx="2" fill="#fff9ec"/><path d="M6.5 17 32 34.5 57.5 17M6.5 44.5 25 30m14 0 18.5 14.5"/><rect x="6" y="16" width="52" height="29" rx="2" fill="none"/></svg>
+            <span class="route-text"><span class="route-name">Digital card</span><span class="route-note">An animated card with your flowers and a message, sent as a file or a link.</span></span>
+            <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+          </button></li>
+          <li><button class="route" data-route="print" type="button">
+            <svg class="route-art" viewBox="0 0 64 48" aria-hidden="true"><path d="M3 40 19 27h42L45 40Z" fill="#eadfc6"/><g transform="translate(31 31) scale(.62 .4)"><path d="M0-1C-13-8-11-28 0-28 11-28 13-8 0-1Z" fill="#ff7ba2"/><path d="M0-1C-13-8-11-28 0-28 11-28 13-8 0-1Z" fill="#ff7ba2" transform="rotate(72)"/><path d="M0-1C-13-8-11-28 0-28 11-28 13-8 0-1Z" fill="#ff7ba2" transform="rotate(144)"/><path d="M0-1C-13-8-11-28 0-28 11-28 13-8 0-1Z" fill="#ff7ba2" transform="rotate(216)"/><path d="M0-1C-13-8-11-28 0-28 11-28 13-8 0-1Z" fill="#ff7ba2" transform="rotate(288)"/><circle r="6" fill="#ffd83d"/></g><path d="M47 36 57 29" stroke-width="3" stroke="#0f4a3b" stroke-linecap="round"/><path d="M3 40 19 27h42L45 40Z" fill="none"/></svg>
+            <span class="route-text"><span class="route-name">3D print kit</span><span class="route-note">Checked STL files, filament colors and a plate guide for your printer.</span></span>
+            <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+          </button></li>
+        </ul>
       </div>
-      <p class="bouquet-caption" id="bouquet-caption"></p>
     </section>
 
-    <section id="digital-panel" hidden aria-labelledby="digital-title">
-      <button class="text-button" data-choose type="button">← Delivery options</button>
-      <div class="section-heading"><p class="eyebrow">DIGITAL DELIVERY</p><h1 id="digital-title">Flowers, with a little note.</h1><p>Make it personal. Then see the little surprise they’ll open.</p></div>
-      <div class="digital-layout">
-        <form id="card-form" class="card-paper">
-          <h2>What would you like to say?</h2>
-          <label>For<input id="gift-to" maxlength="60" placeholder="Someone lovely" autocomplete="off"></label>
-          <label>Your message<textarea id="gift-message" rows="5" maxlength="400" placeholder="A little something to brighten your day."></textarea></label>
-          <label>From<input id="gift-from" maxlength="60" placeholder="Your name" autocomplete="off"></label>
-          <fieldset class="wrap-options"><legend>Wrapping</legend>
-            <label class="wrap-choice"><input type="radio" name="gift-wrap" value="kraft" checked><span class="wrap-thumb" data-wrap-art="kraft"></span><span>Kraft</span></label>
-            <label class="wrap-choice"><input type="radio" name="gift-wrap" value="cream"><span class="wrap-thumb" data-wrap-art="cream"></span><span>Cream</span></label>
-            <label class="wrap-choice"><input type="radio" name="gift-wrap" value="newspaper"><span class="wrap-thumb" data-wrap-art="newspaper"></span><span>Newspaper</span></label>
-          </fieldset>
-          <button class="button primary" id="preview-surprise" type="button">Preview card <span aria-hidden="true">↗</span></button>
-          <button class="button secondary" id="download-gift" type="button">Download gift file</button><button class="text-button" type="submit">Save card draft</button>
-          <button class="text-button" id="copy-gift-link" type="button">Copy gift link</button>
+    <section id="digital-panel" class="view" hidden aria-labelledby="digital-title">
+      <div class="view-stage">
+        <article class="gift-preview" aria-label="Your digital card preview"><img id="gift-image" alt="Your bouquet"><div class="gift-words" hidden><p id="preview-to" hidden></p><h2 id="preview-message" hidden></h2><p id="preview-from" hidden></p></div></article>
+      </div>
+      <form id="card-form" class="sheet">
+        <button class="back-link" data-choose type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Share options</button>
+        <h1 id="digital-title">Digital card</h1>
+        <label>For<input id="gift-to" maxlength="60" placeholder="Someone lovely" autocomplete="off"></label>
+        <label>Your message<textarea id="gift-message" rows="5" maxlength="400" placeholder="A little something to brighten your day."></textarea></label>
+        <label>From<input id="gift-from" maxlength="60" placeholder="Your name" autocomplete="off"></label>
+        <fieldset class="wrap-options"><legend>Wrapping</legend>
+          <label class="wrap-choice"><input type="radio" name="gift-wrap" value="kraft" checked><span class="wrap-thumb" data-wrap-art="kraft"></span><span>Kraft</span></label>
+          <label class="wrap-choice"><input type="radio" name="gift-wrap" value="cream"><span class="wrap-thumb" data-wrap-art="cream"></span><span>Cream</span></label>
+          <label class="wrap-choice"><input type="radio" name="gift-wrap" value="newspaper"><span class="wrap-thumb" data-wrap-art="newspaper"></span><span>Newspaper</span></label>
+        </fieldset>
+        <div class="sheet-actions">
+          <div class="button-row"><button class="button send" id="preview-surprise" type="button">Preview card</button><button class="button outline" id="download-gift" type="button">Download gift file</button></div>
+          <div class="link-row"><button class="text-button" type="submit">Save card draft</button><button class="text-button" id="copy-gift-link" type="button">Copy gift link</button></div>
           <label id="gift-link-label" hidden>Your card’s link<input id="gift-link" readonly></label>
-          <p class="small">Send the downloaded HTML file as an attachment. It opens on its own in a browser, including offline. Gift links work for other people when this site is publicly hosted. Nothing is sent automatically.</p>
-          <p id="gift-status" role="status" class="small"></p>
-        </form>
-        <article class="gift-preview" aria-label="Your digital card preview"><img id="gift-image" alt="Your bouquet"><div class="gift-words" hidden><p class="eyebrow" id="preview-to" hidden></p><h2 id="preview-message" hidden></h2><p id="preview-from" hidden></p></div></article>
-      </div>
+          <p id="gift-status" role="status" class="note"></p>
+        </div>
+        <p class="note fine">Send the downloaded HTML file as an attachment. It opens on its own in a browser, including offline. Gift links work for other people when this site is publicly hosted. Nothing is sent automatically.</p>
+      </form>
     </section>
 
-    <section id="print-panel" hidden aria-labelledby="print-title">
-      <button class="text-button" data-choose type="button">← Delivery options</button>
-      <div class="section-heading"><p class="eyebrow">3D PRINT PREPARATION</p><h1 id="print-title">Prepare your print</h1><p>Your bouquet, broken down into a practical print plan.</p></div>
-      <div class="print-layout">
-        <div class="setup-column">
-          <section class="card-paper"><span class="step-number">01</span><h2>Printer</h2>
-            <label>Which printer do you have?<select id="printer"><option value="">Choose your printer</option></select></label>
-            <fieldset id="dimensions" disabled><legend>Build volume, in millimeters</legend><div class="dimensions"><label>Width · X<input id="bed-width" type="number" min="80" max="1000" value="256" step="1" required></label><label>Depth · Y<input id="bed-depth" type="number" min="80" max="1000" value="256" step="1" required></label><label>Height · Z<input id="bed-height" type="number" min="80" max="1000" value="256" step="1" required></label></div></fieldset>
-            <p class="small" id="printer-source">Pick a model or enter your own dimensions.</p>
-            <label>How do you print colors?<select id="color-mode"><option value="single">One color at a time · single spool</option><option value="automatic">Automatic multicolor · feeder or toolchanger</option></select></label>
-            <label id="slots-label" hidden>Loaded color slots<input id="color-slots" type="number" min="2" max="16" step="1" value="4"></label>
-            <p class="small" id="color-explanation">No multicolor upgrade needed. Every piece is a single color; change spools between plates, then assemble.</p>
-            <label class="check" id="include-vase-label"><input id="include-vase" type="checkbox" checked> Print the vase too</label>
-          </section>
-          <section class="card-paper calibration"><h2>Test a little first</h2>
-            <p class="small">Use the same printer, filament, layer height and cooling as your kit. The fit coupon has holes 3, 4 and 5. Pick the hole that holds the peg firmly by hand without forcing it.</p>
-            <label>Best-fitting test hole<select id="joint-fit"><option value="0.4">4 · standard</option><option value="0.3">3 · less grip</option><option value="0.5">5 · more grip</option></select></label>
-            <label>Filament used for this test<input id="test-filament" maxlength="80" placeholder="For example, green PLA · 0.2 mm layers"></label>
-            <label class="check"><input type="checkbox" id="joint-tested"> I tested this joint fit by hand</label>
-            <div id="vase-calibration"><p class="small">The test kit also includes a 12 mm sleeve of this vase’s neck. Print it alone in spiral-vase mode, with zero top/bottom layers and no infill. Check the opening with calipers; it tests the neck, not the vase’s stability.</p><label>Measured inner neck diameter · mm<input id="neck-measured" type="number" step="0.1" min="1" max="200" placeholder="After printing the sleeve"></label><p id="neck-result" class="small" role="status"></p></div>
-            <button class="button secondary" id="download-calibration" type="button">Get small calibration kit</button>
-            <p id="calibration-status" class="small" role="status">Physical fit has not been tested.</p>
-          </section>
-          <section class="card-paper"><span class="step-number">02</span><h2>Filament colors</h2><p class="small" id="palette-caption">Reading the colors in your bouquet…</p><ul id="print-colors" class="color-list"></ul>
-            <details class="filaments"><summary>A good place to start with filament</summary><p>Choose standard PLA for the first fit test, stems and keyed joints. A matte finish is a lovely option for the petals and vase; test that filament’s fit before printing the whole kit.</p><p>Two options to compare: <a href="https://prusament.com/materials/pla/" target="_blank" rel="noopener">Prusament PLA</a> and <a href="https://bambu-lab-global.myshopify.com/products/pla-basic-filament" target="_blank" rel="noopener">Bambu Lab PLA Basic</a>. Match the filament diameter and slicer profile to your printer. The swatches are color references, not exact brand matches.</p><a class="small" href="https://help.prusa3d.com/article/pla_2062" target="_blank" rel="noopener">Read the PLA material guide ↗</a></details>
-          </section>
+    <section id="print-panel" class="view print-view" hidden aria-labelledby="print-title">
+      <div class="view-stage">
+        <div class="plate-paper"><div id="plates" aria-label="Estimated plate layouts"></div></div>
+        <p class="stage-note" id="plan-assumptions" hidden>A planning estimate, not sliced print files. Measured part bounds, 5 mm plate edges and 6 mm gaps; parts can turn 90°. Automatic plates reserve a provisional 40 × 70 mm tower area. Adjust brims, tower size and placement in your slicer. Vase and fit-test plates stay separate. Print time and filament weight come after slicing.</p>
+      </div>
+      <div class="sheet">
+        <button class="back-link" data-choose type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Share options</button>
+        <div class="sheet-head" id="plan-summary">
+          <h1 id="print-title">3D print kit</h1>
+          <div class="burst"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 0L60.4 11.4L75 6.7L78.3 21.7L93.3 25L88.6 39.6L100 50L88.6 60.4L93.3 75L78.3 78.3L75 93.3L60.4 88.6L50 100L39.6 88.6L25 93.3L21.7 78.3L6.7 75L11.4 60.4L0 50L11.4 39.6L6.7 25L21.7 21.7L25 6.7L39.6 11.4Z"/></svg><div class="burst-text"><strong id="piece-count">—</strong><span>pieces</span></div></div>
         </div>
-        <div class="plan-column">
-          <section class="plan-summary" id="plan-summary"><p class="eyebrow">YOUR PRINT PLAN</p><div class="plan-numbers"><div><strong id="plate-count">—</strong><span>estimated plates</span></div><div><strong id="color-count">—</strong><span>filament colors</span></div><div><strong id="piece-count">—</strong><span>printed pieces</span></div></div><p id="plan-status" role="status">Choose your printer to see the plate estimate.</p></section>
-          <div id="blocked" class="fit-warning" role="status" hidden></div>
-          <div class="download-area"><button id="download-kit" class="button primary" type="button" disabled>Get checked STL files</button><button id="download-plan" class="button secondary" type="button" disabled>Save plate guide</button><p class="small">STLs and a parts list for your slicer. Print the joint test first; print the vase alone with spiral-vase settings. Physical fit still needs a small test print.</p><p id="download-status" role="status" class="small"></p><button id="retry-measure" class="text-button" type="button" hidden>Try measuring again</button></div>
-          <p class="small">Parts are shown in their exported print orientation. Select a plate below to inspect it.</p>
-          <div id="plates" class="plate-grid" aria-label="Estimated plate layouts"></div>
-          <p class="small plan-assumptions" id="plan-assumptions" hidden>A planning estimate, not sliced print files. Measured part bounds, 5 mm plate edges and 6 mm gaps; parts can turn 90°. Automatic plates reserve a provisional 40 × 70 mm tower area. Adjust brims, tower size and placement in your slicer. Vase and fit-test plates stay separate. Print time and filament weight come after slicing.</p>
+        <dl class="facts">
+          <div><dt>Build plates</dt><dd id="plate-count">—</dd></div>
+          <div><dt>Filament colors</dt><dd id="color-count">—</dd></div>
+        </dl>
+        <p id="plan-status" class="note" role="status">Choose your printer to see the plate estimate.</p>
+        <div id="blocked" class="fit-warning" role="status" hidden></div>
 
+        <section class="block" aria-labelledby="printer-heading"><h2 id="printer-heading">Printer</h2>
+          <label>Which printer do you have?<select id="printer"><option value="">Choose your printer</option></select></label>
+          <fieldset id="dimensions" disabled><legend>Build volume, in millimeters</legend><div class="dimensions"><label>Width · X<input id="bed-width" type="number" min="80" max="1000" value="256" step="1" required></label><label>Depth · Y<input id="bed-depth" type="number" min="80" max="1000" value="256" step="1" required></label><label>Height · Z<input id="bed-height" type="number" min="80" max="1000" value="256" step="1" required></label></div></fieldset>
+          <p class="note" id="printer-source">Pick a model or enter your own dimensions.</p>
+          <label>How do you print colors?<select id="color-mode"><option value="single">One color at a time · single spool</option><option value="automatic">Automatic multicolor · feeder or toolchanger</option></select></label>
+          <label id="slots-label" hidden>Loaded color slots<input id="color-slots" type="number" min="2" max="16" step="1" value="4"></label>
+          <p class="note" id="color-explanation">No multicolor upgrade needed. Every piece is a single color; change spools between plates, then assemble.</p>
+          <label class="check" id="include-vase-label"><input id="include-vase" type="checkbox" checked> Print the vase too</label>
+        </section>
+
+        <section class="block calibration" aria-labelledby="fit-heading"><h2 id="fit-heading">Fit test first</h2>
+          <p class="note">Use the same printer, filament, layer height and cooling as your kit. The fit coupon has holes 3, 4 and 5. Pick the hole that holds the peg firmly by hand without forcing it.</p>
+          <label>Best-fitting test hole<select id="joint-fit"><option value="0.4">4 · standard</option><option value="0.3">3 · less grip</option><option value="0.5">5 · more grip</option></select></label>
+          <label>Filament used for this test<input id="test-filament" maxlength="80" placeholder="For example, green PLA · 0.2 mm layers"></label>
+          <label class="check"><input type="checkbox" id="joint-tested"> I tested this joint fit by hand</label>
+          <div id="vase-calibration"><p class="note">The test kit also includes a 12 mm sleeve of this vase’s neck. Print it alone in spiral-vase mode, with zero top/bottom layers and no infill. Check the opening with calipers; it tests the neck, not the vase’s stability.</p><label>Measured inner neck diameter · mm<input id="neck-measured" type="number" step="0.1" min="1" max="200" placeholder="After printing the sleeve"></label><p id="neck-result" class="note" role="status"></p></div>
+          <button class="button outline" id="download-calibration" type="button">Get small calibration kit</button>
+          <p id="calibration-status" class="note" role="status">Physical fit has not been tested.</p>
+        </section>
+
+        <section class="block" aria-labelledby="colors-heading"><h2 id="colors-heading">Filament colors</h2><p class="note" id="palette-caption">Reading the colors in your bouquet…</p><ul id="print-colors" class="color-list"></ul>
+          <details class="filaments"><summary>A good place to start with filament</summary><p>Choose standard PLA for the first fit test, stems and keyed joints. A matte finish is a lovely option for the petals and vase; test that filament’s fit before printing the whole kit.</p><p>Two options to compare: <a href="https://prusament.com/materials/pla/" target="_blank" rel="noopener">Prusament PLA</a> and <a href="https://bambu-lab-global.myshopify.com/products/pla-basic-filament" target="_blank" rel="noopener">Bambu Lab PLA Basic</a>. Match the filament diameter and slicer profile to your printer. The swatches are color references, not exact brand matches.</p><p><a href="https://help.prusa3d.com/article/pla_2062" target="_blank" rel="noopener">Read the PLA material guide</a></p></details>
+        </section>
+
+        <p class="note kit-note">The kit holds STLs and a parts list for your slicer. Print the joint test first, and the vase alone with spiral-vase settings. Physical fit still needs a small test print.</p>
+        <div class="download-area">
+          <div class="button-row"><button id="download-kit" class="button send" type="button" disabled>Get checked STL files</button><button id="download-plan" class="button outline" type="button" disabled>Save plate guide</button></div>
+          <p id="download-status" role="status" class="note"></p><button id="retry-measure" class="text-button" type="button" hidden>Try measuring again</button>
         </div>
       </div>
     </section>
   </div>
 </main>
-<footer>Petal <span>Digital cards and modular flower kits.</span></footer>
-<noscript><p style="position:fixed;inset:30% 10% auto;text-align:center;z-index:20">Petal needs JavaScript to display and edit a bouquet. Enable it, then reload.</p></noscript>
+<noscript><p class="no-script">Petal needs JavaScript to display and edit a bouquet. Enable it, then reload.</p></noscript>
 <script type="module" src="export.js"></script>
 </body>
 </html>

@@ -499,7 +499,8 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.6;
   scene.add(key);
-  scene.add(contactShadow());
+  const groundShadow = contactShadow();
+  scene.add(groundShadow);
   const root = new THREE.Group();
   root.rotation.x = -Math.PI / 2;
   scene.add(root);
@@ -777,7 +778,13 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
 
   const setInsets = (top, bottom) => { if (Math.abs(top - topInset) + Math.abs(bottom - bottomInset) > 0.5) { topInset = top; bottomInset = bottom; fitFrame(); } };
   return { setFlowers, setMode, screenOf, select, setInsets, setView, replayAssembly, finishAssembly, reset: place,
-    snapshot: () => { finishAssembly(); renderer.render(scene, camera); return renderer.domElement.toDataURL('image/png'); } };
+    // The exported picture also lies on cream paper (the card preview), so its ground shadow is lightened
+    // to a soft paper-weight shadow for the capture, then restored for the stage.
+    snapshot: () => {
+      finishAssembly(); groundShadow.material.opacity = 0.3; renderer.render(scene, camera);
+      const url = renderer.domElement.toDataURL('image/png');
+      groundShadow.material.opacity = 1; renderer.render(scene, camera); return url;
+    } };
 }
 
 // The digital gift uses the same flower shapes in its own presentation scene.

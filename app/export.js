@@ -56,7 +56,7 @@ function init() {
   });
   $('export-content').hidden = false;
   try { const back = new URL(bundle.returnUrl, location.href); if (back.origin === location.origin) $('back-bouquet').href = back.pathname + back.search; } catch { /* Keep the builder link. */ }
-  $('bouquet-caption').textContent = `${bundle.flowerCount} flowers, chosen by you. Your bouquet stays the same whichever path you take.`;
+  $('bouquet-caption').textContent = `${bundle.flowerCount} ${bundle.flowerCount === 1 ? 'flower' : 'flowers'}, arranged exactly as you left them, either way.`;
   const selectedRows = () => (measured?.rows || order.rows.map(r => ({ ...r, piece: r.geometry.piece }))).filter(r => $('include-vase').checked || r.piece !== 'vase');
   $('include-vase-label').hidden = !order.rows.some(r => r.geometry.piece === 'vase');
 
@@ -77,11 +77,13 @@ function init() {
   const selectedWrap=()=>normalizeWrap(document.querySelector('input[name="gift-wrap"]:checked')?.value);
   for(const input of document.querySelectorAll('input[name="gift-wrap"]'))input.checked=input.value===normalizeWrap(draft.wrap);
   for(const art of document.querySelectorAll('[data-wrap-art]'))art.innerHTML=wrapPreview(art.dataset.wrapArt);
-  if (typeof bundle.preview === 'string' && bundle.preview.startsWith('data:image/png;base64,')) $('gift-image').src = bundle.preview;
-  else $('gift-image').hidden = true;
+  for (const id of ['gift-image', 'choose-image']) {
+    if (typeof bundle.preview === 'string' && bundle.preview.startsWith('data:image/png;base64,')) $(id).src = bundle.preview;
+    else $(id).hidden = true;
+  }
   function previewCard() {
     const to=$('gift-to').value.trim(), message=$('gift-message').value.trim(), from=$('gift-from').value.trim();
-    $('preview-to').textContent = to ? `FOR ${to}` : '';
+    $('preview-to').textContent = to ? `For ${to}` : '';
     $('preview-message').textContent = message;
     $('preview-from').textContent = from ? `— ${from}` : '';
     for (const id of ['preview-to','preview-message','preview-from']) $(id).hidden = !$(id).textContent;
@@ -179,7 +181,7 @@ function init() {
     for (const id of ['printer', 'color-mode', 'color-slots', 'include-vase','joint-fit','test-filament','joint-tested','neck-measured','download-calibration']) $(id).disabled = building || (id==='joint-fit' && !!measuring);
     $('printer-source').replaceChildren();
     if (selected?.source) {
-      const a = node('a', 'Manufacturer dimensions ↗'); a.href = selected.source; a.target = '_blank'; a.rel = 'noopener';
+      const a = node('a', 'Manufacturer’s dimensions'); a.href = selected.source; a.target = '_blank'; a.rel = 'noopener';
       $('printer-source').append(a, ' · You can edit these to match your usable build volume.');
     } else $('printer-source').textContent = selected ? 'Use your printer’s usable X, Y and Z dimensions.' : 'Pick a model or enter your own dimensions.';
     $('slots-label').hidden = !s.automatic;

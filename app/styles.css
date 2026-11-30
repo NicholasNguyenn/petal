@@ -36,7 +36,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
   display: flex; align-items: center; gap: 16px; padding: 10px 24px;
   background: var(--awning-deep); position: relative; z-index: 10;
 }
-.logo { font: 400 34px/1 var(--marker); color: var(--marigold); transform: rotate(-2deg); }
+/* The logo: "Petal" lettered on a marigold market tag, hung from twine. */
+.logo { display: block; height: 56px; margin: -6px 0; line-height: 0; translate: 0 18px; }
+.logo svg { height: 100%; width: auto; overflow: visible; filter: drop-shadow(0 2px 1px rgb(4 28 22 / .3)) drop-shadow(0 8px 9px rgb(4 28 22 / .35)); }
+.logo-string { fill: none; stroke: var(--on-green); stroke-width: 1.6; stroke-linecap: round; }
+.logo-card { fill: var(--marigold); fill-rule: evenodd; }
+.logo-eyelet { fill: none; stroke: var(--ink); stroke-opacity: .28; }
+.logo text { font: 400 54px var(--marker); fill: var(--ink); }
 .demo { font-size: 14px; color: var(--on-green-soft); }
 .mode { min-height: 44px; padding: 6px 12px; border: 1px solid var(--on-green-soft); border-radius: 8px; background: transparent; }
 .mode[aria-pressed="true"] { background: var(--paper); color: var(--ink); }
@@ -163,7 +169,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @media (max-width: 780px) {
   body { height: auto; min-height: 100dvh; overflow: visible; }
   .top { padding: 8px 16px; flex-wrap: wrap; gap: 4px 12px; }
-  .logo { font-size: 30px; }
+  .logo { height: 50px; }
   .demo { order: 3; width: 100%; font-size: 13px; }
   .mode { min-height: 40px; padding: 4px 8px; font-size: 13px; }
   .primary { min-height: 40px; padding: 0 12px; font-size: 14px; }
@@ -258,7 +264,7 @@ body:not(.rounded) .review-views button:not(#assembly) { display: none; }
 .tools-paper :focus-visible { outline-color:var(--awning); }
 .skip-link { position:fixed;left:12px;top:-80px;padding:12px;background:var(--paper);color:var(--ink);z-index:20; }.skip-link:focus { top:8px; }
 .no-script { position:fixed;bottom:0;left:0;right:0;z-index:20;background:var(--paper);color:var(--ink);padding:18px;text-align:center; }
-@media(max-width:600px){.top{gap:10px;padding:10px 14px;}.logo{font-size:28px;}.bouquet-tools>summary{font-size:13px;padding:8px 10px;}.top>.primary{font-size:13px;padding:0 12px;}.tools-paper{left:-80px;}.dot{min-width:32px;min-height:32px;}}
+@media(max-width:600px){.top{gap:10px;padding:10px 14px;}.logo{height:46px;margin:-4px 0;}.bouquet-tools>summary{font-size:13px;padding:8px 10px;}.top>.primary{font-size:13px;padding:0 12px;}.tools-paper{left:-80px;}.dot{min-width:32px;min-height:32px;}}
 
 .preview-loading{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);background:var(--paper);color:var(--ink);padding:10px 16px;border-radius:8px;z-index:2;}
 [hidden]{display:none!important;}
