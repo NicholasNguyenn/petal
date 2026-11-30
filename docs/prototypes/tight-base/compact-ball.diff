@@ -1,0 +1,242 @@
+1,120c1,120
+< // Place a rounded crown first, then choose keyed stem routes that actually reach it.
+< import { VASE, SLIM, KINK, LAYER, vaseFor, headShapes, bodyOf, stemShapes, stemPlan, connectorOffset } from './model.js';
+< import { poseStem, containStem, stemWorld, deepestContact, vaseContact, freeNeckGaps } from './settle.js';
+< import { add, sub, mul, segDist } from './geometry.js';
+< const rad=a=>a*Math.PI/180, vec=p=>[p.x,p.y,p.z], dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2], unit=p=>mul(p,1/Math.hypot(...p)), polar=(a,t)=>[Math.cos(a)*Math.sin(t),Math.sin(a)*Math.sin(t),Math.cos(t)];
+< const STRETCH=1.2, EDGE=80;
+< const scaled=p=>[p[0],p[1],p[2]/STRETCH];
+< const TURNS=[0,45,50,55,60,65,70], HEIGHT=105;
+< const axes=p=>{const a=rad((p.kink||0)+p.bend),d=vec(p.dir),o=vec(p.out);return[add(mul(o,Math.cos(a)),mul(d,-Math.sin(a))),[d[1]*o[2]-d[2]*o[1],d[2]*o[0]-d[0]*o[2],d[0]*o[1]-d[1]*o[0]],vec(p.head)];};
+< const points=cs=>cs.flatMap(s=>[s.a,s.b].map(u=>({u,r:s.r,u2:dot(u,u)})));
+< function tangentRoot(ps,p,n,R){const A=axes(p).map(scaled),nn=A.map(v=>dot(v,n));let root=Infinity;for(const {u,r}of ps){const v=add(add(mul(A[0],u[0]),mul(A[1],u[1])),mul(A[2],u[2])),z=dot(nn,u),disc=(R-r)**2-dot(v,v)+z*z;if(disc<0)return -Infinity;root=Math.min(root,-z+Math.sqrt(disc));}return root;}
+< const footRadius=s=>s.thin?2.3:SLIM.collarD/2;
+< const feetFit=(s,stems)=>stems.every(o=>Math.hypot(s.x-o.x,s.y-o.y)>=footRadius(s)+footRadius(o)+.2);
+< const clear=(w,placed)=>!vaseContact(w.B)&&placed.every(o=>!deepestContact(w.B,o.B));
+< function envelope(cs,c){let max=0;for(const s of cs)for(const p of [s.a,s.b])max=Math.max(max,Math.hypot(...scaled(sub(p,c)))+s.r);return max;}
+< let cloud;
+< function cloudPoints(){if(!cloud){const s={item:{kind:'sprig'},thin:true,r:2.3,index:0,x:0,y:0,sx:0,sy:0,length:180,angle:0,vase:VASE},p=poseStem(s);cloud=points(bodyOf(s.item,p).shapes.slice(6).map(k=>({a:sub(k.a,vec(p)),b:sub(k.b,vec(p)),r:k.r})));}return cloud;}
+< function cloudLength(s,c,R){const p=poseStem({...s,length:0}),d=scaled(vec(p.dir)),A=axes(p);let end=300;for(const {u,r}of cloudPoints()){const v=scaled(sub(add(vec(p.socket),add(add(mul(A[0],u[0]),mul(A[1],u[1])),mul(vec(p.dir),u[2]))),c)),z=dot(v,d),d2=dot(d,d),disc=z*z+d2*((R-r)**2-dot(v,v));if(disc<0)return 0;end=Math.min(end,(-z+Math.sqrt(disc))/d2);}return 3*Math.floor(end/3);}
+< function whiteStems(vase,c,R){const stems=[],placed=[];for(let i=0;i<4;i++){let best=null;for(const phase of [0,-8,8])for(const lean of [24,20,16,12,8])for(const f of [.95,.8,.6,.4,.2,0]){const a=rad(i*90+phase),slope=Math.tan(rad(lean)),z=VASE.floor+2.3,h=HEIGHT-z,q=f*(vase.profile.at(-1)[0]-vase.wall-2.6),s={item:{kind:'sprig'},index:100+i,thin:true,r:2.3,angle:0,az:a,length:225,vase,x:(q-slope*h)*Math.cos(a),y:(q-slope*h)*Math.sin(a),sx:slope*Math.cos(a),sy:slope*Math.sin(a)};containStem(s);s.length=cloudLength(s,c,R-3);if(!Number.isFinite(s.length)||s.length<120||s.length>300||!feetFit(s,stems))continue;const w=stemWorld(s);if(!clear(w,placed))continue;const mid=add(vec(w.p),mul(vec(w.p.dir),12)),theta=Math.atan2(Math.hypot(mid[0],mid[1]),mid[2]-c[2])*180/Math.PI,cost=(theta-55)**2+.03*(lean-20)**2;if(!best||cost<best.cost)best={s,w,cost};}if(!best)return null;stems.push(best.s);placed.push(best.w);}return{stems,placed};}
+< function closeNeighbours(result,c,R){
+<  const {stems,placed}=result,indices=stems.map((s,i)=>s.item.kind?-1:i).filter(i=>i>=0);
+<  const centre=(s,p)=>add(vec(p),mul(vec(p.head),.35*s.item.mm));
+<  for(let pass=0;pass<24;pass++)for(const i of indices){
+<   if(i===indices[0]||stems[i].collarLeaf!==undefined)continue;
+<   const s=stems[i],p=placed[i].p,Q=centre(s,p);let near=null;
+<   for(const j of indices)if(i!==j){const v=sub(centre(stems[j],placed[j].p),Q),d=Math.hypot(...v),gap=d-(s.item.mm+stems[j].item.mm)/2;if(!near||gap<near.gap)near={v,d,gap,j};}
+<   if(near.gap<2.5)continue;
+<   let fitted=false;
+<   for(const inset of [0,1.5,3])for(const lift of [0,-1.5,1.5,-3,3,-6,6]){
+<    if(fitted)break;
+<    const delta=add(add(mul(near.v,Math.min(1.8,near.gap-2)/near.d),mul(vec(p.head),-inset)),[0,0,lift]),goal=add(vec(p),delta),lean=Math.acos(p.dir.z)*180/Math.PI,az=Math.atan2(s.sy,s.sx);
+<    for(const tweak of TURNS.filter(t=>Math.abs(t-s.angle)<=10).sort((a,b)=>Math.abs(a-s.angle)-Math.abs(b-s.angle)).flatMap(angle=>[[0,0],[2,0],[-2,0],[0,15],[0,-15],[4,15],[4,-15],[-4,15],[-4,-15]].map(q=>[...q,angle]))){
+<     const q={...s,angle:tweak[2]},t=Math.tan(rad(Math.max(0,Math.min(24,lean+tweak[0])))),a=az+rad(tweak[1]);q.sx=t*Math.cos(a);q.sy=t*Math.sin(a);
+<     let pp=poseStem(q),shift=.6*Math.round((goal[2]-pp.z)/pp.dir.z/.6);q.length+=shift;if(q.kink)q.bendAt+=shift;
+<     if(q.length>300||q.length<120||q.bendAt>240)continue;
+<     try{stemPlan(poseStem(q));}catch{continue;}
+<     pp=poseStem(q);if(dot(vec(pp.head),s.aim)<Math.cos(rad(32))||pp.head.z>pp.top.z+1e-8||pp.top.z>pp.dir.z+1e-8)continue;q.x+=goal[0]-pp.x;q.y+=goal[1]-pp.y;
+<     const before=[q.x,q.y,q.sx,q.sy];containStem(q);
+<     if(Math.hypot(q.x-before[0],q.y-before[1])>.01||Math.hypot(q.sx-before[2],q.sy-before[3])>1e-6)continue;
+<     const w=stemWorld(q),head=w.B.shapes.slice(-headShapes(q.item).length),reach=envelope(head,c),gap=Math.hypot(...sub(centre(q,w.p),centre(stems[near.j],placed[near.j].p)))-(q.item.mm+stems[near.j].item.mm)/2;
+<     if(gap>=near.gap-.05||reach>R||reach<R-15||vaseContact(w.B)||placed.some((o,j)=>i!==j&&deepestContact(w.B,o.B)))continue;
+<     stems[i]=q;placed[i]=w;fitted=true;break;
+<    }
+<   }
+<  }
+< }
+< function fitFoliage(result,vase){
+<  const {stems,placed}=result;
+<  for(let i=stems.filter(s=>s.item.kind==='foliage').length;i<2;i++){
+<   let found=null;
+<   for(const g of freeNeckGaps(placed,100,24))for(const lean of [16,12,8,20,24,4])for(let j=0;j<24&&!found;j++)for(const length of [120,150,180]){
+<    const a=rad(j*15+i*7),slope=Math.tan(rad(lean)),sx=slope*Math.cos(a),sy=slope*Math.sin(a),s={item:{kind:'foliage'},index:104+i,thin:false,r:SLIM.shaftD/2,angle:70,aim:unit([g.x,g.y,.2]),length,vase,x:g.x-sx*(g.z-4),y:g.y-sy*(g.z-4),sx,sy};
+<    containStem(s);const w=stemWorld(s);if(clear(w,placed)){found={s,w};break;}
+<   }
+<   if(!found)break;stems.push(found.s);placed.push(found.w);
+<  }
+< }
+< function fitLeaves(result,c,R){
+<  const {stems,placed}=result,order=stems.map((s,i)=>({s,i})).filter(o=>!o.s.item.kind).sort((a,b)=>Math.hypot(placed[b.i].p.x,placed[b.i].p.y)-Math.hypot(placed[a.i].p.x,placed[a.i].p.y));
+<  let count=0;
+<  for(const {s,i}of order){
+<   if(s.collarLeaf!==undefined)continue;
+<   const p=placed[i].p,plan=stemPlan(p),joints=plan.filter(q=>q.end>HEIGHT+5&&q.end<240).map(q=>q.end);
+<   let fitted=false;
+<   for(const z of joints){
+<    let q={...s},leafZ=z;
+<    if(s.kink){const before=z<=s.bendAt,shift=before?-LAYER:-LAYER*p.top.z/p.dir.z;q.bendAt+=shift;q.length+=shift;leafZ=before?z:z+shift;}
+<    else q.length-=LAYER;
+<    q.collarLeafZ=leafZ;q.collarLeaf=0;
+<    let pp=poseStem(q);q.x+=p.x-pp.x;q.y+=p.y-pp.y;
+<    try{if(!stemPlan(poseStem(q)).some(k=>k.piece==='leaf'))continue;}catch{continue;}
+<    const before=[q.x,q.y,q.sx,q.sy];containStem(q);
+<    if(Math.hypot(q.x-before[0],q.y-before[1])>.01||Math.hypot(q.sx-before[2],q.sy-before[3])>1e-6)continue;
+<    for(let turn=0;turn<24;turn++){
+<     q.collarLeaf=turn*15;const w=stemWorld(q),head=w.B.shapes.slice(-headShapes(q.item).length),leaves=bodyOf(q.item,w.p).shapes; // Full pair checks include the ring and its blade.
+<     const leafShapes=stemPlan(w.p).filter(k=>k.piece==='leaf');if(!leafShapes.length)continue;
+<     const leaf=stemShapes(w.p,true,'rose').leaves;
+<     if(envelope(head,c)>R||vaseContact(w.B)||placed.some((o,j)=>i!==j&&deepestContact(w.B,o.B))||leaf.some(a=>head.some(b=>segDist(a.a,a.b,b.a,b.b)<a.r+b.r)))continue;
+<     stems[i]=q;placed[i]=w;fitted=true;count++;break;
+<    }
+<    if(fitted)break;
+<   }
+<   if(count===8)break;
+<  }
+<  return count;
+< }
+< function fillWhite(result,vase,c,R){
+<  const {stems,placed}=result;
+<  for(let i=stems.filter(s=>s.item.kind==='sprig').length;i<4;i++){
+<   const gaps=freeNeckGaps(placed,100,24),lines=[];
+<   for(const g of gaps)for(const lean of [0,4,8,12,16,20,24])for(let j=0;j<(lean?24:1);j++){
+<    const a=rad(j*15+i*7),slope=Math.tan(rad(lean)),sx=slope*Math.cos(a),sy=slope*Math.sin(a),z=VASE.floor+2.3;
+<    const s={item:{kind:'sprig'},index:100+i,thin:true,r:2.3,angle:0,az:a,length:225,vase,x:g.x-sx*(g.z-z),y:g.y-sy*(g.z-z),sx,sy};
+<    const before=[s.x,s.y,s.sx,s.sy];containStem(s);
+<    if(Math.hypot(s.x-before[0],s.y-before[1])>.1||Math.hypot(s.sx-before[2],s.sy-before[3])>1e-6||!feetFit(s,stems))continue;
+<    const p=poseStem(s),A=vec(p.socket),B=add(A,mul(vec(p.dir),130));
+<    let room=Infinity;for(const w of placed)for(const q of w.B.shapes){if(Math.min(q.a[2],q.b[2])-q.r>145)continue;room=Math.min(room,segDist(A,B,q.a,q.b)-q.r);if(room<2.4)break;}
+<    if(room>=2.4)lines.push({s,room});
+<   }
+<   let found=null;
+<   for(const {s} of lines.sort((a,b)=>b.room-a.room).slice(0,160)){
+<    const limit=cloudLength(s,c,R-2);if(!Number.isFinite(limit))throw new Error('Invalid white-spray route');
+<    for(const cut of [0,3,6,9,12,18,24,30,36,45,54,60,75,90,105,120]){
+<     s.length=limit-cut;if(s.length<120||s.length>300)continue;const w=stemWorld(s);
+<     if(clear(w,placed)){found={s:{...s},w};break;}
+<    }
+<    if(found)break;
+<   }
+<   if(!found)return false;stems.push(found.s);placed.push(found.w);
+<  }
+<  return true;
+< }
+< function slots(flowers,white,c,R){const n=flowers.length,slots=Array.from({length:n},(_,k)=>({a:rad(k*137.508),t:Math.acos(1-(k+.5)/n*(1-Math.cos(rad(EDGE)))),f:null})),order=[...slots].sort((a,b)=>a.t-b.t),bySize=[...flowers].sort((a,b)=>a.mm-b.mm||a.id-b.id);bySize.forEach((f,i)=>{order[i].f=f;});slots[0].t=0;const radii=slots.map(s=>Math.max(...headShapes(s.f).flatMap(k=>[Math.hypot(k.a[0],k.a[1])+k.r,Math.hypot(k.b[0],k.b[1])+k.r])));const centres=slots.map(s=>polar(s.a,s.t)),anchors=white.map(w=>unit(scaled(sub(add(vec(w.p),mul(vec(w.p.dir),12)),c))));for(let step=0;step<500;step++){for(let i=1;i<n;i++){let v=centres[i];for(let j=0;j<n+anchors.length;j++){if(j===i)continue;const other=j<n?centres[j]:anchors[j-n],want=(radii[i]+(j<n?radii[j]:18)+1)/(R-15),angle=Math.acos(Math.max(-1,Math.min(1,dot(v,other))));if(angle<want){const tangent=sub(v,mul(other,dot(v,other)));if(Math.hypot(...tangent)>1e-8)v=unit(add(v,mul(unit(tangent),(want-angle)*.12)));}}if(v[2]<Math.cos(rad(EDGE))){const a=Math.atan2(v[1],v[0]);v=polar(a,rad(EDGE));}centres[i]=v;}}slots.forEach((s,i)=>{s.a=Math.atan2(centres[i][1],centres[i][0]);s.t=Math.acos(centres[i][2]);s.index=flowers.findIndex(f=>f.id===s.f.id);});return slots.sort((a,b)=>(a.t<1e-6?-1:b.t<1e-6?1:b.t-a.t));}
+< function candidates(slot,vase,c,R,placedStems,move){const f=slot.f,local=points(headShapes(f)),out=[],aa=slot.a+rad(move[0]),tt=Math.max(rad(3),Math.min(rad(90),slot.t+rad(move[1]))),n=polar(aa,tt);for(const phase of [0,-15,15,-30,30,-45,45,-60,60,-75,75])for(const kink of [0,15,30])for(let lean=0;lean<=24;lean+=2)for(const angle of TURNS){const a=aa+rad(phase),slope=Math.tan(rad(lean)),s={item:f,index:slot.index,thin:false,r:SLIM.shaftD/2,vase,domeRoute:true,aim:unit([n[0],n[1],n[2]/STRETCH]),az:a,kink,angle,length:120,bendAt:kink?120:undefined,x:0,y:0,sx:slope*Math.cos(a),sy:slope*Math.sin(a)},p=poseStem(s),off=Math.acos(Math.max(-1,Math.min(1,dot(vec(p.head),unit([n[0],n[1],n[2]/STRETCH])))))*180/Math.PI;if(off>18||tt<rad(28)&&p.head.z<Math.cos(rad(30)))continue;const root=tangentRoot(local,p,n,R-1);if(!(root>0))continue;const goal=add(c,mul([n[0],n[1],n[2]*STRETCH],root));for(const upper of kink?[0,30,45,60,90,120,150]:[0]){const q={...s};if(kink){const B=.6*Math.round((120+(goal[2]-p.z-upper*p.top.z)/p.dir.z)/.6),minimum=(HEIGHT+2-p.socket.z)/p.dir.z;if(B<minimum||B>240)continue;q.bendAt=B;q.length=B+upper;}else q.length=.6*Math.round((120+(goal[2]-p.z)/p.dir.z)/.6);if(q.length<120||q.length>300)continue;try{stemPlan(poseStem(q));}catch{continue;}let pp=poseStem(q);q.x=goal[0]-pp.x;q.y=goal[1]-pp.y;const before=[q.x,q.y,q.sx,q.sy];containStem(q);if(Math.hypot(q.x-before[0],q.y-before[1])>.1||Math.hypot(q.sx-before[2],q.sy-before[3])>1e-6||!feetFit(q,placedStems))continue;pp=poseStem(q);const A=vec(pp.socket),B=add(A,mul(vec(pp.dir),(HEIGHT-pp.socket.z)/pp.dir.z));let crowd=0;for(const other of placedStems){const op=poseStem(other),u=vec(op.socket),v=add(u,mul(vec(op.dir),(HEIGHT-op.socket.z)/op.dir.z)),gap=SLIM.shaftD/2+(other.thin?2.3:SLIM.shaftD/2)+.1-segDist(A,B,u,v);crowd+=Math.max(0,gap)**2;const near=add(A,mul(vec(pp.dir),4)),tip=add(A,mul(vec(pp.dir),10)),nearOther=add(u,mul(vec(op.dir),4)),tipOther=add(u,mul(vec(op.dir),10));crowd+=Math.max(0,footRadius(q)+footRadius(other)+.1-segDist(near,tip,nearOther,tipOther))**2;}const inward=Math.max(0,-q.x*Math.cos(a)-q.y*Math.sin(a));const cost=10000*crowd+100*inward**2+.4*off**2+.03*kink+.001*q.length;out.push({s:q,cost});}}return out.sort((a,b)=>a.cost-b.cost);}
+< function placeFlowers(flowers,vase,c,R,white,priority=[]){const stems=[...white.stems],placed=[...white.placed],order=slots(flowers,white.placed,c,R).sort((a,b)=>{const ai=priority.indexOf(a.index),bi=priority.indexOf(b.index);return(ai<0?100:ai)-(bi<0?100:bi);});let bestMiss=null;for(const slot of order){bestMiss=null;let chosen=null,stats={candidates:0,vase:0,body:0,envelope:0,top:0};for(const move of [[0,0],[0,-5],[0,5],[-8,0],[8,0],[0,-10],[0,10],[-16,0],[16,0],[-24,0],[24,0],[0,-15],[0,15],[-12,-8],[12,-8],[-12,8],[12,8]]){const list=candidates(slot,vase,c,R,stems,move);for(const candidate of list.slice(0,180)){stats.candidates++;const w=stemWorld(candidate.s);if(vaseContact(w.B)){stats.vase++;continue;}const hits=placed.map((o,i)=>({i,h:deepestContact(w.B,o.B)})).filter(o=>o.h);if(hits.length){stats.body++;const worst=hits.reduce((a,b)=>a.h.depth>b.h.depth?a:b);if(!bestMiss||worst.h.depth<bestMiss.depth)bestMiss={depth:worst.h.depth,other:stems[worst.i].index,at:worst.h.pa,otherAt:worst.h.pb,pose:w.p};continue;}const head=w.B.shapes.slice(-headShapes(slot.f).length);if(envelope(head,c)>R+.02){stats.envelope++;continue;}if(w.p.head.z<Math.cos(rad(45))&&Math.max(...head.flatMap(k=>[k.a[2]+k.r,k.b[2]+k.r]))>c[2]+R-5)continue;chosen={s:candidate.s,w};break;}if(chosen)break;}if(!chosen){console.error('blocked',slot.index,slot.f.mm,Math.round(slot.t*180/Math.PI),stats,JSON.stringify(bestMiss));return{ok:false,at:slot.index,count:stems.length};}stems.push(chosen.s);placed.push(chosen.w);}return{ok:true,stems,placed};}
+< export function settleDome(flowers,{onProgress=()=>{},extraRadius=0}={}){const original=vaseFor(flowers),neck=flowers.length<=12?38:flowers.length<=18?40:flowers.length<=24?44:48,vase={...original,profile:original.profile.map(([r,z])=>[z>=92?neck:Math.max(r,neck+3),z])},c=[0,0,130],halfHeight=flowers.map(f=>{const cs=headShapes(f);return(Math.max(...cs.flatMap(s=>[s.a[2]+s.r,s.b[2]+s.r]))-Math.min(...cs.flatMap(s=>[s.a[2]-s.r,s.b[2]-s.r])))/2;}),base=Math.sqrt((flowers.reduce((n,f)=>n+(f.mm/2)**2,0)+4*18**2)/(2*.72*(1-Math.cos(rad(EDGE)))))+halfHeight.reduce((a,b)=>a+b,0)/flowers.length;onProgress(0,'seed');for(const addR of [0,4,8]){const R=base+addR+extraRadius,white={stems:[],placed:[]};let result;const priority=[];for(let retry=0;retry<4;retry++){result=placeFlowers(flowers,vase,c,R,white,priority);if(result.ok)break;if(priority.includes(result.at))break;priority.unshift(result.at);}console.error('dome radius',R.toFixed(1),'placed',result.ok?flowers.length:result.count);if(!result.ok)continue;if(!fillWhite(result,vase,c,R)){console.error('white sprays do not fit');continue;}closeNeighbours(result,c,R);fitFoliage(result,vase);console.error('leaves',fitLeaves(result,c,R));const at=new Map(),fillers=[];for(const s of result.stems){const p=poseStem(s);if(s.item.kind)fillers.push(p);else at.set(s.item.id,p);}onProgress(1,'finish');return{at,fillers,collisions:[],residual:0,iterations:0,vase,dome:{c,r:R,stretch:STRETCH},layout:'dome'};}throw new Error('No collision-free dome route found');}
+< 
+< export {closeNeighbours,fitLeaves,fitFoliage};
+< 
+< export {fillWhite};
+---
+> // Place a rounded crown first, then choose keyed stem routes that actually reach it.
+> import { VASE, SLIM, KINK, LAYER, vaseFor, headShapes, bodyOf, stemShapes, stemPlan, connectorOffset } from './model.js';
+> import { poseStem, containStem, stemWorld, deepestContact, vaseContact, freeNeckGaps } from './settle.js';
+> import { add, sub, mul, segDist } from './geometry.js';
+> const rad=a=>a*Math.PI/180, vec=p=>[p.x,p.y,p.z], dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2], unit=p=>mul(p,1/Math.hypot(...p)), polar=(a,t)=>[Math.cos(a)*Math.sin(t),Math.sin(a)*Math.sin(t),Math.cos(t)];
+> const STRETCH=+(process.env.STRETCH||1.2), EDGE=+(process.env.EDGE||80);
+> const scaled=p=>[p[0],p[1],p[2]/STRETCH];
+> const TURNS=[0,45,50,55,60,65,70], HEIGHT=+(process.env.LIP||105);
+> const axes=p=>{const a=rad((p.kink||0)+p.bend),d=vec(p.dir),o=vec(p.out);return[add(mul(o,Math.cos(a)),mul(d,-Math.sin(a))),[d[1]*o[2]-d[2]*o[1],d[2]*o[0]-d[0]*o[2],d[0]*o[1]-d[1]*o[0]],vec(p.head)];};
+> const points=cs=>cs.flatMap(s=>[s.a,s.b].map(u=>({u,r:s.r,u2:dot(u,u)})));
+> function tangentRoot(ps,p,n,R){const A=axes(p).map(scaled),nn=A.map(v=>dot(v,n));let root=Infinity;for(const {u,r}of ps){const v=add(add(mul(A[0],u[0]),mul(A[1],u[1])),mul(A[2],u[2])),z=dot(nn,u),disc=(R-r)**2-dot(v,v)+z*z;if(disc<0)return -Infinity;root=Math.min(root,-z+Math.sqrt(disc));}return root;}
+> const footRadius=s=>s.thin?2.3:SLIM.collarD/2;
+> const feetFit=(s,stems)=>stems.every(o=>Math.hypot(s.x-o.x,s.y-o.y)>=footRadius(s)+footRadius(o)+.2);
+> const clear=(w,placed)=>!vaseContact(w.B)&&placed.every(o=>!deepestContact(w.B,o.B));
+> function envelope(cs,c){let max=0;for(const s of cs)for(const p of [s.a,s.b])max=Math.max(max,Math.hypot(...scaled(sub(p,c)))+s.r);return max;}
+> let cloud;
+> function cloudPoints(){if(!cloud){const s={item:{kind:'sprig'},thin:true,r:2.3,index:0,x:0,y:0,sx:0,sy:0,length:180,angle:0,vase:VASE},p=poseStem(s);cloud=points(bodyOf(s.item,p).shapes.slice(6).map(k=>({a:sub(k.a,vec(p)),b:sub(k.b,vec(p)),r:k.r})));}return cloud;}
+> function cloudLength(s,c,R){const p=poseStem({...s,length:0}),d=scaled(vec(p.dir)),A=axes(p);let end=300;for(const {u,r}of cloudPoints()){const v=scaled(sub(add(vec(p.socket),add(add(mul(A[0],u[0]),mul(A[1],u[1])),mul(vec(p.dir),u[2]))),c)),z=dot(v,d),d2=dot(d,d),disc=z*z+d2*((R-r)**2-dot(v,v));if(disc<0)return 0;end=Math.min(end,(-z+Math.sqrt(disc))/d2);}return 3*Math.floor(end/3);}
+> function whiteStems(vase,c,R){const stems=[],placed=[];for(let i=0;i<4;i++){let best=null;for(const phase of [0,-8,8])for(const lean of [24,20,16,12,8])for(const f of [.95,.8,.6,.4,.2,0]){const a=rad(i*90+phase),slope=Math.tan(rad(lean)),z=VASE.floor+2.3,h=HEIGHT-z,q=f*(vase.profile.at(-1)[0]-vase.wall-2.6),s={item:{kind:'sprig'},index:100+i,thin:true,r:2.3,angle:0,az:a,length:225,vase,x:(q-slope*h)*Math.cos(a),y:(q-slope*h)*Math.sin(a),sx:slope*Math.cos(a),sy:slope*Math.sin(a)};containStem(s);s.length=cloudLength(s,c,R-3);if(!Number.isFinite(s.length)||s.length<120||s.length>300||!feetFit(s,stems))continue;const w=stemWorld(s);if(!clear(w,placed))continue;const mid=add(vec(w.p),mul(vec(w.p.dir),12)),theta=Math.atan2(Math.hypot(mid[0],mid[1]),mid[2]-c[2])*180/Math.PI,cost=(theta-55)**2+.03*(lean-20)**2;if(!best||cost<best.cost)best={s,w,cost};}if(!best)return null;stems.push(best.s);placed.push(best.w);}return{stems,placed};}
+> function closeNeighbours(result,c,R){
+>  const {stems,placed}=result,indices=stems.map((s,i)=>s.item.kind?-1:i).filter(i=>i>=0);
+>  const centre=(s,p)=>add(vec(p),mul(vec(p.head),.35*s.item.mm));
+>  for(let pass=0;pass<24;pass++)for(const i of indices){
+>   if(i===indices[0]||stems[i].collarLeaf!==undefined)continue;
+>   const s=stems[i],p=placed[i].p,Q=centre(s,p);let near=null;
+>   for(const j of indices)if(i!==j){const v=sub(centre(stems[j],placed[j].p),Q),d=Math.hypot(...v),gap=d-(s.item.mm+stems[j].item.mm)/2;if(!near||gap<near.gap)near={v,d,gap,j};}
+>   if(near.gap<2.5)continue;
+>   let fitted=false;
+>   for(const inset of [0,1.5,3])for(const lift of [0,-1.5,1.5,-3,3,-6,6]){
+>    if(fitted)break;
+>    const delta=add(add(mul(near.v,Math.min(1.8,near.gap-2)/near.d),mul(vec(p.head),-inset)),[0,0,lift]),goal=add(vec(p),delta),lean=Math.acos(p.dir.z)*180/Math.PI,az=Math.atan2(s.sy,s.sx);
+>    for(const tweak of TURNS.filter(t=>Math.abs(t-s.angle)<=10).sort((a,b)=>Math.abs(a-s.angle)-Math.abs(b-s.angle)).flatMap(angle=>[[0,0],[2,0],[-2,0],[0,15],[0,-15],[4,15],[4,-15],[-4,15],[-4,-15]].map(q=>[...q,angle]))){
+>     const q={...s,angle:tweak[2]},t=Math.tan(rad(Math.max(0,Math.min(24,lean+tweak[0])))),a=az+rad(tweak[1]);q.sx=t*Math.cos(a);q.sy=t*Math.sin(a);
+>     let pp=poseStem(q),shift=.6*Math.round((goal[2]-pp.z)/pp.dir.z/.6);q.length+=shift;if(q.kink)q.bendAt+=shift;
+>     if(q.length>300||q.length<120||q.bendAt>240)continue;
+>     try{stemPlan(poseStem(q));}catch{continue;}
+>     pp=poseStem(q);if(dot(vec(pp.head),s.aim)<Math.cos(rad(32))||pp.head.z>pp.top.z+1e-8||pp.top.z>pp.dir.z+1e-8)continue;q.x+=goal[0]-pp.x;q.y+=goal[1]-pp.y;
+>     const before=[q.x,q.y,q.sx,q.sy];containStem(q);
+>     if(Math.hypot(q.x-before[0],q.y-before[1])>.01||Math.hypot(q.sx-before[2],q.sy-before[3])>1e-6)continue;
+>     const w=stemWorld(q),head=w.B.shapes.slice(-headShapes(q.item).length),reach=envelope(head,c),gap=Math.hypot(...sub(centre(q,w.p),centre(stems[near.j],placed[near.j].p)))-(q.item.mm+stems[near.j].item.mm)/2;
+>     if(gap>=near.gap-.05||reach>R||reach<R-15||vaseContact(w.B)||placed.some((o,j)=>i!==j&&deepestContact(w.B,o.B)))continue;
+>     stems[i]=q;placed[i]=w;fitted=true;break;
+>    }
+>   }
+>  }
+> }
+> function fitFoliage(result,vase){
+>  const {stems,placed}=result;
+>  for(let i=stems.filter(s=>s.item.kind==='foliage').length;i<2;i++){
+>   let found=null;
+>   for(const g of freeNeckGaps(placed,HEIGHT-5,24))for(const lean of [16,12,8,20,24,4])for(let j=0;j<24&&!found;j++)for(const length of [120,150,180].map(l=>l+HEIGHT-105)){
+>    const a=rad(j*15+i*7),slope=Math.tan(rad(lean)),sx=slope*Math.cos(a),sy=slope*Math.sin(a),s={item:{kind:'foliage'},index:104+i,thin:false,r:SLIM.shaftD/2,angle:70,aim:unit([g.x,g.y,.2]),length,vase,x:g.x-sx*(g.z-4),y:g.y-sy*(g.z-4),sx,sy};
+>    containStem(s);const w=stemWorld(s);if(clear(w,placed)){found={s,w};break;}
+>   }
+>   if(!found)break;stems.push(found.s);placed.push(found.w);
+>  }
+> }
+> function fitLeaves(result,c,R){
+>  const {stems,placed}=result,order=stems.map((s,i)=>({s,i})).filter(o=>!o.s.item.kind).sort((a,b)=>Math.hypot(placed[b.i].p.x,placed[b.i].p.y)-Math.hypot(placed[a.i].p.x,placed[a.i].p.y));
+>  let count=0;
+>  for(const {s,i}of order){
+>   if(s.collarLeaf!==undefined)continue;
+>   const p=placed[i].p,plan=stemPlan(p),joints=plan.filter(q=>q.end>HEIGHT+5&&q.end<240).map(q=>q.end);
+>   let fitted=false;
+>   for(const z of joints){
+>    let q={...s},leafZ=z;
+>    if(s.kink){const before=z<=s.bendAt,shift=before?-LAYER:-LAYER*p.top.z/p.dir.z;q.bendAt+=shift;q.length+=shift;leafZ=before?z:z+shift;}
+>    else q.length-=LAYER;
+>    q.collarLeafZ=leafZ;q.collarLeaf=0;
+>    let pp=poseStem(q);q.x+=p.x-pp.x;q.y+=p.y-pp.y;
+>    try{if(!stemPlan(poseStem(q)).some(k=>k.piece==='leaf'))continue;}catch{continue;}
+>    const before=[q.x,q.y,q.sx,q.sy];containStem(q);
+>    if(Math.hypot(q.x-before[0],q.y-before[1])>.01||Math.hypot(q.sx-before[2],q.sy-before[3])>1e-6)continue;
+>    for(let turn=0;turn<24;turn++){
+>     q.collarLeaf=turn*15;const w=stemWorld(q),head=w.B.shapes.slice(-headShapes(q.item).length),leaves=bodyOf(q.item,w.p).shapes; // Full pair checks include the ring and its blade.
+>     const leafShapes=stemPlan(w.p).filter(k=>k.piece==='leaf');if(!leafShapes.length)continue;
+>     const leaf=stemShapes(w.p,true,'rose').leaves;
+>     if(envelope(head,c)>R||vaseContact(w.B)||placed.some((o,j)=>i!==j&&deepestContact(w.B,o.B))||leaf.some(a=>head.some(b=>segDist(a.a,a.b,b.a,b.b)<a.r+b.r)))continue;
+>     stems[i]=q;placed[i]=w;fitted=true;count++;break;
+>    }
+>    if(fitted)break;
+>   }
+>   if(count===8)break;
+>  }
+>  return count;
+> }
+> function fillWhite(result,vase,c,R){
+>  const {stems,placed}=result;
+>  for(let i=stems.filter(s=>s.item.kind==='sprig').length;i<4;i++){
+>   const gaps=freeNeckGaps(placed,HEIGHT-5,24),lines=[];
+>   for(const g of gaps)for(const lean of [0,4,8,12,16,20,24])for(let j=0;j<(lean?24:1);j++){
+>    const a=rad(j*15+i*7),slope=Math.tan(rad(lean)),sx=slope*Math.cos(a),sy=slope*Math.sin(a),z=VASE.floor+2.3;
+>    const s={item:{kind:'sprig'},index:100+i,thin:true,r:2.3,angle:0,az:a,length:225,vase,x:g.x-sx*(g.z-z),y:g.y-sy*(g.z-z),sx,sy};
+>    const before=[s.x,s.y,s.sx,s.sy];containStem(s);
+>    if(Math.hypot(s.x-before[0],s.y-before[1])>.1||Math.hypot(s.sx-before[2],s.sy-before[3])>1e-6||!feetFit(s,stems))continue;
+>    const p=poseStem(s),A=vec(p.socket),B=add(A,mul(vec(p.dir),130));
+>    let room=Infinity;for(const w of placed)for(const q of w.B.shapes){if(Math.min(q.a[2],q.b[2])-q.r>145)continue;room=Math.min(room,segDist(A,B,q.a,q.b)-q.r);if(room<2.4)break;}
+>    if(room>=2.4)lines.push({s,room});
+>   }
+>   let found=null;
+>   for(const {s} of lines.sort((a,b)=>b.room-a.room).slice(0,160)){
+>    const limit=cloudLength(s,c,R-2);if(!Number.isFinite(limit))throw new Error('Invalid white-spray route');
+>    for(const cut of [0,3,6,9,12,18,24,30,36,45,54,60,75,90,105,120]){
+>     s.length=limit-cut;if(s.length<120||s.length>300)continue;const w=stemWorld(s);
+>     if(clear(w,placed)){found={s:{...s},w};break;}
+>    }
+>    if(found)break;
+>   }
+>   if(!found)return false;stems.push(found.s);placed.push(found.w);
+>  }
+>  return true;
+> }
+> function slots(flowers,white,c,R){const n=flowers.length,slots=Array.from({length:n},(_,k)=>({a:rad(k*137.508),t:Math.acos(1-(k+.5)/n*(1-Math.cos(rad(EDGE)))),f:null})),order=[...slots].sort((a,b)=>a.t-b.t),bySize=[...flowers].sort((a,b)=>a.mm-b.mm||a.id-b.id);bySize.forEach((f,i)=>{order[i].f=f;});slots[0].t=0;const radii=slots.map(s=>Math.max(...headShapes(s.f).flatMap(k=>[Math.hypot(k.a[0],k.a[1])+k.r,Math.hypot(k.b[0],k.b[1])+k.r])));const centres=slots.map(s=>polar(s.a,s.t)),anchors=white.map(w=>unit(scaled(sub(add(vec(w.p),mul(vec(w.p.dir),12)),c))));for(let step=0;step<500;step++){for(let i=1;i<n;i++){let v=centres[i];for(let j=0;j<n+anchors.length;j++){if(j===i)continue;const other=j<n?centres[j]:anchors[j-n],want=(radii[i]+(j<n?radii[j]:18)+1)/(R-15),angle=Math.acos(Math.max(-1,Math.min(1,dot(v,other))));if(angle<want){const tangent=sub(v,mul(other,dot(v,other)));if(Math.hypot(...tangent)>1e-8)v=unit(add(v,mul(unit(tangent),(want-angle)*.12)));}}if(v[2]<Math.cos(rad(EDGE))){const a=Math.atan2(v[1],v[0]);v=polar(a,rad(EDGE));}centres[i]=v;}}slots.forEach((s,i)=>{s.a=Math.atan2(centres[i][1],centres[i][0]);s.t=Math.acos(centres[i][2]);s.index=flowers.findIndex(f=>f.id===s.f.id);});return slots.sort((a,b)=>(a.t<1e-6?-1:b.t<1e-6?1:b.t-a.t));}
+> function candidates(slot,vase,c,R,placedStems,move){const f=slot.f,local=points(headShapes(f)),out=[],aa=slot.a+rad(move[0]),tt=Math.max(rad(3),Math.min(rad(EDGE+5),slot.t+rad(move[1]))),n=polar(aa,tt);for(const phase of [0,-15,15,-30,30,-45,45,-60,60,-75,75])for(const kink of [0,15,30])for(let lean=0;lean<=24;lean+=2)for(const angle of TURNS){const a=aa+rad(phase),slope=Math.tan(rad(lean)),s={item:f,index:slot.index,thin:false,r:SLIM.shaftD/2,vase,domeRoute:true,aim:unit([n[0],n[1],n[2]/STRETCH]),az:a,kink,angle,length:120,bendAt:kink?120:undefined,x:0,y:0,sx:slope*Math.cos(a),sy:slope*Math.sin(a)},p=poseStem(s),off=Math.acos(Math.max(-1,Math.min(1,dot(vec(p.head),unit([n[0],n[1],n[2]/STRETCH])))))*180/Math.PI;if(off>18||tt<rad(28)&&p.head.z<Math.cos(rad(30)))continue;const root=tangentRoot(local,p,n,R-1);if(!(root>0))continue;const goal=add(c,mul([n[0],n[1],n[2]*STRETCH],root));for(const upper of kink?[0,30,45,60,90,120,150]:[0]){const q={...s};if(kink){const B=.6*Math.round((120+(goal[2]-p.z-upper*p.top.z)/p.dir.z)/.6),minimum=(HEIGHT+2-p.socket.z)/p.dir.z;if(B<minimum||B>340)continue;q.bendAt=B;q.length=B+upper;}else q.length=.6*Math.round((120+(goal[2]-p.z)/p.dir.z)/.6);if(q.length<120||q.length>420)continue;try{stemPlan(poseStem(q));}catch{continue;}let pp=poseStem(q);q.x=goal[0]-pp.x;q.y=goal[1]-pp.y;const before=[q.x,q.y,q.sx,q.sy];containStem(q);if(Math.hypot(q.x-before[0],q.y-before[1])>.1||Math.hypot(q.sx-before[2],q.sy-before[3])>1e-6||!feetFit(q,placedStems))continue;pp=poseStem(q);const A=vec(pp.socket),B=add(A,mul(vec(pp.dir),(HEIGHT-pp.socket.z)/pp.dir.z));let crowd=0;for(const other of placedStems){const op=poseStem(other),u=vec(op.socket),v=add(u,mul(vec(op.dir),(HEIGHT-op.socket.z)/op.dir.z)),gap=SLIM.shaftD/2+(other.thin?2.3:SLIM.shaftD/2)+.1-segDist(A,B,u,v);crowd+=Math.max(0,gap)**2;const near=add(A,mul(vec(pp.dir),4)),tip=add(A,mul(vec(pp.dir),10)),nearOther=add(u,mul(vec(op.dir),4)),tipOther=add(u,mul(vec(op.dir),10));crowd+=Math.max(0,footRadius(q)+footRadius(other)+.1-segDist(near,tip,nearOther,tipOther))**2;}const inward=Math.max(0,-q.x*Math.cos(a)-q.y*Math.sin(a));const cost=10000*crowd+100*inward**2+.4*off**2+.03*kink+.001*q.length;out.push({s:q,cost});}}return out.sort((a,b)=>a.cost-b.cost);}
+> function placeFlowers(flowers,vase,c,R,white,priority=[]){const stems=[...white.stems],placed=[...white.placed],order=slots(flowers,white.placed,c,R).sort((a,b)=>{const ai=priority.indexOf(a.index),bi=priority.indexOf(b.index);return(ai<0?100:ai)-(bi<0?100:bi);});let bestMiss=null;for(const slot of order){bestMiss=null;let chosen=null,stats={candidates:0,vase:0,body:0,envelope:0,top:0};for(const move of [[0,0],[0,-5],[0,5],[-8,0],[8,0],[0,-10],[0,10],[-16,0],[16,0],[-24,0],[24,0],[0,-15],[0,15],[-12,-8],[12,-8],[-12,8],[12,8]]){const list=candidates(slot,vase,c,R,stems,move);for(const candidate of list.slice(0,180)){stats.candidates++;const w=stemWorld(candidate.s);if(vaseContact(w.B)){stats.vase++;continue;}const hits=placed.map((o,i)=>({i,h:deepestContact(w.B,o.B)})).filter(o=>o.h);if(hits.length){stats.body++;const worst=hits.reduce((a,b)=>a.h.depth>b.h.depth?a:b);if(!bestMiss||worst.h.depth<bestMiss.depth)bestMiss={depth:worst.h.depth,other:stems[worst.i].index,at:worst.h.pa,otherAt:worst.h.pb,pose:w.p};continue;}const head=w.B.shapes.slice(-headShapes(slot.f).length);if(envelope(head,c)>R+.02){stats.envelope++;continue;}if(w.p.head.z<Math.cos(rad(45))&&Math.max(...head.flatMap(k=>[k.a[2]+k.r,k.b[2]+k.r]))>c[2]+R-5)continue;chosen={s:candidate.s,w};break;}if(chosen)break;}if(!chosen){console.error('blocked',slot.index,slot.f.mm,Math.round(slot.t*180/Math.PI),stats,JSON.stringify(bestMiss));return{ok:false,at:slot.index,count:stems.length};}stems.push(chosen.s);placed.push(chosen.w);}return{ok:true,stems,placed};}
+> export function settleDome(flowers,{onProgress=()=>{},extraRadius=0}={}){const original=vaseFor(flowers),neck=+(process.env.NECK||38),vase=process.env.VASE?JSON.parse(process.env.VASE):{...original,profile:original.profile.map(([r,z])=>[z>=92?neck:Math.max(r,neck+3),z])},c=[0,0,+(process.env.CZ||130)],halfHeight=flowers.map(f=>{const cs=headShapes(f);return(Math.max(...cs.flatMap(s=>[s.a[2]+s.r,s.b[2]+s.r]))-Math.min(...cs.flatMap(s=>[s.a[2]-s.r,s.b[2]-s.r])))/2;}),base=Math.sqrt((flowers.reduce((n,f)=>n+(f.mm/2)**2,0)+4*18**2)/(2*.72*(1-Math.cos(rad(EDGE)))))+halfHeight.reduce((a,b)=>a+b,0)/flowers.length;onProgress(0,'seed');for(const addR of [0,4,8]){const R=base+addR+extraRadius,white={stems:[],placed:[]};let result;const priority=[];for(let retry=0;retry<4;retry++){result=placeFlowers(flowers,vase,c,R,white,priority);if(result.ok)break;if(priority.includes(result.at))break;priority.unshift(result.at);}console.error('dome radius',R.toFixed(1),'placed',result.ok?flowers.length:result.count);if(!result.ok)continue;if(!fillWhite(result,vase,c,R)){console.error('white sprays do not fit');continue;}closeNeighbours(result,c,R);fitFoliage(result,vase);console.error('leaves',fitLeaves(result,c,R));const at=new Map(),fillers=[];for(const s of result.stems){const p=poseStem(s);if(s.item.kind)fillers.push(p);else at.set(s.item.id,p);}onProgress(1,'finish');return{stems:result.stems,at,fillers,collisions:[],residual:0,iterations:0,vase,dome:{c,r:R,stretch:STRETCH},layout:'dome'};}throw new Error('No collision-free dome route found');}
+> 
+> export {closeNeighbours,fitLeaves,fitFoliage};
+> 
+> export {fillWhite};
