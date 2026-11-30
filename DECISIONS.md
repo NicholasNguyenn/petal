@@ -39,7 +39,7 @@ Include the longer paper sleeve in the digital presentation height budget by red
 
 ## 2026-11-29 — Keep the physical verification boundary explicit
 
-A downloaded test kit was checked end to end:18unique parts,35printed pieces and a matching3plate automatic-color plan (7plates with single spools). Mesh checks, slicing estimates and physical print calibration remain different claims. Capture the existing geometry regressions with the project; leave unrelated print experiments and personal notes untouched.
+A downloaded test kit was checked end to end: 18 unique parts, 35 printed pieces and a matching 3-plate automatic-color plan (7 plates with single spools). Mesh checks, slicing estimates and physical print calibration remain different claims. Capture the existing geometry regressions with the project; leave unrelated print experiments and personal notes untouched.
 
 
 ## 2026-11-29 — Arrange both stem modes off the UI thread
