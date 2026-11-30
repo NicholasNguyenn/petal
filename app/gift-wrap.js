@@ -16,7 +16,7 @@ function paperMap(style) {
   }
   const map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;return map;
 }
-function sheet(radius,height,{start,end,topLeft,topRight,back=false,phase=0}) {
+function sheet(radius,height,{start,end,topLeft,topRight,back=false,phase=0},clearance=()=>0) {
   const n=72,rows=36,positions=[],uv=[],colors=[],indices=[];
   for(let j=0;j<=rows;j++)for(let i=0;i<=n;i++){
     const u=i/n,v=j/rows,a=start+(end-start)*u;
@@ -28,7 +28,9 @@ function sheet(radius,height,{start,end,topLeft,topRight,back=false,phase=0}) {
     const y=v<=.16?height*v:height*.16+(top-height*.16)*(v-.16)/.84;
     const level=y/height;
     const r=radius*(.12+.88*Math.pow(level,.94))*(1+fold*THREE.MathUtils.smoothstep(level,.16,.9)+(.10*edge+.06*free*Math.pow(v,5))*upper);
-    positions.push(Math.sin(a)*r,y-height*.045*edge*(.65+.35*Math.sin(a+phase)),Math.cos(a)*r);
+    const finalY=y-height*.045*edge*(.65+.35*Math.sin(a+phase));
+    const safeR=Math.max(r,clearance(finalY)+radius*.06*upper*(1+Math.sin(a*2+.6)));
+    positions.push(Math.sin(a)*safeR,finalY,Math.cos(a)*safeR);
     uv.push(u,v);
     // A little diffuse occlusion keeps the broad gathers readable in the dark scene.
     const shade=1-.12*upper*Math.exp(-Math.pow((a-.35)/.3,2));colors.push(shade,shade,shade);
@@ -45,7 +47,7 @@ function ribbonStrip(points,width,material) {
   }
   const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geometry.setIndex(indices);geometry.computeVertexNormals();return new THREE.Mesh(geometry,material);
 }
-export function createGiftWrap(value,{radius=55,height=120}={}) {
+export function createGiftWrap(value,{radius=55,height=120,clearance=()=>0}={}) {
   const style=normalizeWrap(value),p=WRAPS[style],group=new THREE.Group(),map=paperMap(style);
   const outer=new THREE.MeshStandardMaterial({map,emissiveMap:map,emissive:0xffffff,emissiveIntensity:.18,roughness:.98,envMapIntensity:.7,side:THREE.FrontSide,flatShading:false,vertexColors:true});
   const inner=new THREE.MeshStandardMaterial({map:style==='newspaper'?map:null,color:style==='newspaper'?'#ffffff':p.inside,emissiveMap:style==='newspaper'?map:null,emissive:style==='newspaper'?'#ffffff':p.inside,emissiveIntensity:.16,roughness:1,envMapIntensity:.6,side:THREE.BackSide,flatShading:false,vertexColors:true});
@@ -55,11 +57,11 @@ export function createGiftWrap(value,{radius=55,height=120}={}) {
     {start:-.25*Math.PI,end:.65*Math.PI,topLeft:.25,topRight:1.02,scale:1.13,phase:1.4},
   ];
   for(const spec of sheets){
-    const geometry=sheet(radius*spec.scale,height,spec);
+    const geometry=sheet(radius*spec.scale,height,spec,clearance);
     group.add(new THREE.Mesh(geometry,outer),new THREE.Mesh(geometry,inner));
   }
   const ribbon=new THREE.MeshStandardMaterial({color:p.ribbon,roughness:.7,envMapIntensity:.45,side:THREE.DoubleSide});
-  const waist=height*.16,r=radius*.30;
+  const waist=height*.16,r=Math.max(radius*.30,clearance(waist)+1);
   const band=new THREE.Mesh(new THREE.CylinderGeometry(r,r,3.4,64,1,true),ribbon);band.position.y=waist;group.add(band);
   const bow=new THREE.Group();bow.position.set(0,waist,r+1.8);const s=Math.max(.65,Math.min(1.1,radius/55));bow.scale.setScalar(s);
   bow.add(ribbonStrip([[0,0,0],[-8,10,3],[-17,10,2],[-15,1,1],[-7,-1,2],[0,0,0]],2.6,ribbon));

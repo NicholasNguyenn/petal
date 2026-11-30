@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createElasticOrbit } from './elastic.js';
 import { createGiftWrap } from './gift-wrap.js';
+import { paperEnvelope } from './paper-clearance.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildFlower, buildFiller } from './garden.js';
@@ -210,7 +211,7 @@ export function createGiftScene(stage, gift, { control, onPhase, onReady, onNote
     const modelFloor = bounds.min.y - portal.position.y, lowestBloom = Math.min(...flowers.map(f => placed.at.get(f.id).z));
     const trim = Math.max(0, Math.min((placed.vase?.profile.at(-1)[1] ?? lowestBloom * .7) - 50, lowestBloom - modelFloor - 48, size.y * .55));
     const scale = Math.min(1.1, 208 / (size.y - trim), 205 / size.x); model.scale.setScalar(scale); model.position.y = -(modelFloor + trim) * scale;
-    const gatherHeight=Math.max(30,Math.min(94,(size.y-trim)*scale*.42)),wrapHeight=gatherHeight*1.65+30;
+    const gatherHeight=Math.max(30,Math.min(94,(size.y-trim)*scale*.42)),wrapHeight=Math.min(gatherHeight*1.65+30,Math.max(65,(lowestBloom-modelFloor-trim)*scale+22));
     // Gather only the presentation's cropped stem ends into the paper's tied waist.
     // The upper flowers and all printable geometry keep their original arrangement.
     model.traverse(o=>{if(!o.isMesh)return;const a=o.geometry.attributes.position;
@@ -219,7 +220,12 @@ export function createGiftScene(stage, gift, { control, onPhase, onReady, onNote
       a.needsUpdate=true;o.geometry.computeVertexNormals();o.geometry.computeBoundingSphere();
     });
     model.position.y+=30; // Leave a longer paper sleeve below the gathered blooms.
-    wrapper=createGiftWrap(gift.wrap,{radius:Math.max(9,Math.min(63,size.x*scale*.30)),height:wrapHeight});
+    const triangles=[];
+    model.traverse(o=>{if(!o.isMesh)return;const a=o.geometry.attributes.position;
+      for(let i=0;i<a.count;i++)triangles.push(a.getX(i)*scale,a.getZ(i)*scale+model.position.y,-a.getY(i)*scale);
+    });
+    const clearance=paperEnvelope(triangles,wrapHeight,3);
+    wrapper=createGiftWrap(gift.wrap,{radius:Math.max(9,Math.min(63,size.x*scale*.30)),height:wrapHeight,clearance});
     wrapper.traverse(o=>{if(o.isMesh)o.material.clippingPlanes=[clip];});wrapper.visible=false;portal.add(wrapper);
     card.rotation.copy(old); card.position.copy(oldPosition); card.updateMatrixWorld(true);
     ready = true; onReady(); if (queuedSkip) open(true);
@@ -286,8 +292,8 @@ export function createGiftScene(stage, gift, { control, onPhase, onReady, onNote
     if (phase === 'opening') {
       const u = unfold(t, openingCover, openingY); currentFlat = u.flat; card.position.set(0, u.y, 0); card.quaternion.slerpQuaternions(openingRotation,flatRotation,u.flat); cover.rotation.x = u.cover; cameraFrame(u.flat);
       model.visible = u.reveal > 0;
-      if(wrapper){const p=flowerRise(t,0,1);wrapper.visible=p.visible;wrapper.scale.setScalar(p.scale);wrapper.position.y=.4+p.lift*.25;}
-      stems.forEach((stem, i) => { const p = flowerRise(t, i, stems.length); stem.visible = p.visible; stem.position.z = p.lift; stem.scale.setScalar(p.scale); });
+      if(wrapper){const p=flowerRise(t,0,1);wrapper.visible=p.visible;wrapper.scale.setScalar(p.scale);wrapper.position.y=.4+model.position.y*(1-p.scale)+p.lift*model.scale.x;}
+      stems.forEach((stem, i) => { const p = flowerRise(t, 0, 1); stem.visible = p.visible; stem.position.z = p.lift; stem.scale.setScalar(p.scale); });
       if (u.note > .1 && !noteShown) { noteShown = true; onNote(); }
       if (t >= OPENING) finishOpen();
     }
