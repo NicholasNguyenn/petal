@@ -80,3 +80,12 @@ Save view captures only the selected plate, builds that plate before capture if 
 - Digital cards move through optional Note → Wrapping → Preview. Downloading the portable gift is the main final action; links and delivery details remain under More sharing options. Flush the draft before step changes, route changes and pagehide in addition to debounced typing saves. Fast edit/Next/reload testing caught why a debounce alone was insufficient.
 - The builder leads with the bouquet and three suggested changes. Keep selected-flower actions contextual, including removal. Place the printed inventory and technical checks under optional details and camera/build controls under Views & build. Keep the preview retry button outside those details so an error recovery action is never hidden.
 - Use brief transitions with reduced-motion support, labelled progress navigation, heading focus and field-specific validation. No timed tutorials, forced waits or new framework.
+
+
+## 2026-11-30 — Guide bouquet creation before delivery
+
+Introduce Flowers → Colors → Arrangement as three active sections with a live preview. Use visible quantity controls, three coordinated palettes and optional colors by flower type; keep the existing request editor and individual bloom actions inside Fine tune a flower. Move Share or print to the final stage. Earlier choices stay editable and existing autosave, undo, workers and export data remain the source of truth. Alternative: add a timed tour over all existing controls. Reason: progressive choices reduce the initial burden without removing precise editing.
+
+Color changes preserve flower IDs and geometry. Quantity changes retain existing flowers and add/remove only the requested species. Rounded crowns remain limited to the verified 12/18/24/30-rose geometry; choosing that arrangement explicitly can normalize eligible rose geometry while retaining IDs and colors. Mixed bouquets offer loose or pegged arrangements. Alternative: pretend an arbitrary mixed set supports the calibrated crown. Reason: keep the working crown and printable model consistent.
+
+Resume the current step for restored drafts, expose completed steps through labeled navigation and editable summaries, and support browser history. Explicit new presets begin with Flowers. Invalid quantities and empty bouquets cannot advance; preview failures retain their visible retry action. No new service, framework or animation tutorial is introduced.

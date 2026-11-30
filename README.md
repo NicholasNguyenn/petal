@@ -1,6 +1,6 @@
 # Petal
 
-An account-free bouquet studio: describe flowers, refine them in 3D, then give an animated digital card or prepare a modular 3D-print kit. It is for people making a personal gift, without needing to know CAD.
+An account-free bouquet studio: choose flowers, colors and an arrangement in 3D, then give an animated digital card or prepare a modular 3D-print kit. It is for people making a personal gift, without needing to know CAD.
 
 The core workflow is built: five flower types, selected-flower edits and undo, rose presets, regular or loose stems, assembly animation, saved designs, digital cards, and measured printer-aware STL export. Requests use deterministic built-in rules, **not an AI service**. There is no paid API, login, email service or order fulfillment.
 
@@ -22,7 +22,8 @@ Three.js and the built gift runtime are included, so normal use needs no Node in
 ## Make and keep a bouquet
 
 - Try “two daisies and one tulip”, “add a rose”, “make the daisies peach”, or “wider petals”. Select a bloom or its card dot to edit just that flower. The supported-request menu explains the bounds: rose, daisy, tulip, dahlia, lavender; up to 40 flowers; 40–110 mm blooms.
-- Choose bouquet opens rose presets, arrangement controls, Save bouquet and Open bouquet. Rose presets use the rounded crown. Undo restores the previous design, including its arrangement mode.
+- Follow Flowers → Colors → Arrangement, with one active section and a live preview. Set quantities with the counters or number fields, choose a palette or colors by flower type, then choose a rounded rose crown, loose vase or pegged stand. Rose sets are optional shortcuts in Flowers. Back and the completed-step summaries let you revise earlier choices.
+- More tools contains Save bouquet, Open bouquet and New mixed bouquet. Fine tune a flower keeps the optional request editor and individual bloom selection. Undo restores the previous design, including its arrangement mode.
 - Edits autosave on this device. Save bouquet downloads a versioned JSON design that Open bouquet can restore on another device. Empty designs and invalid files have explicit handling. No design or message is uploaded.
 - Export bouquet keeps the exact editing draft for the return trip.
 
@@ -88,7 +89,7 @@ Focused plate placement, print planning, guide, paper-clearance and portable-gif
 
 ## Guided editing and delivery
 
-The builder keeps the bouquet and suggested changes visible; printed parts/checks and view/build tools open on demand. Share or print opens the two delivery choices.
+The builder introduces Flowers → Colors → Arrangement, with a live preview, editable previous choices, saved step progress and undo. Rounded crowns use the verified rose sets of 12, 18, 24 or 30; loose and pegged arrangements accept any flower mix. Fine tuning, printed checks and view/build tools open on demand. Share or print appears at the arrangement step and opens the two delivery choices.
 
 Print preparation introduces the printer, colors, plate review, then test/files one step at a time. Completed choices remain editable. Standard dimensions and filament advice are optional details. The final step recommends the small physical test kit, supports entering results on a later visit, and offers an explicit untested route to the full kit. Measurement errors and oversized parts still prevent a checked-kit download.
 
