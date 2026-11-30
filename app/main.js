@@ -40,7 +40,7 @@ let changes = exportDraft?.changes || [];
 let previousKit = new Map();
 const history = [];
 let garden = null, builderGuide = null;
-const pendingPicks=new Set();
+const pendingPicks=new Map();
 
 function outline(shape, width = 1) {
   const pts = [], lower = [];
@@ -261,14 +261,14 @@ function draw({ refit = false, flag = true } = {}) {
     if (version !== drawVersion) return;
     $('retry-preview').hidden=true;stage.setAttribute('aria-busy','false');
     renderKit({ flag }); select(selected);builderGuide?.refresh();
-    if (garden) { garden.setMode(loose); garden.setFlowers(flowers, layout(flowers), { refit, fillers: loose ? looseArrangement(flowers).fillers : [], vase: loose ? looseArrangement(flowers).vase : undefined, arrivals:[...pendingPicks] }); pendingPicks.clear(); }
+    if (garden) { garden.setMode(loose); garden.setFlowers(flowers, layout(flowers), { refit, fillers: loose ? looseArrangement(flowers).fillers : [], vase: loose ? looseArrangement(flowers).vase : undefined, arrivals:pendingPicks }); pendingPicks.clear(); }
   };
   const previewKey=JSON.stringify([loose,rounded,flowers]);
   if(previewCache.has(previewKey)){(loose?rememberLoose:rememberArrangement)(flowers,previewCache.get(previewKey));return ready();}
   $('download').disabled = true;
   $('clash').textContent=loose?'Settling the loose stems…':'Arranging the stems…';
   stage.setAttribute('aria-busy','true');bloom(0, 'seed');
-  const failed=message=>{if(version!==drawVersion)return;clearTimeout(settleTimer);settlingWorker?.terminate();settlingWorker=null;bloom(null);stage.setAttribute('aria-busy','false');$('clash').textContent=message;reply(message,'no');$('retry-preview').hidden=false;};
+  const failed=message=>{if(version!==drawVersion)return;for(const ticket of pendingPicks.values())ticket?.cancel();pendingPicks.clear();clearTimeout(settleTimer);settlingWorker?.terminate();settlingWorker=null;bloom(null);stage.setAttribute('aria-busy','false');$('clash').textContent=message;reply(message,'no');$('retry-preview').hidden=false;};
   settleTimer=setTimeout(()=>failed('This arrangement is taking too long. Try fewer flowers or retry the preview.'),60000);
   try{settlingWorker=new Worker(new URL(loose?'./settle-worker.js':'./arrange-worker.js',import.meta.url),{type:'module'});}
   catch{failed('Your browser could not start the preview worker. Reload the page or try another browser.');return;}
@@ -406,7 +406,7 @@ for (let i = 0; i < 24; i++) {
 }
 $('burst-shape').setAttribute('d', `M${burst.join('L')}Z`);
 
-builderGuide=createBuilderGuide({snapshot:()=>({flowers,loose,rounded,earlier}),restored:!!exportDraft,onPick:ids=>ids.forEach(id=>pendingPicks.add(id)),commit:(next,caption,mode)=>{selected=null;apply(next,caption,caption,false,mode);}});
+builderGuide=createBuilderGuide({snapshot:()=>({flowers,loose,rounded,earlier}),restored:!!exportDraft,onPick:(added,button)=>added.forEach(f=>pendingPicks.set(f.id,garden?.pickFlower(f,button)||null)),commit:(next,caption,mode)=>{selected=null;apply(next,caption,caption,false,mode);}});
 renderIdeas();
 draw({ flag: false });
 if(draftError)reply(draftError,'no');
@@ -417,6 +417,7 @@ import('./garden.js').then(({ createGarden }) => {
     $('assembly').textContent = active ? 'Skip build' : 'Replay build';
     $('assembly').setAttribute('aria-label', active ? 'Skip to the finished bouquet' : 'Replay the printed pieces assembling');
   } });
+  builderGuide.setStallRenderer(garden.previewFlower);
   $('assembly').disabled = false;
   $('assembly').addEventListener('click', () => stage.dataset.assembling === 'true' ? garden.finishAssembly() : garden.replayAssembly());
   draw({ refit: true, flag: false });

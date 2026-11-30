@@ -94,3 +94,10 @@ Resume the current step for restored drafts, expose completed steps through labe
 ## 2026-11-30 — Pick flowers from a visual stall
 
 Replace the quantity list with illustrated bunches in stall buckets. The entire bunch is a labeled button that adds one flower; counters, removal and exact number entry remain underneath. Use lightweight local SVG illustrations rather than extra WebGL scenes or image services. Brief curved flight provides immediate pick feedback while the existing worker resolves the real bouquet. Only the newly picked stems play a shorter printed-piece arrival; existing flowers are not rebuilt theatrically on every click. Keep the lower framework seated and animate only pieces above the vessel rim. Exact solved poses, print geometry, export and undo remain unchanged. Reduced motion skips both flight and assembly. Alternative: replay the whole bouquet after each click, which makes individual picking feel indirect and slow.
+
+
+## 2026-11-30 — Real flower renders and whole-stem picking
+
+Replace the botanical illustrations with transparent renders made by the same buildFlower function, materials, modular stem and bucket used in the bouquet. Reuse the existing renderer for short offscreen captures and cache the results; do not allocate five additional WebGL contexts. The stall shows representative open flowers, while a pick renders the actual newly added flower, including its size/stage/color.
+
+Lift and fly a transparent render of that complete stem immediately while the arrangement worker runs. Once its solved pose is available, capture the exact flower from the live camera and finish at its precise screen bounds before revealing the live object. Use the vessel as a depth-only mask in that final capture so the seated lower stem cannot draw over the pot. This replaces the piece-by-piece pick animation; explicit Replay build stays available. Cancel/reveal transfers before snapshots, rebuilds and undo; clean up failed or removed picks and honor reduced motion. Alternative: move a separate stylized icon or leave the real flower visible during flight, which creates a duplicate and an obvious visual handoff.

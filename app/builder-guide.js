@@ -1,4 +1,4 @@
-import {stallFlower,flyPickedFlower} from './flower-stall.js';
+import {stallFlower} from './flower-stall.js';
 import {COLORS,SPECIES,LIMITS,readRequest,pinkRoses} from './model.js';
 import {canRound} from './dome.js';
 export const BUILDER_STEPS=['flowers','colors','arrangement'];
@@ -52,7 +52,7 @@ export function createBuilderGuide({snapshot,commit,onPick=()=>{},restored=false
     const stepper=el('div',undefined,'flower-count'),minus=el('button','−'),plus=el('button','+'),input=el('input');
     minus.type=plus.type='button';minus.setAttribute('aria-label',`Remove one ${species}`);plus.setAttribute('aria-label',`Add one ${species}`);
     input.type='number';input.min=0;input.max=40;input.step=1;input.required=true;input.inputMode='numeric';input.setAttribute('aria-label',`Number of ${SPECIES[species].plural}`);
-    const set=(count,picked=false)=>{try{const before=snapshot().flowers;let next=setFlowerCount(snapshot().flowers,species,count);if(snapshot().rounded&&supportsCrown(next))next=crownFlowers(next);error.textContent='';if(picked){onPick(next.filter(f=>!before.some(old=>old.id===f.id)).map(f=>f.id));flyPickedFlower(pick,species,stage);}change(next,`${count} ${count===1?species:SPECIES[species].plural}`);}catch(e){error.textContent=e.message;}};
+    const set=(count,picked=false)=>{try{const before=snapshot().flowers;let next=setFlowerCount(snapshot().flowers,species,count);if(snapshot().rounded&&supportsCrown(next))next=crownFlowers(next);error.textContent='';if(picked){onPick(next.filter(f=>!before.some(old=>old.id===f.id)),pick);}change(next,`${count} ${count===1?species:SPECIES[species].plural}`);}catch(e){error.textContent=e.message;}};
     minus.onclick=()=>set(snapshot().flowers.filter(f=>f.species===species).length-1);plus.onclick=()=>set(snapshot().flowers.filter(f=>f.species===species).length+1,true);input.oninput=()=>{if(input.checkValidity())set(input.valueAsNumber);};input.onchange=()=>set(input.valueAsNumber);
     pick.onclick=()=>set(snapshot().flowers.filter(f=>f.species===species).length+1,true);
     stepper.append(minus,input,plus);row.append(pick,stepper);counts.append(row);inputs.set(species,input);controls.set(species,{minus,plus,pick});
@@ -104,5 +104,5 @@ export function createBuilderGuide({snapshot,commit,onPick=()=>{},restored=false
   }
   $('start-over').addEventListener('click',()=>go(0));
   window.addEventListener('popstate',()=>go(Math.max(0,BUILDER_STEPS.indexOf(new URL(location.href).searchParams.get('builderStep'))),{push:false}));
-  refresh();return {refresh,revealFineTune:()=>{fine.open=true;},go:name=>go(Math.max(0,BUILDER_STEPS.indexOf(name)))};
+  refresh();return {refresh,setStallRenderer:render=>{for(const species of controls.keys()){const f={id:-1,species,color:SPECIES[species].color,width:1,mm:SPECIES[species].bloomMm,stage:'open',form:0};const image=el('img');image.alt='';image.src=render(f).bucket;controls.get(species).pick.querySelector('.stall-bunch').replaceChildren(image);}},revealFineTune:()=>{fine.open=true;},go:name=>go(Math.max(0,BUILDER_STEPS.indexOf(name)))};
 }

@@ -1,3 +1,4 @@
+import {createStemFlight} from './flower-stall.js';
 // The 3D stall: each flower's printed head pieces (model.js design()), on look-only stems, in a zinc bucket.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -525,10 +526,12 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
   // On touch screens a vertical swipe scrolls to the kit; a sideways one turns the bouquet.
   if (matchMedia('(pointer: coarse)').matches) renderer.domElement.style.touchAction = 'pan-y';
 
-  const live = new Map(), grow = new Map(), bend = new Map(), turning = new Set();
+  const live = new Map(), grow = new Map(), bend = new Map(), turning = new Set(), flights=new Map();
   let chosen = null, assembly = null, assemblyKey = null;
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  function finishTransfers(){for(const {g,ticket}of flights.values()){g.visible=true;ticket.cancel();}flights.clear();stage.dataset.transferring='0';}
   function finishAssembly() {
+    finishTransfers();
     if (assembly) for (const a of assembly.parts) {
       a.object.position.copy(a.position); a.object.quaternion.copy(a.rotation); a.object.visible = a.visible;
     }
@@ -644,10 +647,42 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
     root.remove(g);
   }
 
-  function setFlowers(flowers, at, { refit = false, fillers = [], vase: requestedVase, arrivals = [] } = {}) {
+  const photos=new Map();
+  function previewFlower(f){
+    const photoKey=JSON.stringify({...f,id:0});if(photos.has(photoKey))return photos.get(photoKey);
+    const showroom=new THREE.Scene();showroom.environment=scene.environment;
+    showroom.add(new THREE.HemisphereLight('#fff8ec','#355345',2));const light=key.clone();light.castShadow=false;showroom.add(light);
+    const display=new THREE.Group();display.rotation.x=-Math.PI/2;showroom.add(display);
+    const p={x:0,y:0,z:183,socket:{x:0,y:0,z:0},dir:{x:0,y:0,z:1},out:{x:1,y:0,z:0},bend:0,kink:0,loose:true,slim:f.species!=='lavender',thin:f.species==='lavender',length:180,len:180,collarLeaf:0,collarLeafZ:120};
+    const flower=buildFlower(f,p,0),pot=pail.clone();pot.scale.setScalar(.62);const left=flower.clone(),right=flower.clone();left.position.set(-28,0,-15);left.rotation.y=-.12;right.position.set(28,0,-8);right.rotation.y=.12;display.add(left,right,flower,pot);
+    const photoCamera=new THREE.OrthographicCamera(-147,147,165,-165,1,1500);photoCamera.position.set(180,360,500);photoCamera.lookAt(0,65,0);photoCamera.updateMatrixWorld();
+    const size=renderer.getSize(new THREE.Vector2());renderer.setSize(320,360,false);
+    renderer.render(showroom,photoCamera);const bucket=renderer.domElement.toDataURL('image/png');pot.visible=false;left.visible=right.visible=false;
+    renderer.render(showroom,photoCamera);const stem=renderer.domElement.toDataURL('image/png');renderer.setSize(size.x,size.y,false);
+    flower.traverse(o=>{if(o.userData.disposable)o.geometry.dispose();});
+    const result={bucket,stem};if(photos.size>=32)photos.clear();photos.set(photoKey,result);return result;
+  }
+  function pickFlower(f,button){controls.autoRotate=false;return createStemFlight(previewFlower(f).stem,button,stage);}
+  function transferFlower(id,ticket){
+    const g=live.get(id);if(!g){ticket?.cancel();return;}if(!ticket)return;
+    root.updateMatrixWorld(true);
+    const visibility=[];scene.traverse(o=>{if(o.isMesh){visibility.push([o,o.visible]);let parent=o,belongs=false;while(parent){if(parent===g)belongs=true;parent=parent.parent;}o.visible=o.visible&&belongs;}});
+    // A depth-only vessel masks the portion of the seated stem inside it.
+    const writes=new Map();(loose?looseVase:pail).traverse(o=>{if(o.isMesh){o.visible=true;for(const m of [o.material].flat()){if(!writes.has(m))writes.set(m,m.colorWrite);m.colorWrite=false;}}});
+    renderer.render(scene,camera);
+    const box=new THREE.Box3().setFromObject(g),points=[];for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y])for(const z of [box.min.z,box.max.z])points.push(new THREE.Vector3(x,y,z).project(camera));
+    const w=stage.clientWidth,h=stage.clientHeight,x=Math.max(0,Math.floor(Math.min(...points.map(p=>(p.x+1)*w/2))-3)),y=Math.max(0,Math.floor(Math.min(...points.map(p=>(1-p.y)*h/2))-3));
+    const width=Math.max(1,Math.min(w-x,Math.ceil(Math.max(...points.map(p=>(p.x+1)*w/2))-x+3))),height=Math.max(1,Math.min(h-y,Math.ceil(Math.max(...points.map(p=>(1-p.y)*h/2))-y+3)));
+    const crop=document.createElement('canvas');crop.width=width*2;crop.height=height*2;const ratio=renderer.domElement.width/w;
+    crop.getContext('2d').drawImage(renderer.domElement,x*ratio,y*ratio,width*ratio,height*ratio,0,0,crop.width,crop.height);
+    for(const [m,write]of writes)m.colorWrite=write;for(const [o,visible]of visibility)o.visible=visible;
+    const rect=stage.getBoundingClientRect();g.visible=false;flights.set(id,{g,ticket});stage.dataset.transferring=String(flights.size);
+    ticket.land({src:crop.toDataURL('image/png'),x:rect.left+x,y:rect.top+y,width,height},()=>{g.visible=true;if(flights.get(id)?.ticket===ticket)flights.delete(id);stage.dataset.transferring=String(flights.size);});
+  }
+  function setFlowers(flowers, at, { refit = false, fillers = [], vase: requestedVase, arrivals = new Map() } = {}) {
     const key = JSON.stringify([loose, flowers, [...at], fillers, requestedVase]);
     if (assemblyKey === key) { if (refit) place(); return; }
-    finishAssembly(); assemblyKey = key;
+    finishAssembly();assemblyKey = key;
     const spec = requestedVase || vaseFor(flowers);
     if (spec !== vaseSpec) {
       root.remove(looseVase); looseVase.traverse((o) => { if (o.userData.disposable) o.geometry.dispose(); });
@@ -680,7 +715,7 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
     const reach = Math.max(120, ...[...at.values()].map((p) => Math.hypot(p.x, p.y, p.z)));
     if (refit || !flowers.length) { frameTo = reach; frameTop = Math.max(60, ...[...at.values()].map((p) => p.z + (loose ? FLOOR : 0))); place(); }
     if (chosen !== null) turning.add(chosen);
-    if(arrivals.length)replayAssembly(new Set(arrivals));else if(!document.body.classList.contains('guided-builder'))replayAssembly();
+    for(const [id,ticket]of arrivals)transferFlower(id,ticket);if(!arrivals.size&&!document.body.classList.contains('guided-builder'))replayAssembly();
   }
 
   function select(id) {
@@ -778,7 +813,7 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
   });
 
   const setInsets = (top, bottom) => { if (Math.abs(top - topInset) + Math.abs(bottom - bottomInset) > 0.5) { topInset = top; bottomInset = bottom; fitFrame(); } };
-  return { setFlowers, setMode, screenOf, select, setInsets, setView, replayAssembly, finishAssembly, reset: place,
+  return { previewFlower, pickFlower, setFlowers, setMode, screenOf, select, setInsets, setView, replayAssembly, finishAssembly, reset: place,
     // The exported picture also lies on cream paper (the card preview), so its ground shadow is lightened
     // to a soft paper-weight shadow for the capture, then restored for the stage.
     snapshot: () => {
