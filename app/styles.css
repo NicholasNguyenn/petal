@@ -34,7 +34,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 .top {
   display: flex; align-items: center; gap: 16px; padding: 10px 24px;
-  background: var(--awning-deep); position: relative; z-index: 3;
+  background: var(--awning-deep); position: relative; z-index: 10;
 }
 .logo { font: 400 34px/1 var(--marker); color: var(--marigold); transform: rotate(-2deg); }
 .demo { font-size: 14px; color: var(--on-green-soft); }
@@ -242,3 +242,23 @@ body.rounded .demo { display: none; }
 #assembly:focus-visible { outline: 2px solid #245b3d; outline-offset: 3px; }
 body:not(.rounded) .stage[data-loose="true"] .review-views { display: block; position: absolute; top: 16px; left: 16px; z-index: 2; }
 body:not(.rounded) .review-views button:not(#assembly) { display: none; }
+
+/* Compact, keyboard-accessible bouquet presets and file tools. */
+.bouquet-tools { position:relative; }
+.bouquet-tools>summary { cursor:pointer; min-height:44px; display:flex; align-items:center; padding:8px 14px; border:1px solid #cfe3d780; border-radius:8px; }
+.tools-paper { position:absolute; top:calc(100% + 9px); left:0; width:min(390px,calc(100vw - 48px)); max-height:75dvh; overflow:auto; padding:20px; color:var(--ink); background:var(--paper); box-shadow:0 12px 30px #04241c55; border-radius:10px; }
+.tools-paper h2 { font:700 14px Figtree,system-ui,sans-serif; margin:0 0 9px; }
+.tools-paper .mode { border-color:#37684f70; }
+.tools-paper .mode[aria-pressed="true"] { background:var(--awning);color:var(--paper); }
+.preset-options { display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px; }
+.file-options { border-top:1px solid var(--paper-edge);padding-top:12px;display:flex;flex-wrap:wrap;gap:8px; }
+.file-options button { padding:9px 11px;min-height:44px;border:1px solid #37684f70;border-radius:7px;background:transparent; }
+#save-state,.request-help { font-size:12px;line-height:1.6;margin-top:14px; }
+.request-help summary { cursor:pointer;min-height:32px; }.request-help p { margin-top:8px; }
+.tools-paper :focus-visible { outline-color:var(--awning); }
+.skip-link { position:fixed;left:12px;top:-80px;padding:12px;background:var(--paper);color:var(--ink);z-index:20; }.skip-link:focus { top:8px; }
+.no-script { position:fixed;bottom:0;left:0;right:0;z-index:20;background:var(--paper);color:var(--ink);padding:18px;text-align:center; }
+@media(max-width:600px){.top{gap:10px;padding:10px 14px;}.logo{font-size:28px;}.bouquet-tools>summary{font-size:13px;padding:8px 10px;}.top>.primary{font-size:13px;padding:0 12px;}.tools-paper{left:-80px;}.dot{min-width:32px;min-height:32px;}}
+
+.preview-loading{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);background:var(--paper);color:var(--ink);padding:10px 16px;border-radius:8px;z-index:2;}
+[hidden]{display:none!important;}

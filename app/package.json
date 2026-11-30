@@ -1,1 +1,13 @@
-{"type":"module"}
+{
+  "type": "module",
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "three": "0.160.0"
+  },
+  "name": "petal-local",
+  "private": true,
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node test.mjs"
+  }
+}

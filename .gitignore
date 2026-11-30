@@ -4,3 +4,5 @@ __pycache__/
 .usage-handoff/
 print_tests/*/slice/*/
 print_tests/*/slice/_*.json
+
+app/node_modules/

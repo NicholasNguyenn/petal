@@ -1,0 +1,8 @@
+import { readdirSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+const app=fileURLToPath(new URL('.',import.meta.url));
+for(const file of readdirSync(app).filter(name=>name.endsWith('.test.mjs')).sort()) {
+  const result=spawnSync(process.execPath,[file],{cwd:app,stdio:'inherit'});
+  if(result.status!==0)process.exit(result.status||1);
+}

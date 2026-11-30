@@ -3,29 +3,37 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Petal</title>
-<meta name="description" content="Describe a bouquet in plain words, see it in 3D, and take away a kit of parts to print and assemble.">
+<title>Petal · Make a bouquet</title>
+<meta name="description" content="Design a bouquet, send an animated digital card, or prepare a modular 3D-print kit. No account required.">
+<meta name="theme-color" content="#0f4a3b">
+<meta property="og:title" content="Petal · Make a bouquet"><meta property="og:description" content="Design a bouquet, send an animated digital card, or prepare a modular 3D-print kit. No account required."><meta property="og:type" content="website">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Permanent+Marker&display=swap">
 <link rel="stylesheet" href="styles.css">
 <script type="importmap">
 {"imports":{
-  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  "three":"./vendor/three.module.js",
+  "three/addons/":"./vendor/addons/"
 }}
 </script>
 </head>
 <body>
+<a class="skip-link" href="#form">Skip to bouquet editor</a>
 <header class="top">
   <h1 class="logo">Petal</h1>
-  <p class="demo">Demo: scripted replies, AI not connected yet</p>
-  <button class="mode" id="loose-mode" type="button" aria-pressed="false">Loose vase · prototype</button>
-  <button class="mode" id="dome-mode" type="button" aria-pressed="false">Rounded crown</button>
-  <button class="mode" id="pink-roses" type="button">12 pink roses</button>
-  <button class="mode" id="full-roses" type="button" aria-pressed="false">18 pink roses</button>
-  <button class="mode" id="wide-roses" type="button" aria-pressed="false">24 pink roses</button>
-  <button class="mode" id="jar-roses" type="button" aria-pressed="false">30 pink roses</button>
+  <details id="bouquet-tools" class="bouquet-tools"><summary>Choose bouquet</summary><div class="tools-paper">
+    <h2>Pink roses</h2><div class="preset-options">
+      <button class="mode" id="pink-roses" type="button">12 roses</button><button class="mode" id="full-roses" type="button">18 roses</button>
+      <button class="mode" id="wide-roses" type="button">24 roses</button><button class="mode" id="jar-roses" type="button">30 roses</button>
+    </div><h2>Arrangement</h2><div class="preset-options"><button class="mode" id="loose-mode" type="button" aria-pressed="false">Loose stems</button><button class="mode" id="dome-mode" type="button" aria-pressed="false">Rounded crown</button></div>
+    <div class="file-options"><button id="save-bouquet" type="button">Save bouquet</button><button id="open-bouquet" type="button">Open bouquet</button><button id="start-over" type="button">New mixed bouquet</button></div>
+    <input id="bouquet-file" type="file" accept=".json,application/json" hidden>
+    <p id="save-state" role="status"></p>
+    <details class="request-help"><summary>Supported requests</summary><p>Choose rose, daisy, tulip, dahlia or lavender. Try “two daisies and one tulip”, “make the roses peach”, “wider petals”, or “remove this flower”. Select a bloom to change just that flower. Up to 40 flowers, with 40–110 mm blooms. Requests use built-in rules, not an AI service.</p></details>
+  </div></details>
   <button class="primary" id="download" type="button">Export bouquet</button>
 </header>
 <div class="awning" aria-hidden="true"><div></div></div>
@@ -33,7 +41,7 @@
 <main class="stall">
   <section class="stage" id="stage" aria-label="Your bouquet">
     <canvas class="backdrop" aria-hidden="true"></canvas>
-    <div class="scene"></div>
+    <div class="scene"></div><p id="preview-loading" class="preview-loading" role="status">Loading preview…</p>
     <nav class="review-views" aria-label="Bouquet views">
       <button type="button" data-view="front" aria-pressed="true">Front</button>
       <button type="button" data-view="quarter" aria-pressed="false">Three-quarter</button>
@@ -65,7 +73,7 @@
           </button>
         </span>
         <label class="sr" for="say">Describe your bouquet or a change</label>
-        <input id="say" name="say" autocomplete="off" spellcheck="true" placeholder="Describe a bouquet or a change">
+        <input id="say" name="say" maxlength="500" required autocomplete="off" spellcheck="true" placeholder="Describe a bouquet or a change">
         <button class="send" id="send" type="submit">Change it</button>
       </form>
     </div>
@@ -85,11 +93,12 @@
     <div class="status">
       <h3>What's been tested</h3>
       <p>These are the printed pieces, joints included. Each one is checked as a closed, printable shape before download. Nothing here has been printed yet.</p>
-      <p id="clash"></p>
+      <p id="clash" role="status"></p><button id="retry-preview" class="undo" type="button" hidden>Retry preview</button>
     </div>
     <button class="undo" id="undo" type="button" disabled>Undo last change</button>
   </aside>
 </main>
+<noscript><p class="no-script">Petal needs JavaScript to edit and display flowers. Enable it, then reload this page.</p></noscript>
 <script type="module" src="main.js"></script>
 </body>
 </html>

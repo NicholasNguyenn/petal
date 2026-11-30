@@ -2,11 +2,19 @@ import { readRequest, kit as peggedKit, builds as peggedBuilds, collisions as pe
 import { looseArrangement, looseKit, rememberLoose } from './settle.js';
 import { canRound } from './dome.js';
 
-// Return from export without discarding the bouquet's edits.
-let exportDraft = null;
-if (new URLSearchParams(location.search).get('resume') === 'export') {
-  try { const draft = JSON.parse(sessionStorage.getItem('petal:builder')); if (Array.isArray(draft?.flowers)) exportDraft = draft; } catch { /* Start normally if the draft is unavailable. */ }
-}
+import { DRAFT_KEY, normalizeBuilder, encodeBuilder, decodeBuilder } from './builder-state.js';
+
+// Explicit preset URLs start a new design; ordinary visits and reloads restore local work.
+const params=new URLSearchParams(location.search);
+let exportDraft=null, draftError='';
+try {
+  if(params.get('resume')==='export') {
+    const raw=sessionStorage.getItem('petal:builder');if(raw)exportDraft=normalizeBuilder(JSON.parse(raw));
+  }
+  if(!exportDraft && (params.get('resume')==='draft' || !['loose','roses','dome','earlier'].some(k=>params.has(k)))) {
+    const raw=localStorage.getItem(DRAFT_KEY);if(raw)exportDraft=decodeBuilder(raw);
+  }
+} catch { draftError='The saved bouquet could not be restored. You can open a saved bouquet file or start again.'; }
 let loose = exportDraft?.loose ?? new URLSearchParams(location.search).has('loose');
 let rounded = exportDraft?.rounded ?? (loose && new URLSearchParams(location.search).has('dome'));
 let earlier = exportDraft?.earlier ?? new URLSearchParams(location.search).has('earlier');
@@ -14,7 +22,7 @@ const kit = (f) => loose ? looseKit(f) : peggedKit(f);
 const builds = (f) => loose ? looseKit(f).builds : peggedBuilds(f);
 const collisions = (f) => loose ? looseArrangement(f).collisions : peggedCollisions(f);
 const layout = (f) => loose ? looseArrangement(f).at : peggedLayout(f);
-let settlingWorker = null, drawVersion = 0;
+let settlingWorker = null, drawVersion = 0, settleTimer=null;
 const previewCache = new Map();
 
 const $ = (id) => document.getElementById(id);
@@ -171,7 +179,7 @@ function select(id) {
 const IDEA_SETS = (f) => (f
   ? ['wider petals on this flower', `make this flower ${f.color === 'peach' ? 'yellow' : 'peach'}`, 'make this flower bigger', 'remove this flower']
   : flowers.length
-    ? [`wider petals on the left ${flowers.find((x) => x.species !== 'lavender')?.species || 'flower'}`, 'add a tulip', 'make the roses peach', 'two daisies and one tulip']
+    ? [`wider petals on the left ${flowers.find((x) => x.species !== 'lavender')?.species || 'flower'}`, 'add a tulip', `make the ${SPECIES[flowers[0].species].plural} peach`, 'two daisies and one tulip']
     : ['two daisies and one tulip', EXAMPLE]);
 
 function renderIdeas() {
@@ -199,9 +207,10 @@ function reply(message, kind = '') {
   el.style.animation = '';
 }
 
-function apply(next, message, text, fresh) {
+function apply(next, message, text, fresh, mode={}) {
   const refit = next.length !== flowers.length;
-  history.push({ flowers, said, changes });
+  history.push({ flowers, said, changes, loose, rounded, earlier });
+  loose=mode.loose??loose;rounded=mode.rounded??rounded;earlier=mode.earlier??earlier;
   flowers = next;
   if (fresh) { said = text; changes = []; } else changes = [...changes, text];
   if (!flowers.some((f) => f.id === selected)) selected = null;
@@ -235,13 +244,19 @@ function draw({ refit = false, flag = true } = {}) {
   const url = new URL(location.href);
   if(earlier && flowers.length===30) url.searchParams.set('earlier','');else url.searchParams.delete('earlier');
   if (rounded) url.searchParams.set('dome',''); else url.searchParams.delete('dome');
+  if(loose)url.searchParams.set('loose','');else url.searchParams.delete('loose');
+  url.searchParams.delete('roses');url.searchParams.set('resume','draft');
+  $('loose-mode').setAttribute('aria-pressed',loose);
+  try{localStorage.setItem(DRAFT_KEY,encodeBuilder({flowers,said,changes,loose,rounded,earlier}));$('save-state').textContent='Saved on this device';}
+  catch{$('save-state').textContent='Storage unavailable · use Save bouquet';}
   window.history.replaceState(null,'',url);
   renderCards();
   for (const [id, count] of [['pink-roses', 12], ['full-roses', 18], ['wide-roses', 24], ['jar-roses', 30]]) $(id).setAttribute('aria-pressed', loose && flowers.length === count && flowers.every((f) => f.species === 'rose'));
   const version = ++drawVersion;
-  settlingWorker?.terminate(); settlingWorker = null; bloom(null);
+  settlingWorker?.terminate(); settlingWorker = null; clearTimeout(settleTimer); bloom(null);
   const ready = () => {
     if (version !== drawVersion) return;
+    $('retry-preview').hidden=true;stage.setAttribute('aria-busy','false');
     renderKit({ flag }); select(selected);
     if (garden) { garden.setMode(loose); garden.setFlowers(flowers, layout(flowers), { refit, fillers: loose ? looseArrangement(flowers).fillers : [], vase: loose ? looseArrangement(flowers).vase : undefined }); }
   };
@@ -250,26 +265,30 @@ function draw({ refit = false, flag = true } = {}) {
   if(previewCache.has(previewKey)){rememberLoose(flowers,previewCache.get(previewKey));return ready();}
   $('download').disabled = true;
   $('clash').textContent = 'Settling the loose stems…';
-  bloom(0, 'seed');
-  settlingWorker = new Worker(new URL('./settle-worker.js', import.meta.url), { type: 'module' });
+  stage.setAttribute('aria-busy','true');bloom(0, 'seed');
+  const failed=message=>{if(version!==drawVersion)return;clearTimeout(settleTimer);settlingWorker?.terminate();settlingWorker=null;bloom(null);stage.setAttribute('aria-busy','false');$('clash').textContent=message;$('retry-preview').hidden=false;};
+  settleTimer=setTimeout(()=>failed('This arrangement is taking too long. Try fewer flowers or retry the preview.'),60000);
+  try{settlingWorker=new Worker(new URL('./settle-worker.js',import.meta.url),{type:'module'});}
+  catch{failed('Your browser could not start the preview worker. Retry or switch to the regular stem arrangement.');return;}
   settlingWorker.onmessage = ({ data }) => {
     if (version !== drawVersion) return;
     if (data.progress !== undefined) return bloom(data.progress, data.phase);
-    settlingWorker.terminate(); settlingWorker = null; bloom(null);
-    if (data.error) { $('clash').textContent = `Couldn't settle this bouquet: ${data.error}`; return; }
+    settlingWorker.terminate(); settlingWorker = null; clearTimeout(settleTimer); bloom(null);
+    if(data.error){failed(`Couldn’t arrange this bouquet: ${data.error}`);return;}
     if(previewCache.size>=8)previewCache.clear();
     previewCache.set(previewKey,data.result);
     rememberLoose(flowers, data.result); ready();
   };
-  settlingWorker.onerror = () => { $('clash').textContent = 'The loose-stem preview could not load. Try the pegged mode or refresh.'; settlingWorker?.terminate(); settlingWorker = null; bloom(null); };
+  settlingWorker.onerror=()=>failed('The preview could not load. Retry it or choose a smaller bouquet.');
   settlingWorker.postMessage({ flowers, rounded });
 }
 
-$('earlier-crown').addEventListener('click', () => {
-  earlier=!earlier;rounded=true;loose=true;
-  apply(pinkRoses(30,{classic:earlier}),earlier?'Earlier 30-rose crown.':'30 roses, with a close stem bundle and more open blooms.',earlier?'Earlier crown':'Tighter bouquet',true);
+$('earlier-crown').addEventListener('click',()=>{
+  const nextEarlier=!earlier;
+  apply(pinkRoses(30,{classic:nextEarlier}),nextEarlier?'Earlier 30-rose crown.':'Tighter 30-rose bouquet.',nextEarlier?'Earlier crown':'Tighter bouquet',true,{loose:true,rounded:true,earlier:nextEarlier});
 });
 $('dome-mode').addEventListener('click', () => {
+  history.push({flowers,said,changes,loose,rounded,earlier});$('undo').disabled=false;
   rounded = !rounded; loose = true;
   $('loose-mode').setAttribute('aria-pressed',true);
   const url = new URL(location.href); url.searchParams.set('loose','');
@@ -278,6 +297,7 @@ $('dome-mode').addEventListener('click', () => {
 });
 $('loose-mode').setAttribute('aria-pressed', loose);
 $('loose-mode').addEventListener('click', () => {
+  history.push({flowers,said,changes,loose,rounded,earlier});$('undo').disabled=false;
   loose = !loose;
   $('loose-mode').setAttribute('aria-pressed', loose);
   const url = new URL(location.href);
@@ -285,20 +305,16 @@ $('loose-mode').addEventListener('click', () => {
   window.history.replaceState(null, '', url);
   draw({ refit: true, flag: false });
 });
-for (const [id, count] of [['pink-roses', 12], ['full-roses', 18], ['wide-roses', 24], ['jar-roses', 30]]) $(id).addEventListener('click', () => {
-  loose = true;
-  $('loose-mode').setAttribute('aria-pressed', true);
-  const url = new URL(location.href); url.searchParams.set('loose', ''); url.searchParams.set('roses', count > 12 ? String(count) : '');
-  window.history.replaceState(null, '', url);
-  earlier=false;
-  if(count===30)rounded=true;
-  apply(count===30?naturalRoses():pinkRoses(count), `${count} roses in pink, blush and berry, with buds among the open blooms.`, `${count} roses in three pinks`, true);
+for(const [id,count] of [['pink-roses',12],['full-roses',18],['wide-roses',24],['jar-roses',30]])$(id).addEventListener('click',()=>{
+  apply(count===30?naturalRoses():pinkRoses(count),`${count} pink roses.`,`${count} roses in three pinks`,true,{loose:true,rounded:true,earlier:false});
+  $('bouquet-tools').open=false;
 });
 
 let busy = false;
 function submit() {
   if (busy) return;
   const input = $('say'), text = input.value.trim();
+  if(!text){input.focus();return;}
   busy = true;
   $('send').disabled = true;
   $('send').textContent = 'Arranging';
@@ -325,12 +341,25 @@ $('undo').addEventListener('click', () => {
   if (!last) return;
   flowers = last.flowers;
   said = last.said;
-  changes = last.changes;
+  changes = last.changes;loose=last.loose;rounded=last.rounded;earlier=last.earlier;
   if (!flowers.some((f) => f.id === selected)) selected = null;
   $('undo').disabled = history.length === 0;
   draw({ refit: true });
   reply('Undid the last change.');
 });
+$('retry-preview').addEventListener('click',()=>draw({refit:true,flag:false}));
+$('save-bouquet').addEventListener('click',()=>{
+  const url=URL.createObjectURL(new Blob([encodeBuilder({flowers,said,changes,loose,rounded,earlier})],{type:'application/json'}));
+  const a=document.createElement('a');a.href=url;a.download='petal-bouquet.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
+$('open-bouquet').addEventListener('click',()=>$('bouquet-file').click());
+$('bouquet-file').addEventListener('change',async e=>{
+  const file=e.target.files[0];if(!file)return;
+  try{if(file.size>100000)throw new Error('Choose a bouquet file smaller than 100 KB.');
+    const data=decodeBuilder(await file.text());apply(data.flowers,'Bouquet opened.',data.said,true,data);changes=data.changes;draw({flag:false});$('bouquet-tools').open=false;
+  }catch(error){reply(error.name==='NotReadableError'?'The file could not be read. Select it again from a folder this browser can access.':error.message,'no');}finally{e.target.value='';}
+});
+$('start-over').addEventListener('click',()=>{apply(start(),'Started a new mixed bouquet.',EXAMPLE,true,{loose:false,rounded:false,earlier:false});$('bouquet-tools').open=false;});
 // Export uses the same checked kit, with a return draft to preserve custom edits.
 $('download').addEventListener('click', () => {
   try {
@@ -375,8 +404,10 @@ $('burst-shape').setAttribute('d', `M${burst.join('L')}Z`);
 
 renderIdeas();
 draw({ flag: false });
+if(draftError)reply(draftError,'no');
 
 import('./garden.js').then(({ createGarden }) => {
+  $('preview-loading').hidden=true;
   garden = createGarden(stage, { onPick: (id) => select(id === selected ? null : id), onFrame: drawString, onAssembly: active => {
     $('assembly').textContent = active ? 'Skip build' : 'Replay build';
     $('assembly').setAttribute('aria-label', active ? 'Skip to the finished bouquet' : 'Replay the printed pieces assembling');
@@ -398,9 +429,11 @@ import('./garden.js').then(({ createGarden }) => {
   const watch = new ResizeObserver(frame);
   [cards, ask, stage].forEach((el) => watch.observe(el));
 }).catch(() => {
+  $('preview-loading').hidden=true;
   const note = document.createElement('p');
   note.className = 'no3d';
   note.textContent = 'The 3D view couldn\'t load, so your kit list is still here. Check your connection and refresh to see the bouquet.';
   stage.append(note);
   $('drag').hidden = true;
+  const retry=document.createElement('button');retry.type='button';retry.textContent='Reload 3D preview';retry.className='mode';retry.addEventListener('click',()=>location.reload());note.append(document.createElement('br'),retry);
 });
