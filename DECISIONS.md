@@ -106,3 +106,14 @@ Lift and fly a transparent render of that complete stem immediately while the ar
 ## 2026-11-30 — Make the flower design readable before picking
 
 Use one large bloom with a camera looking into its petals for each stall tile, instead of three tiny heads above long bare stems. Give lavender the same tile area. Keep the separate full-stem render and transfer unchanged. Alternative: enlarge the entire bunch, which still spends most of the picture on stems. Only catalogue presentation changes; flower geometry and saved bouquets stay intact.
+
+
+## 2026-11-30 — Redesign the flowers, including the printed recipes
+
+Preserve the newer tulip work from Claude: two overlapping three-petal rings, a deeper cup and an internal support core. Keep tapered tips because a broadly rounded tip folds over when curled. Retain the approved width cap. For half-open and closed tulips above 45 mm, gradually ease curl/cupping through 60 mm and support the roots with an internal shoulder; this removes the previous 110 mm bud support warning without changing the normal open flower. Both geometry and collision shapes use the same size-aware recipe.
+
+Daisies use alternating long/short rounded rays, a short inner cushion in the double form, and a gentle lengthwise rise. Fill the curved rays down to the bed instead of floating a shallow shell. Add that same surface to OpenSCAD, the preview mesh and the collision sampler. Raise the golden center to 8.5 mm; match its printed seed rings in the preview. Support the nubs from the foot and slope the keyed socket ceiling to a small 1.6 mm bridge, retaining at least 1.2 mm of material above it. Alternative: merely change the camera or add unsupported decorative petals.
+
+Lavender uses nine tapered whorls of three flat, beveled florets plus a tip. Space and turn the florets slightly so they read as clusters rather than beads or a solid bar. Mirror the compact profile constants in OpenSCAD, and test their equality plus the collision envelope around every sampled floret on curved stems. Keep the flat print and its existing joint. Loose lavender can clock its flowered face toward the front; this is part of the solved pose used for both drawing and contacts, not a preview-only rotation.
+
+Cache the new preview geometry and rebuild the portable gift renderer/worker. Saved designs use the new recipes on reopening; existing standalone gifts and previously exported STLs retain their earlier embedded geometry and need re-exporting for the new look.

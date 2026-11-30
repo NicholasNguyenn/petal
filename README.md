@@ -45,7 +45,7 @@ Get checked STL files downloads a ZIP of unique STLs, `manifest.json`, `parts-li
 
 ## Development and tests
 
-Node 22+ is only required for rebuilding browser assets and running JavaScript tests. Dependencies are pinned and need no account.
+Node 22+ is required for rebuilding browser assets and running the JavaScript tests. The full Python geometry regression also uses Node to read the actual app flower recipes. Dependencies are pinned and need no account.
 
 ```sh
 npm ci --prefix app
@@ -94,3 +94,10 @@ The builder introduces Flowers → Colors → Arrangement, with a live preview, 
 Print preparation introduces the printer, colors, plate review, then test/files one step at a time. Completed choices remain editable. Standard dimensions and filament advice are optional details. The final step recommends the small physical test kit, supports entering results on a later visit, and offers an explicit untested route to the full kit. Measurement errors and oversized parts still prevent a checked-kit download.
 
 Digital cards introduce the optional note, wrapping and preview/download separately. Drafts save before navigation, and browser Back/Forward preserves choices. Step URLs and saved progress resume the same bouquet; a valid saved printer setup can jump to plate review. No account or service is added.
+
+
+## Flower redesign (2026-11-30)
+
+Lavender has fuller tapered clusters; tulips have broad overlapping cups; daisies have distinct gently raised rays and a taller textured golden center. The catalogue, bouquet, standalone gift and print recipes share these shapes. Loose lavender presents its flowered face rather than its thin edge. Reopen a saved bouquet and export again to receive the new shapes; old downloaded gifts/STLs retain their original version.
+
+The redesigned pieces passed real mesh checks, including a 48-case tulip matrix covering 45/50/60/110 mm, narrow/standard petals and classic/tight forms. Every checked piece was closed, one body and flat on the bed, with no support warning. This remains software verification; physical filament, joint fit and vase stability need the existing test-print workflow. Details are in [the flower verification record](docs/flower-redesign-2026-11-30.md).
