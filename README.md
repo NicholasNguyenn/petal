@@ -84,3 +84,12 @@ The recipient's wrapping automatically clears the actual bouquet geometry, inclu
 Preserved the market-stall branding, redesigned export sheet, printable guide and 3D plate carousel. Finished GPU cleanup during a continuous drag and reliable centered PNG capture even while the carousel is moving. Rebuilt the portable gift after the renderer snapshot adjustment.
 
 Focused plate placement, print planning, guide, paper-clearance and portable-gift/runtime tests pass; all 9 HTTP/export checks and the actual socket/coupon/round-and-fluted-neck calibration check pass. Browser verification covered all 11 reference plates for the 260-piece bouquet, Home/End/arrows/swiping, a PNG saved during navigation, the 390 px layout without horizontal page overflow, and the card reveal with fitted paper. The main 3D preview stayed active through the final check with no new app console errors. Real joint fit and full-vase stability still require the physical test kit.
+
+
+## Guided editing and delivery
+
+The builder keeps the bouquet and suggested changes visible; printed parts/checks and view/build tools open on demand. Share or print opens the two delivery choices.
+
+Print preparation introduces the printer, colors, plate review, then test/files one step at a time. Completed choices remain editable. Standard dimensions and filament advice are optional details. The final step recommends the small physical test kit, supports entering results on a later visit, and offers an explicit untested route to the full kit. Measurement errors and oversized parts still prevent a checked-kit download.
+
+Digital cards introduce the optional note, wrapping and preview/download separately. Drafts save before navigation, and browser Back/Forward preserves choices. Step URLs and saved progress resume the same bouquet; a valid saved printer setup can jump to plate review. No account or service is added.
