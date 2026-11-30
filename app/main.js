@@ -258,7 +258,7 @@ function draw({ refit = false, flag = true } = {}) {
     if (version !== drawVersion) return;
     $('retry-preview').hidden=true;stage.setAttribute('aria-busy','false');
     renderKit({ flag }); select(selected);builderGuide?.refresh();
-    if (garden) { garden.setMode(loose); garden.setFlowers(flowers, layout(flowers), { refit, fillers: arranged(flowers).fillers, vase: arranged(flowers).vase, handTied:arranged(flowers).handTied, presentation, arrivals:pendingPicks }); pendingPicks.clear(); }
+    if (garden) { garden.setMode(loose); garden.setFlowers(flowers, layout(flowers), { refit, fillers: arranged(flowers).fillers, vase: arranged(flowers).vase, presentation, arrivals:pendingPicks }); pendingPicks.clear(); }
   };
   const previewKey=JSON.stringify([loose,rounded,flowers]);
   if(previewCache.has(previewKey)){rememberLoose(flowers,previewCache.get(previewKey));return ready();}

@@ -204,10 +204,10 @@ def parts_list(m):
                 "## Collision check", "Loose mode reports actual capsule overlap, without the pegged mode's extra 1 mm clearance. Contact with the neck and other stems is expected; overlaps below 1 mm are the prototype's solver tolerance, not proof of a physical fit.",
                 *[f"- {c}" for c in m["collisions"]], "", "## Try a small print first", "Start with a slim bottom piece, an extension and one 70-degree connector. Check both keyed fits before printing a whole bouquet. The 120 mm upright shafts may need a brim. Then try a few stems in the weighted vase to check leaning, sliding and tip resistance. Friction, flex and stability have not been physically tested."]
         if not m.get("has_vase", True):
-            out = [line.replace("For the vase, use spiral-vase slicing, zero top layers, zero infill, and a 4 mm solid bottom. Match the single-wall width to your nozzle and check the sliced wall before printing.", "Use real wrapping paper and ribbon for the finished bouquet; they are not printed parts.")
-                   .replace("Add dry ballast to the wide vase base. Build each slim stem bottom-up in the order below, then set its solid bottom on the vase floor.", "Build each slim stem bottom-up in the order below, gather them in a spiral grip, tie loosely with ribbon and overlap real paper around them.")
+            out = [line.replace("For the vase, use spiral-vase slicing, zero top layers, zero infill, and a 4 mm solid bottom. Match the single-wall width to your nozzle and check the sliced wall before printing.", "Arrange the assembled flowers by hand.")
+                   .replace("Add dry ballast to the wide vase base. Build each slim stem bottom-up in the order below, then set its solid bottom on the vase floor.", "Build each slim stem bottom-up in the order below, gather them in a spiral grip and arrange the flowers by hand.")
                    .replace("Let the loose stems rest against the neck and each other; the preview is one possible resting arrangement.", "Adjust the stems gently at the tie; the preview is one possible gathered arrangement.")
-                   .replace("Then try a few stems in the weighted vase to check leaning, sliding and tip resistance.", "Try a few assembled stems with paper and a loose tie before completing the bouquet.") for line in out]
+                   .replace("Then try a few stems in the weighted vase to check leaning, sliding and tip resistance.", "Try a few assembled stems before completing the bouquet.") for line in out]
         return "\n".join(out) + "\n"
     out += ["", f"{sum(r['qty'] for r in m['rows'])} pieces in all.", "",
             "## Printing", "Print every piece as exported, flat side down, with no supports.", "",

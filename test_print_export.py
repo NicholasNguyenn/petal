@@ -24,7 +24,8 @@ class ExportTests(unittest.TestCase):
             self.assertEqual(json.loads(archive.read('print-plan.json')), guide)
             self.assertIn('parts-list.md', archive.namelist())
             notes=archive.read('parts-list.md').decode()
-            self.assertIn('real wrapping paper and ribbon',notes)
+            self.assertIn('Arrange the assembled flowers by hand.',notes)
+            self.assertNotIn('wrapping paper',notes)
             self.assertNotIn('Add dry ballast',notes)
 
     def test_old_export_still_works(self):

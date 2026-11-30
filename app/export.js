@@ -27,7 +27,7 @@ function init() {
     return;
   }
   const order = bundle.order;
-  if(!order.rows.some(r=>r.geometry.piece==='vase'))document.querySelector('.kit-note').textContent='Print the joint test first. Finish the assembled stems with real wrapping paper and ribbon; these are not printed parts.';
+  if(!order.rows.some(r=>r.geometry.piece==='vase'))document.querySelector('.kit-note').textContent='Print the joint test first. Assemble the stems bottom-up, then arrange the loose flowers by hand.';
   let measured = null, measuring = null, currentPlan = null, building = false, flow;
   let plateViewer;
   const getPlateViewer=()=>plateViewer ||= createPlateViewer($('plates'),colorHex);

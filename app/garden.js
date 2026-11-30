@@ -1,5 +1,3 @@
-import {createGiftWrap} from './gift-wrap.js';
-import {paperEnvelope} from './paper-clearance.js';
 import {createStemFlight} from './flower-stall.js';
 // The 3D stall: each flower's printed head pieces (model.js design()), on look-only stems, in a zinc bucket.
 import * as THREE from 'three';
@@ -514,7 +512,7 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
   root.add(pail);
   let vaseSpec = VASE, looseVase = vase(vaseSpec);
   looseVase.visible = false; root.add(looseVase);
-  let loose = false, showVase = true, paper=null;
+  let loose = false, showVase = true;
   const setMode = (on) => { if(loose===on)return; if (loose !== on) { finishAssembly(); assemblyKey = null; } loose = on; stage.dataset.loose = String(on); pail.visible = !on && live.size>0; looseVase.visible = on && showVase && live.size>0; root.position.y = on ? FLOOR-(showVase?0:vaseSpec.floor) : 0; controls.autoRotate = !on && !STILL; };
 
   const camera = new THREE.PerspectiveCamera(30, 1, 1, 4000);
@@ -677,7 +675,7 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
     root.updateMatrixWorld(true);
     const visibility=[];scene.traverse(o=>{if(o.isMesh){visibility.push([o,o.visible]);let parent=o,belongs=false;while(parent){if(parent===g)belongs=true;parent=parent.parent;}o.visible=o.visible&&belongs;}});
     // A depth-only vessel masks the portion of the seated stem inside it.
-    const writes=new Map();for(const mask of [!loose?pail:showVase?looseVase:null,paper].filter(Boolean))mask.traverse(o=>{if(o.isMesh){o.visible=true;for(const m of [o.material].flat()){if(!writes.has(m))writes.set(m,m.colorWrite);m.colorWrite=false;}}});
+    const writes=new Map();for(const mask of [!loose?pail:showVase?looseVase:null].filter(Boolean))mask.traverse(o=>{if(o.isMesh){o.visible=true;for(const m of [o.material].flat()){if(!writes.has(m))writes.set(m,m.colorWrite);m.colorWrite=false;}}});
     renderer.render(scene,camera);
     const box=new THREE.Box3().setFromObject(g),points=[];for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y])for(const z of [box.min.z,box.max.z])points.push(new THREE.Vector3(x,y,z).project(camera));
     const w=stage.clientWidth,h=stage.clientHeight,x=Math.max(0,Math.floor(Math.min(...points.map(p=>(p.x+1)*w/2))-3)),y=Math.max(0,Math.floor(Math.min(...points.map(p=>(1-p.y)*h/2))-3));
@@ -688,7 +686,7 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
     const rect=stage.getBoundingClientRect();g.visible=false;flights.set(id,{g,ticket});stage.dataset.transferring=String(flights.size);
     ticket.land({src:crop.toDataURL('image/png'),x:rect.left+x,y:rect.top+y,width,height},()=>{g.visible=true;if(flights.get(id)?.ticket===ticket)flights.delete(id);stage.dataset.transferring=String(flights.size);});
   }
-  function setFlowers(flowers, at, { refit = false, fillers = [], vase: requestedVase, presentation = 'vase', handTied, arrivals = new Map() } = {}) {
+  function setFlowers(flowers, at, { refit = false, fillers = [], vase: requestedVase, presentation = 'vase', arrivals = new Map() } = {}) {
     const key = JSON.stringify([loose, flowers, [...at], fillers, requestedVase, presentation]);
     if (assemblyKey === key) { if (refit) place(); return; }
     finishAssembly();assemblyKey = key;
@@ -723,16 +721,6 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
     else fillers.forEach((p, i) => fill.add(buildFiller(p, i)));
     root.add(fill);
     if(loose&&!showVase&&flowers.length)root.position.y=FLOOR-Math.min(...[...at.values(),...fillers].map(p=>p.socket.z))+4;
-    if(paper){scene.remove(paper);const geometries=new Set(),materials=new Set();paper.traverse(o=>{if(o.isMesh){geometries.add(o.geometry);for(const m of [o.material].flat())materials.add(m);}});for(const g of geometries)g.dispose();for(const m of materials){m.map?.dispose();m.dispose();}paper=null;}
-    if(!showVase&&flowers.length&&handTied){
-      const height=Math.max(60,Math.min(200,(Math.min(...[...at.values()].map(p=>p.z))-20-handTied.height)/.84));
-      const bottom=handTied.height-height*.16,triangles=[],v=new THREE.Vector3();root.updateMatrixWorld(true);
-      for(const group of [...live.values(),fill])group.traverse(o=>{if(!o.isMesh)return;const a=o.geometry.attributes.position,idx=o.geometry.index,box=new THREE.Box3().setFromObject(o);if(box.min.y>root.position.y+bottom+height||box.max.y<root.position.y+bottom)return;
-        for(let i=0;i<(idx?idx.count:a.count);i++){v.fromBufferAttribute(a,idx?idx.getX(i):i).applyMatrix4(o.matrixWorld);triangles.push(v.x,v.y-root.position.y-bottom,v.z);}
-      });
-      paper=createGiftWrap('kraft',{radius:Math.max(28,(handTied.radius+2)/.30),height,clearance:paperEnvelope(triangles,height,2)});
-      paper.position.y=root.position.y+bottom;scene.add(paper);
-    }
     const reach = Math.max(120, ...[...at.values()].map((p) => Math.hypot(p.x, p.y, p.z)));
     if (refit || !flowers.length) { frameTo = reach; frameTop = Math.max(60, ...[...at.values()].map((p) => p.z + (loose ? FLOOR : 0))); place(); }
     if (chosen !== null) turning.add(chosen);

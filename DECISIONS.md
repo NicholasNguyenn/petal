@@ -135,3 +135,8 @@ A real saved 31-flower mixed bouquet hit the existing 60-second preview timeout 
 Loose bouquet now includes the existing softly folded kraft paper and ribbon. Gather rigid stems through a compact 8.5 mm grid with a spiral grip, keeping flower mounts in the existing crown. Reframe the entire stem and its connectors rather than stretching preview vertices; lengths and printable pieces stay identical. Keep a separate cached arrangement for the vase so switching presentation is reversible. Recompute and report actual capsule contacts; gathering is not a physical fit certification, and contacts can remain.
 
 Fit paper around the actual indexed mesh triangles with a conservative clearance envelope. Include paper in the depth mask used when a picked flower lands. Dispose replaced paper geometry/materials, preserve hand-tied poses in gift files, and skip their second presentation-only pinch in the receiving scene. Use real paper/ribbon for physical finishing rather than generating paper STLs. Hide the legacy bucket from initial construction and show a vessel only with a ready bouquet.
+
+
+### 2026-11-30 — Paper is a digital card presentation
+
+User correction: keep the builder and print preparation focused on printable flowers and the optional vase. Loose bouquet retains tightly gathered rigid stems, but has no paper or ribbon in its preview or print instructions. Choose Kraft, Cream or Newspaper only inside digital-card export; the receiving card keeps its fitted paper. Keep the clean loading screen and saved flower counts. This supersedes the builder-wrap decision above.
