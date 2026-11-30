@@ -21,7 +21,9 @@ function init() {
   if (!bundle?.order?.rows?.length) { $('no-bouquet').hidden = false; return; }
   const order = bundle.order;
   let measured = null, measuring = null, currentPlan = null, building = false;
-  const plateViewer=createPlateViewer($('plates'),colorHex);
+  let plateViewer;
+  const getPlateViewer=()=>plateViewer ||= createPlateViewer($('plates'),colorHex);
+  const modelPlate=()=>{if(!$('print-panel').hidden)getPlateViewer().sample();};
   const calibration=read(localStorage,'petal:fit')||{};
   if([.3,.4,.5].includes(calibration.rib))$('joint-fit').value=calibration.rib;
   $('test-filament').value=typeof calibration.filament==='string'?calibration.filament:'';
@@ -196,12 +198,12 @@ function init() {
     $('plan-status').textContent = !selected ? 'Choose your printer to see the plate estimate.' : measuring ? 'Measuring the printed pieces. New designs can take a few seconds per unique part.' : !measured ? 'Part measurements are needed before the plate estimate is ready.' : '';
     $('plan-summary')?.setAttribute('aria-busy', String(!!measuring));
     if (!selected || !measured) {
-      if(measured){try{renderPlates(planPlates(rows,{width:256,depth:256,height:300}),true);}catch{plateViewer.sample();}}
-      else plateViewer.sample();
+      if(measured){try{renderPlates(planPlates(rows,{width:256,depth:256,height:300}),true);}catch{modelPlate();}}
+      else modelPlate();
       return;
     }
     try { currentPlan = planPlates(rows, s); }
-    catch (error) { $('plan-status').textContent = error.message;plateViewer.sample();return; }
+    catch (error) { $('plan-status').textContent = error.message;modelPlate();return; }
     $('plate-count').textContent = currentPlan.blocked.length ? `${currentPlan.plates.length}+` : currentPlan.plates.length;
     $('plan-status').textContent = currentPlan.blocked.length ? 'This count covers the parts that fit. Resolve the items below before downloading this printer’s kit.' : `${currentPlan.plates.length} estimated plates, including a separate joint test${rows.some(r => r.piece === 'vase') ? ' and vase' : ''}. Confirm the layout in your slicer.`;
     $('plan-assumptions').hidden = false;
@@ -218,7 +220,7 @@ function init() {
 
   function renderPlates(plan,sample=false) {
     plan.calibration=fitSettings();
-    plateViewer.show(plan,measured.rows,sample);
+    if(!$('print-panel').hidden)getPlateViewer().show(plan,measured.rows,sample);
   }
   $('download-plan').addEventListener('click', () => { if (currentPlan && !currentPlan.blocked.length) saveFile(printGuide(currentPlan),'text/html','petal-plate-guide.html'); });
   $('download-kit').addEventListener('click', async () => {
