@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {PRINT_STEPS,CARD_STEPS,printGate,resolveStep} from './export-flow.js';
+const setup={id:'a1',width:256,depth:256,height:256,automatic:false,slots:4};
+const reach=(wanted,s)=>resolveStep(PRINT_STEPS,wanted,i=>printGate(i,s));
+assert.equal(reach('files',{...setup,id:''}),0,'a direct link cannot bypass printer selection');
+assert.equal(reach('files',{...setup,id:'invented'}),0,'stored unknown printer is rejected');
+assert.equal(reach('files',{...setup,automatic:true,slots:1}),1,'a multicolor setup needs valid slots before review');
+assert.equal(reach('files',setup),3,'valid returning setup can resume at the test/files step');
+assert.equal(reach('plates',{...setup,depth:NaN}),0);
+assert.equal(printGate(1,{...setup,height:79}).field,'bed-height','invalid dimension gets the correct focus target');
+assert.equal(reach('invented',setup),0,'unknown stage has a useful starting point');
+assert.equal(resolveStep(CARD_STEPS,'review'),2,'a card without a note is valid');
+assert.equal(printGate(2,{...setup,automatic:true,slots:2}),null);
+assert.equal(printGate(2,{...setup,automatic:true,slots:2.5}).field,'color-slots');
+console.log('Guided flow: safe deep links, returning setup, optional note and field validation pass.');

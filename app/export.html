@@ -49,7 +49,7 @@
       </div>
       <form id="card-form" class="sheet">
         <button class="back-link" data-choose type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Share options</button>
-        <h1 id="digital-title">Digital card</h1>
+        <h1 id="digital-title">Your digital card</h1>
         <label>For<input id="gift-to" maxlength="60" placeholder="Someone lovely" autocomplete="off"></label>
         <label>Your message<textarea id="gift-message" rows="5" maxlength="400" placeholder="A little something to brighten your day."></textarea></label>
         <label>From<input id="gift-from" maxlength="60" placeholder="Your name" autocomplete="off"></label>
@@ -59,8 +59,8 @@
           <label class="wrap-choice"><input type="radio" name="gift-wrap" value="newspaper"><span class="wrap-thumb" data-wrap-art="newspaper"></span><span>Newspaper</span></label>
         </fieldset>
         <div class="sheet-actions">
-          <div class="button-row"><button class="button send" id="preview-surprise" type="button">Preview card</button><button class="button outline" id="download-gift" type="button">Download gift file</button></div>
-          <div class="link-row"><button class="text-button" type="submit">Save card draft</button><button class="text-button" id="copy-gift-link" type="button">Copy gift link</button></div>
+          <div class="button-row"><button class="text-button" id="preview-surprise" type="button">Preview card</button><button class="button send" id="download-gift" type="button">Download gift file</button></div>
+          <div class="link-row"><button class="text-button" id="copy-gift-link" type="button">Copy gift link</button></div>
           <label id="gift-link-label" hidden>Your card’s link<input id="gift-link" readonly></label>
           <p id="gift-status" role="status" class="note"></p>
         </div>
@@ -71,12 +71,12 @@
     <section id="print-panel" class="view print-view" hidden aria-labelledby="print-title">
       <div class="view-stage">
         <div class="plate-paper"><div id="plates" aria-label="Estimated plate layouts"></div></div>
-        <p class="stage-note" id="plan-assumptions" hidden>A planning estimate, not sliced print files. Measured part bounds, 5 mm plate edges and 6 mm gaps; parts can turn 90°. Automatic plates reserve a provisional 40 × 70 mm tower area. Adjust brims, tower size and placement in your slicer. Vase and fit-test plates stay separate. Print time and filament weight come after slicing.</p>
+        <details class="stage-note" id="plan-assumptions" hidden><summary>Layout details</summary><p>A planning estimate, not sliced print files. Measured part bounds, 5 mm plate edges and 6 mm gaps; parts can turn 90°. Automatic plates reserve a provisional 40 × 70 mm tower area. Adjust brims, tower size and placement in your slicer. Vase and fit-test plates stay separate. Print time and filament weight come after slicing.</p></details>
       </div>
       <div class="sheet">
         <button class="back-link" data-choose type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Share options</button>
         <div class="sheet-head" id="plan-summary">
-          <h1 id="print-title">3D print kit</h1>
+          <h1 id="print-title">Prepare your print</h1>
           <div class="burst"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 0L60.4 11.4L75 6.7L78.3 21.7L93.3 25L88.6 39.6L100 50L88.6 60.4L93.3 75L78.3 78.3L75 93.3L60.4 88.6L50 100L39.6 88.6L25 93.3L21.7 78.3L6.7 75L11.4 60.4L0 50L11.4 39.6L6.7 25L21.7 21.7L25 6.7L39.6 11.4Z"/></svg><div class="burst-text"><strong id="piece-count">—</strong><span>pieces</span></div></div>
         </div>
         <dl class="facts">
@@ -88,9 +88,9 @@
 
         <section class="block" aria-labelledby="printer-heading"><h2 id="printer-heading">Printer</h2>
           <label>Which printer do you have?<select id="printer"><option value="">Choose your printer</option></select></label>
-          <fieldset id="dimensions" disabled><legend>Build volume, in millimeters</legend><div class="dimensions"><label>Width · X<input id="bed-width" type="number" min="80" max="1000" value="256" step="1" required></label><label>Depth · Y<input id="bed-depth" type="number" min="80" max="1000" value="256" step="1" required></label><label>Height · Z<input id="bed-height" type="number" min="80" max="1000" value="256" step="1" required></label></div></fieldset>
+          <details id="printer-dimensions"><summary>Adjust dimensions</summary><fieldset id="dimensions" disabled><legend>Build volume, in millimeters</legend><div class="dimensions"><label>Width · X<input id="bed-width" type="number" min="80" max="1000" value="256" step="1" required></label><label>Depth · Y<input id="bed-depth" type="number" min="80" max="1000" value="256" step="1" required></label><label>Height · Z<input id="bed-height" type="number" min="80" max="1000" value="256" step="1" required></label></div></fieldset></details>
           <p class="note" id="printer-source">Pick a model or enter your own dimensions.</p>
-          <label>How do you print colors?<select id="color-mode"><option value="single">One color at a time · single spool</option><option value="automatic">Automatic multicolor · feeder or toolchanger</option></select></label>
+          <label>How do you print colors?<select id="color-mode"><option value="single">One color at a time</option><option value="automatic">Automatic multicolor</option></select></label>
           <label id="slots-label" hidden>Loaded color slots<input id="color-slots" type="number" min="2" max="16" step="1" value="4"></label>
           <p class="note" id="color-explanation">No multicolor upgrade needed. Every piece is a single color; change spools between plates, then assemble.</p>
           <label class="check" id="include-vase-label"><input id="include-vase" type="checkbox" checked> Print the vase too</label>

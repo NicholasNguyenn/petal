@@ -1,3 +1,4 @@
+import { createExportFlow } from './export-flow.js';
 import { createPlateViewer } from './plate-viewer.js';
 import { printGuide } from './print-guide.js';
 import { downloadGift } from './portable-gift.js';
@@ -20,7 +21,7 @@ function init() {
   const bundle = read(sessionStorage, 'petal:export');
   if (!bundle?.order?.rows?.length) { $('no-bouquet').hidden = false; return; }
   const order = bundle.order;
-  let measured = null, measuring = null, currentPlan = null, building = false;
+  let measured = null, measuring = null, currentPlan = null, building = false, flow;
   let plateViewer;
   const getPlateViewer=()=>plateViewer ||= createPlateViewer($('plates'),colorHex);
   const modelPlate=()=>{if(!$('print-panel').hidden)getPlateViewer().sample();};
@@ -33,7 +34,7 @@ function init() {
   const printOrder=()=>({...order,calibration:fitSettings()});
   function fitStatus(){
     if(currentPlan)currentPlan.calibration=fitSettings();
-    $('calibration-status').textContent=$('joint-tested').checked?'Hand-fit recorded for this session. Retest when changing filament or slicer settings.':'Physical fit has not been tested. The selected hole will be used for the kit’s sockets.';
+    $('calibration-status').textContent=$('joint-tested').checked?'Hand-fit recorded for this session. Retest when changing filament or slicer settings.':'Physical fit hasn’t been tested yet.';
     const expected=vaseRow?(vaseRow.geometry.profile.at(-1)[0]-vaseRow.geometry.wall)*2:0;
     const actual=Number($('neck-measured').value);
     $('neck-result').textContent=!expected?'':!actual?`Designed inner diameter: ${expected.toFixed(1)} mm.`:`Designed ${expected.toFixed(1)} mm · measured ${actual.toFixed(1)} mm. ${actual<expected-.5?'Opening is too tight. Check extrusion flow and horizontal expansion in your slicer; print the sleeve again.':Math.abs(actual-expected)>.5?'Check extrusion and dimensions, then retest the sleeve.':'Close to the designed opening. Still test a few assembled stems and check the full vase with dry ballast.'}`;
@@ -62,15 +63,13 @@ function init() {
 
   function show(route) {
     for (const id of ['choose', 'digital-panel', 'print-panel']) $(id).hidden = id !== (route === 'digital' ? 'digital-panel' : route === 'print' ? 'print-panel' : 'choose');
-    const url = new URL(location.href); if (route) url.searchParams.set('delivery', route); else url.searchParams.delete('delivery');
-    history.replaceState(null, '', url);
     if (route === 'print') { update(); measure(); }
     window.scrollTo(0, 0);
     const title = $(route === 'digital' ? 'digital-title' : route === 'print' ? 'print-title' : 'choose-title');
     title.tabIndex = -1; title.focus({ preventScroll: true });
   }
-  document.querySelectorAll('[data-route]').forEach(b => b.addEventListener('click', () => show(b.dataset.route)));
-  document.querySelectorAll('[data-choose]').forEach(b => b.addEventListener('click', () => show('')));
+  document.querySelectorAll('[data-route]').forEach(b => b.addEventListener('click', () => flow.open(b.dataset.route)));
+  document.querySelectorAll('[data-choose]').forEach(b => b.addEventListener('click', () => flow.open('')));
 
   const draft = read(localStorage, 'petal:card-draft') || {};
   for (const key of ['to', 'from', 'message']) $(key === 'message' ? 'gift-message' : `gift-${key}`).value = typeof draft[key] === 'string' ? draft[key].slice(0, key === 'message' ? 400 : 60) : '';
@@ -91,14 +90,7 @@ function init() {
   }
   let draftTimer;
   $('card-form').addEventListener('input',()=>{previewCard();clearTimeout(draftTimer);draftTimer=setTimeout(()=>rememberCard(),300);});previewCard();
-  $('card-form').addEventListener('submit', e => {
-    e.preventDefault();
-    try {
-      localStorage.setItem('petal:card-draft', JSON.stringify({ to: $('gift-to').value, from: $('gift-from').value, message: $('gift-message').value, wrap: selectedWrap() }));
-      $('gift-status').textContent = 'Draft saved on this device. Nothing has been sent.';
-    } catch { $('gift-status').textContent = 'This browser couldn’t save the draft. Keep this page open to retain your note.'; }
-  });
-
+  $('card-form').addEventListener('submit',e=>{e.preventDefault();rememberCard();flow.next();});
   async function giftLink() {
     const builder = read(sessionStorage, 'petal:builder');
     if (!Array.isArray(builder?.flowers) || !builder.flowers.length) throw new Error('Return to your bouquet and export it again to prepare its 3D surprise.');
@@ -173,7 +165,8 @@ function init() {
   }
   $('retry-measure').addEventListener('click', () => { $('download-status').textContent = ''; measure(); });
 
-  function update() {
+  function update(){updatePlan();flow?.refresh();}
+  function updatePlan() {
     currentPlan = null;
     $('download-kit').disabled = true; $('download-plan').disabled = true;
     const selected = PRINTERS.find(p => p.id === $('printer').value), s = printerSettings();
@@ -185,7 +178,7 @@ function init() {
       $('printer-source').append(a, ' · You can edit these to match your usable build volume.');
     } else $('printer-source').textContent = selected ? 'Use your printer’s usable X, Y and Z dimensions.' : 'Pick a model or enter your own dimensions.';
     $('slots-label').hidden = !s.automatic;
-    $('color-explanation').textContent = s.automatic ? 'Choose this only if a compatible feeder or toolchanger is fitted. More colors can share a plate; color changes can add time and waste.' : 'No multicolor upgrade needed. Every piece is a single color; change spools between plates, then assemble.';
+    $('color-explanation').textContent = s.automatic ? 'For a printer with a feeder or toolchanger. Each plate can share your loaded colors.' : 'Each piece uses one color. Change spools between plates, then assemble.';
     const rows = selectedRows(), colors = palette(rows);
     $('print-colors').replaceChildren();
     for (const c of colors) {
@@ -193,7 +186,7 @@ function init() {
       const description = node('div'); description.append(node('strong', c.color), node('small', c.uses.join(' · ')));
       li.append(swatch, description, node('span', `${c.qty} ${c.qty===1?'piece':'pieces'}`, 'qty')); $('print-colors').append(li);
     }
-    $('palette-caption').textContent = `${colors.length} colors to match this bouquet. The two fit-test pieces can use any one of them.`;
+    $('palette-caption').textContent = `${colors.length} filament colors in this bouquet.`;
     $('color-count').textContent = colors.length;
     $('piece-count').textContent = rows.reduce((n, r) => n + r.qty, measured ? 0 : 2);
     $('plate-count').textContent = '—'; $('blocked').hidden = true; $('blocked').replaceChildren(); $('plan-assumptions').hidden = true;
@@ -237,8 +230,7 @@ function init() {
     } catch (error) { $('download-status').textContent = `Couldn’t make the kit: ${error.message}`; }
     finally { building = false; update(); }
   });
-  update();
-  const route = new URLSearchParams(location.search).get('delivery');
-  show(route === 'digital' || route === 'print' ? route : '');
+  flow=createExportFlow({order,onRoute:show,getPlan:()=>currentPlan,isBusy:()=>building,saveCard:rememberCard});
+  update();flow.start();
 }
 init();
