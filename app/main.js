@@ -1,3 +1,4 @@
+import { createBuilderGuide } from './builder-guide.js';
 import { rememberArrangement, readRequest, kit as peggedKit, builds as peggedBuilds, collisions as peggedCollisions, layout as peggedLayout, start, pinkRoses, naturalRoses, EXAMPLE, COLORS, SPECIES } from './model.js';
 import { looseArrangement, looseKit, rememberLoose } from './settle.js';
 import { canRound } from './dome.js';
@@ -38,7 +39,7 @@ let said = exportDraft?.said || (rosePreset ? `${roseCount} roses in three pinks
 let changes = exportDraft?.changes || [];
 let previousKit = new Map();
 const history = [];
-let garden = null;
+let garden = null, builderGuide = null;
 
 function outline(shape, width = 1) {
   const pts = [], lower = [];
@@ -173,6 +174,7 @@ function select(id) {
   $('target-name').textContent = f ? `Just this ${f.species}` : '';
   $('say').placeholder = f ? 'Say the change' : 'Describe a bouquet or a change';
   renderIdeas();
+  if(f)builderGuide?.revealFineTune();
   if (f) $('say').focus({ preventScroll: true });
 }
 
@@ -236,7 +238,7 @@ function draw({ refit = false, flag = true } = {}) {
   if (!loose || !canRound(flowers)) rounded = false;
   earlier=canRound(flowers)&&flowers.length===30&&flowers[0].stage==='bud';
   document.body.classList.toggle('rounded',rounded);
-  (rounded ? $('palette') : stage).appendChild($('cards'));
+  (builderGuide || rounded ? $('palette') : stage).appendChild($('cards'));
   $('earlier-crown').hidden = !(rounded && flowers.length===30 && canRound(flowers));
   $('earlier-crown').textContent = earlier ? 'Show tighter bouquet' : 'Compare earlier';
   $('dome-mode').disabled = !canRound(flowers);
@@ -250,14 +252,14 @@ function draw({ refit = false, flag = true } = {}) {
   try{localStorage.setItem(DRAFT_KEY,encodeBuilder({flowers,said,changes,loose,rounded,earlier}));$('save-state').textContent='Saved on this device';}
   catch{$('save-state').textContent='Storage unavailable · use Save bouquet';}
   window.history.replaceState(null,'',url);
-  renderCards();
+  renderCards();builderGuide?.refresh();
   for (const [id, count] of [['pink-roses', 12], ['full-roses', 18], ['wide-roses', 24], ['jar-roses', 30]]) $(id).setAttribute('aria-pressed', loose && flowers.length === count && flowers.every((f) => f.species === 'rose'));
   const version = ++drawVersion;
   settlingWorker?.terminate(); settlingWorker = null; clearTimeout(settleTimer); bloom(null);
   const ready = () => {
     if (version !== drawVersion) return;
     $('retry-preview').hidden=true;stage.setAttribute('aria-busy','false');
-    renderKit({ flag }); select(selected);
+    renderKit({ flag }); select(selected);builderGuide?.refresh();
     if (garden) { garden.setMode(loose); garden.setFlowers(flowers, layout(flowers), { refit, fillers: loose ? looseArrangement(flowers).fillers : [], vase: loose ? looseArrangement(flowers).vase : undefined }); }
   };
   const previewKey=JSON.stringify([loose,rounded,flowers]);
@@ -403,6 +405,7 @@ for (let i = 0; i < 24; i++) {
 }
 $('burst-shape').setAttribute('d', `M${burst.join('L')}Z`);
 
+builderGuide=createBuilderGuide({snapshot:()=>({flowers,loose,rounded,earlier}),restored:!!exportDraft,commit:(next,caption,mode)=>{selected=null;apply(next,caption,caption,false,mode);}});
 renderIdeas();
 draw({ flag: false });
 if(draftError)reply(draftError,'no');
@@ -425,7 +428,7 @@ import('./garden.js').then(({ createGarden }) => {
   const cards = document.querySelector('.cards'), ask = document.querySelector('.ask');
   const frame = () => {
     const box = stage.getBoundingClientRect();
-    garden.setInsets(document.body.classList.contains('rounded') ? 76 : 0, box.bottom - ask.getBoundingClientRect().top);
+    garden.setInsets(document.body.classList.contains('rounded') ? 76 : 52, stage.contains(ask) ? Math.max(0,box.bottom-ask.getBoundingClientRect().top) : 24);
   };
   const watch = new ResizeObserver(frame);
   [cards, ask, stage].forEach((el) => watch.observe(el));
