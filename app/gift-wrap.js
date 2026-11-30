@@ -16,22 +16,25 @@ function paperMap(style) {
   }
   const map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;return map;
 }
-function sheet(radius,height,start,end,phase) {
-  const n=80,rows=28,positions=[],uv=[],indices=[];
+function sheet(radius,height,{start,end,topLeft,topRight,back=false,phase=0}) {
+  const n=72,rows=36,positions=[],uv=[],colors=[],indices=[];
   for(let j=0;j<=rows;j++)for(let i=0;i<=n;i++){
     const u=i/n,v=j/rows,a=start+(end-start)*u;
-    const upper=THREE.MathUtils.smoothstep(v,.14,.9);
-    // Broad shared folds keep the overlapping sheets from cutting through each other.
-    const fold=.23*Math.sin(2*a+.55)-.18*Math.exp(-Math.pow((a-.3)/.62,2));
-    const curl=Math.pow(v,12),corner=(1+Math.cos(u*Math.PI*2))*.5;
-    const angle=a+.035*Math.sin(2*a+.55)*upper;
-    const r=radius*(.12+.88*Math.pow(v,.9))*(1+fold*upper+.09*curl*Math.sin(2*a+.8)+.065*Math.pow(v,6)*Math.pow(Math.abs(2*u-1),3));
-    const top=height*(.5+.25*(1-Math.cos(a))+.04*Math.sin(2*a+.4));
-    const y=(v<=.16?height*v:height*.16+(top-height*.16)*(v-.16)/.84)+height*.1*corner*Math.pow(v,8)-height*.035*curl*Math.sin(2*a+.8)-height*.035*Math.pow(v,8)*Math.sin(3*a+phase);
-    positions.push(Math.sin(angle)*r,y,Math.cos(angle)*r);uv.push(u,v);
+    const upper=THREE.MathUtils.smoothstep(v,.18,.9);
+    const fold=.13*Math.sin(2*a+.6)-.13*Math.exp(-Math.pow((a-.35)/.45,2));
+    const edge=Math.pow(v,10),free=Math.pow(Math.abs(2*u-1),6);
+    // Separate diagonal cuts make a real lap at the front, rather than a circular rim.
+    const top=height*(back?.86+.15*Math.sin(Math.PI*u):THREE.MathUtils.lerp(topLeft,topRight,u)+.045*Math.sin(Math.PI*u));
+    const y=v<=.16?height*v:height*.16+(top-height*.16)*(v-.16)/.84;
+    const level=y/height;
+    const r=radius*(.12+.88*Math.pow(level,.94))*(1+fold*THREE.MathUtils.smoothstep(level,.16,.9)+(.10*edge+.06*free*Math.pow(v,5))*upper);
+    positions.push(Math.sin(a)*r,y-height*.045*edge*(.65+.35*Math.sin(a+phase)),Math.cos(a)*r);
+    uv.push(u,v);
+    // A little diffuse occlusion keeps the broad gathers readable in the dark scene.
+    const shade=1-.12*upper*Math.exp(-Math.pow((a-.35)/.3,2));colors.push(shade,shade,shade);
     if(j<rows&&i<n){const k=j*(n+1)+i,b=k+n+1;indices.push(k,k+1,b,k+1,b+1,b);}
   }
-  const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geometry.setIndex(indices);geometry.computeVertexNormals();return geometry;
+  const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geometry.setIndex(indices);geometry.computeVertexNormals();return geometry;
 }
 function ribbonStrip(points,width,material) {
   const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p))),vertices=[],indices=[];
@@ -44,10 +47,15 @@ function ribbonStrip(points,width,material) {
 }
 export function createGiftWrap(value,{radius=55,height=120}={}) {
   const style=normalizeWrap(value),p=WRAPS[style],group=new THREE.Group(),map=paperMap(style);
-  const outer=new THREE.MeshStandardMaterial({map,emissiveMap:map,emissive:0xffffff,emissiveIntensity:.18,roughness:.98,envMapIntensity:.7,side:THREE.FrontSide,flatShading:false});
-  const inner=new THREE.MeshStandardMaterial({map:style==='newspaper'?map:null,color:style==='newspaper'?'#ffffff':p.inside,emissiveMap:style==='newspaper'?map:null,emissive:style==='newspaper'?'#ffffff':p.inside,emissiveIntensity:.16,roughness:1,envMapIntensity:.6,side:THREE.BackSide,flatShading:false});
-  for(const [start,end,phase,scale] of [[.43*Math.PI,1.57*Math.PI,.5,1],[-.62*Math.PI,.13*Math.PI,1.1,1.045],[-.12*Math.PI,.64*Math.PI,2.3,1.09]]){
-    const geometry=sheet(radius*scale,height,start,end,phase);
+  const outer=new THREE.MeshStandardMaterial({map,emissiveMap:map,emissive:0xffffff,emissiveIntensity:.18,roughness:.98,envMapIntensity:.7,side:THREE.FrontSide,flatShading:false,vertexColors:true});
+  const inner=new THREE.MeshStandardMaterial({map:style==='newspaper'?map:null,color:style==='newspaper'?'#ffffff':p.inside,emissiveMap:style==='newspaper'?map:null,emissive:style==='newspaper'?'#ffffff':p.inside,emissiveIntensity:.16,roughness:1,envMapIntensity:.6,side:THREE.BackSide,flatShading:false,vertexColors:true});
+  const sheets=[
+    {start:.43*Math.PI,end:1.57*Math.PI,back:true,scale:1},
+    {start:-.64*Math.PI,end:.15*Math.PI,topLeft:1.02,topRight:.25,scale:1.035,phase:.4},
+    {start:-.25*Math.PI,end:.65*Math.PI,topLeft:.25,topRight:1.02,scale:1.13,phase:1.4},
+  ];
+  for(const spec of sheets){
+    const geometry=sheet(radius*spec.scale,height,spec);
     group.add(new THREE.Mesh(geometry,outer),new THREE.Mesh(geometry,inner));
   }
   const ribbon=new THREE.MeshStandardMaterial({color:p.ribbon,roughness:.7,envMapIntensity:.45,side:THREE.DoubleSide});
