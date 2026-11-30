@@ -117,3 +117,12 @@ Daisies use alternating long/short rounded rays, a short inner cushion in the do
 Lavender uses nine tapered whorls of three flat, beveled florets plus a tip. Space and turn the florets slightly so they read as clusters rather than beads or a solid bar. Mirror the compact profile constants in OpenSCAD, and test their equality plus the collision envelope around every sampled floret on curved stems. Keep the flat print and its existing joint. Loose lavender can clock its flowered face toward the front; this is part of the solved pose used for both drawing and contacts, not a preview-only rotation.
 
 Cache the new preview geometry and rebuild the portable gift renderer/worker. Saved designs use the new recipes on reopening; existing standalone gifts and previously exported STLs retain their earlier embedded geometry and need re-exporting for the new look.
+
+
+## 2026-11-30 — Retire the pegged builder option
+
+The builder now always uses loose stems. Offer In a vase and Loose bouquet as presentation choices; the latter hides the vessel and omits it from the print inventory. Keep Natural/Rounded crown under optional Bouquet shape, so changing the vessel does not change the user's crown. Use the existing settled layout as a gathering guide for the vessel-free bouquet, keeping its stem geometry and contact checks. Alternative: retain Pegged stand as an advanced option. The user rejected that arrangement because of its collision problems.
+
+Migrate saved/imported builder designs to loose stems while preserving flower IDs, colors, dimensions and shape settings. Save the vase/bouquet choice with the existing versioned file and undo history. Route stale pegged or holder-containing print sessions back to the migrated builder before preparing new files. Keep legacy geometry/recipient support internally for already-delivered gifts and existing regression tests; it is not a selectable current builder mode. Joint calibration remains necessary for the modular stem connections.
+
+Both presentations share the verified loose arrangement engine. A vase is optional hardware; this change does not claim to eliminate all flower contacts or certify physical stability. Digital card wrapping remains a later choice in the card flow.

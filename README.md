@@ -2,7 +2,7 @@
 
 An account-free bouquet studio: choose flowers, colors and an arrangement in 3D, then give an animated digital card or prepare a modular 3D-print kit. It is for people making a personal gift, without needing to know CAD.
 
-The core workflow is built: five flower types, selected-flower edits and undo, rose presets, regular or loose stems, assembly animation, saved designs, digital cards, and measured printer-aware STL export. Requests use deterministic built-in rules, **not an AI service**. There is no paid API, login, email service or order fulfillment.
+The core workflow is built: five flower types, selected-flower edits and undo, rose presets, loose stems, assembly animation, saved designs, digital cards, and measured printer-aware STL export. Requests use deterministic built-in rules, **not an AI service**. There is no paid API, login, email service or order fulfillment.
 
 ## Run locally
 
@@ -22,7 +22,7 @@ Three.js and the built gift runtime are included, so normal use needs no Node in
 ## Make and keep a bouquet
 
 - Try “two daisies and one tulip”, “add a rose”, “make the daisies peach”, or “wider petals”. Select a bloom or its card dot to edit just that flower. The supported-request menu explains the bounds: rose, daisy, tulip, dahlia, lavender; up to 40 flowers; 40–110 mm blooms.
-- Follow Flowers → Colors → Arrangement, with one active section and a live preview. Click bunches rendered from the actual 3D flowers to pick one stem at a time. The whole stem lifts from the bucket and flies into its solved bouquet position. Counters and number fields support precise quantities. Choose a palette or colors by flower type, then choose a rounded rose crown, loose vase or pegged stand. Rose sets are optional shortcuts in Flowers. Back and the completed-step summaries let you revise earlier choices.
+- Follow Flowers → Colors → Arrangement, with one active section and a live preview. Click bunches rendered from the actual 3D flowers to pick one stem at a time. The whole stem lifts from the bucket and flies into its solved bouquet position. Counters and number fields support precise quantities. Choose a palette or colors by flower type, then choose In a vase or Loose bouquet. Natural/Rounded crown stays under Bouquet shape. Rose sets are optional shortcuts in Flowers. Back and the completed-step summaries let you revise earlier choices.
 - More tools contains Save bouquet, Open bouquet and New mixed bouquet. Fine tune a flower keeps the optional request editor and individual bloom selection. Undo restores the previous design, including its arrangement mode.
 - Edits autosave on this device. Save bouquet downloads a versioned JSON design that Open bouquet can restore on another device. Empty designs and invalid files have explicit handling. No design or message is uploaded.
 - Export bouquet keeps the exact editing draft for the return trip.
@@ -89,7 +89,7 @@ Focused plate placement, print planning, guide, paper-clearance and portable-gif
 
 ## Guided editing and delivery
 
-The builder introduces Flowers → Colors → Arrangement, with a live preview, editable previous choices, saved step progress and undo. Rounded crowns use the verified rose sets of 12, 18, 24 or 30; loose and pegged arrangements accept any flower mix. Fine tuning, printed checks and view/build tools open on demand. Share or print appears at the arrangement step and opens the two delivery choices.
+The builder introduces Flowers → Colors → Arrangement, with a live preview, editable previous choices, saved step progress and undo. Rounded crowns use the verified rose sets of 12, 18, 24 or 30; natural bouquets accept any flower mix. Both can be shown in a vase or as a loose bouquet. Fine tuning, printed checks and view/build tools open on demand. Share or print appears at the arrangement step and opens the two delivery choices.
 
 Print preparation introduces the printer, colors, plate review, then test/files one step at a time. Completed choices remain editable. Standard dimensions and filament advice are optional details. The final step recommends the small physical test kit, supports entering results on a later visit, and offers an explicit untested route to the full kit. Measurement errors and oversized parts still prevent a checked-kit download.
 
@@ -101,3 +101,10 @@ Digital cards introduce the optional note, wrapping and preview/download separat
 Lavender has fuller tapered clusters; tulips have broad overlapping cups; daisies have distinct gently raised rays and a taller textured golden center. The catalogue, bouquet, standalone gift and print recipes share these shapes. Loose lavender presents its flowered face rather than its thin edge. Reopen a saved bouquet and export again to receive the new shapes; old downloaded gifts/STLs retain their original version.
 
 The redesigned pieces passed real mesh checks, including a 48-case tulip matrix covering 45/50/60/110 mm, narrow/standard petals and classic/tight forms. Every checked piece was closed, one body and flat on the bed, with no support warning. This remains software verification; physical filament, joint fit and vase stability need the existing test-print workflow. Details are in [the flower verification record](docs/flower-redesign-2026-11-30.md).
+
+
+## Vase or loose bouquet
+
+The pegged stand is retired from the builder. **In a vase** includes the vessel in the preview and print kit; **Loose bouquet** shows just the gathered stems and omits the vessel. Rounded/Natural shape is independent of that choice. Saved older designs automatically reopen with loose stems, and older pegged print sessions return to the builder for a fresh kit. The flower geometry, colors and counts are preserved.
+
+Presentation choices survive undo, saving, reloading and returning from export. The print planner only receives the parts in the selected kit; no insert, bucket or stand feet are generated by the current builder. Physical fit tests still cover the modular stem joints. Previously downloaded gifts and STL files keep their original embedded geometry.
