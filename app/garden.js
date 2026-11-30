@@ -512,8 +512,8 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
   root.add(pail);
   let vaseSpec = VASE, looseVase = vase(vaseSpec);
   looseVase.visible = false; root.add(looseVase);
-  let loose = false;
-  const setMode = (on) => { if (loose !== on) { finishAssembly(); assemblyKey = null; } loose = on; stage.dataset.loose = String(on); pail.visible = !on; looseVase.visible = on; root.position.y = on ? FLOOR : 0; controls.autoRotate = !on && !STILL; };
+  let loose = false, showVase = true;
+  const setMode = (on) => { if (loose !== on) { finishAssembly(); assemblyKey = null; } loose = on; stage.dataset.loose = String(on); pail.visible = !on; looseVase.visible = on && showVase; root.position.y = on ? FLOOR-(showVase?0:vaseSpec.floor) : 0; controls.autoRotate = !on && !STILL; };
 
   const camera = new THREE.PerspectiveCamera(30, 1, 1, 4000);
   const controls = new OrbitControls(camera, renderer.domElement);
@@ -675,7 +675,7 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
     root.updateMatrixWorld(true);
     const visibility=[];scene.traverse(o=>{if(o.isMesh){visibility.push([o,o.visible]);let parent=o,belongs=false;while(parent){if(parent===g)belongs=true;parent=parent.parent;}o.visible=o.visible&&belongs;}});
     // A depth-only vessel masks the portion of the seated stem inside it.
-    const writes=new Map();(loose?looseVase:pail).traverse(o=>{if(o.isMesh){o.visible=true;for(const m of [o.material].flat()){if(!writes.has(m))writes.set(m,m.colorWrite);m.colorWrite=false;}}});
+    const writes=new Map();if(!loose||showVase)(loose?looseVase:pail).traverse(o=>{if(o.isMesh){o.visible=true;for(const m of [o.material].flat()){if(!writes.has(m))writes.set(m,m.colorWrite);m.colorWrite=false;}}});
     renderer.render(scene,camera);
     const box=new THREE.Box3().setFromObject(g),points=[];for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y])for(const z of [box.min.z,box.max.z])points.push(new THREE.Vector3(x,y,z).project(camera));
     const w=stage.clientWidth,h=stage.clientHeight,x=Math.max(0,Math.floor(Math.min(...points.map(p=>(p.x+1)*w/2))-3)),y=Math.max(0,Math.floor(Math.min(...points.map(p=>(1-p.y)*h/2))-3));
@@ -686,8 +686,8 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
     const rect=stage.getBoundingClientRect();g.visible=false;flights.set(id,{g,ticket});stage.dataset.transferring=String(flights.size);
     ticket.land({src:crop.toDataURL('image/png'),x:rect.left+x,y:rect.top+y,width,height},()=>{g.visible=true;if(flights.get(id)?.ticket===ticket)flights.delete(id);stage.dataset.transferring=String(flights.size);});
   }
-  function setFlowers(flowers, at, { refit = false, fillers = [], vase: requestedVase, arrivals = new Map() } = {}) {
-    const key = JSON.stringify([loose, flowers, [...at], fillers, requestedVase]);
+  function setFlowers(flowers, at, { refit = false, fillers = [], vase: requestedVase, presentation = 'vase', arrivals = new Map() } = {}) {
+    const key = JSON.stringify([loose, flowers, [...at], fillers, requestedVase, presentation]);
     if (assemblyKey === key) { if (refit) place(); return; }
     finishAssembly();assemblyKey = key;
     const spec = requestedVase || vaseFor(flowers);
@@ -695,6 +695,7 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
       root.remove(looseVase); looseVase.traverse((o) => { if (o.userData.disposable) o.geometry.dispose(); });
       vaseSpec = spec; looseVase = vase(spec); looseVase.visible = loose; root.add(looseVase);
     }
+    showVase=presentation!=='bouquet';looseVase.visible=loose&&showVase;root.position.y=loose?FLOOR-(showVase?0:vaseSpec.floor):0;stage.dataset.presentation=showVase?'vase':'bouquet';
     const seen = new Set();
     flowers.forEach((f, i) => {
       const p = at.get(f.id), sig = JSON.stringify([f.species, f.color, f.width, f.mm, f.stage, f.form, p.x, p.y, p.z, p.collarLeaf, p.collarLeafZ, p.kink, p.bend, p.top, p.bendAt, p.domeRoute]);

@@ -1,3 +1,4 @@
+import {needsLooseKit} from './builder-state.js';
 import { createExportFlow } from './export-flow.js';
 import { createPlateViewer } from './plate-viewer.js';
 import { printGuide } from './print-guide.js';
@@ -20,6 +21,11 @@ const saveFile = (content, type, filename) => {
 function init() {
   const bundle = read(sessionStorage, 'petal:export');
   if (!bundle?.order?.rows?.length) { $('no-bouquet').hidden = false; return; }
+  if(needsLooseKit(bundle.order)){
+    if(read(sessionStorage,'petal:builder')?.flowers?.length)location.replace('./?resume=export&builderStep=arrangement');
+    else{$('no-bouquet').querySelector('h1').textContent='Reopen your bouquet.';$('no-bouquet').querySelector('p').textContent='Open your saved bouquet to prepare its loose stems for printing.';$('no-bouquet').hidden=false;}
+    return;
+  }
   const order = bundle.order;
   let measured = null, measuring = null, currentPlan = null, building = false, flow;
   let plateViewer;
