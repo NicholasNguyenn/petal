@@ -264,7 +264,7 @@ function draw({ refit = false, flag = true } = {}) {
   $('clash').textContent=loose?'Settling the loose stems…':'Arranging the stems…';
   stage.setAttribute('aria-busy','true');bloom(0, 'seed');
   const failed=message=>{if(version!==drawVersion)return;for(const ticket of pendingPicks.values())ticket?.cancel();pendingPicks.clear();clearTimeout(settleTimer);settlingWorker?.terminate();settlingWorker=null;bloom(null);stage.setAttribute('aria-busy','false');$('clash').textContent=message;reply(message,'no');$('retry-preview').hidden=false;};
-  settleTimer=setTimeout(()=>failed('This arrangement is taking too long. Try fewer flowers or retry the preview.'),60000);
+  settleTimer=setTimeout(()=>failed('This arrangement is taking too long. Try fewer flowers or retry the preview.'),flowers.length>20?120000:60000);
   try{settlingWorker=new Worker(new URL('./settle-worker.js',import.meta.url),{type:'module'});}
   catch{failed('Your browser could not start the preview worker. Reload the page or try another browser.');return;}
   settlingWorker.onmessage = ({ data }) => {
