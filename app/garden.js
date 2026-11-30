@@ -440,44 +440,74 @@ function contactShadow() {
   return m;
 }
 
-// Rows of market buckets behind the bouquet, drawn once; CSS does the blur.
-function paintStall(canvas) {
-  const w = (canvas.width = 900), h = (canvas.height = 560), c = canvas.getContext('2d');
+// Tiers of market buckets as one seamless strip (it wraps the stall's back wall), blurred like a distant,
+// out-of-focus background. The bottom edge is the wall's foot, where the lowest buckets stand on the floor.
+function paintStall() {
+  const w = 2048, h = 640, sharp = document.createElement('canvas'), c = sharp.getContext('2d');
+  sharp.width = w; sharp.height = h;
   c.fillStyle = '#0f4a3b';
   c.fillRect(0, 0, w, h);
   const palette = ['#ff7ba2', '#ffd83d', '#fff9ec', '#ef7f5f', '#d4274a', '#a896dc', '#f5a97a', '#ee6f92', '#f7c21c'];
   let seed = 7;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  [[62, 54, 0.38], [140, 64, 0.48], [232, 78, 0.6]].forEach(([y, step, s]) => {
-    for (let x = -24; x < w + 60; x += step) {
-      const px = x + rnd() * 14, py = y + (rnd() - 0.5) * 12, base = palette[Math.floor(rnd() * palette.length)];
-      const second = palette[Math.floor(rnd() * palette.length)];
-      for (let k = 0; k < 34; k++) {
-        c.fillStyle = rnd() < 0.2 ? '#3f8a5c' : rnd() < 0.82 ? base : second;
+  // [bucket rim height, spacing, scale]: five shelves of small buckets, the lowest standing on the floor.
+  [[112, 82, 0.5], [232, 90, 0.58], [356, 98, 0.66], [478, 106, 0.74], [590, 116, 0.82]].forEach(([y, step, s]) => {
+    for (let x = 0; x < w; x += step) {
+      const px = x + rnd() * 24, py = y + (rnd() - 0.5) * 16, base = palette[Math.floor(rnd() * palette.length)];
+      const second = palette[Math.floor(rnd() * palette.length)], blooms = [];
+      for (let k = 0; k < 34; k++) blooms.push([rnd() < 0.2 ? '#3f8a5c' : rnd() < 0.82 ? base : second, (rnd() - 0.5) * 92 * s, -14 * s + (rnd() - 0.5) * 66 * s, (8 + rnd() * 12) * s]);
+      for (const dx of [0, -w, w]) {  // drawn at both ends too, so the strip wraps without a seam
+        for (const [fill, bx, by, r] of blooms) { c.fillStyle = fill; c.beginPath(); c.arc(px + dx + bx, py + by, r, 0, TAU); c.fill(); }
+        c.fillStyle = '#aab8b8';
         c.beginPath();
-        c.arc(px + (rnd() - 0.5) * 92 * s, py - 14 * s + (rnd() - 0.5) * 66 * s, (8 + rnd() * 12) * s, 0, TAU);
+        c.moveTo(px + dx - 36 * s, py + 18 * s);
+        c.lineTo(px + dx + 36 * s, py + 18 * s);
+        c.lineTo(px + dx + 27 * s, py + 76 * s);
+        c.lineTo(px + dx - 27 * s, py + 76 * s);
         c.fill();
+        c.fillStyle = '#dbe3e3';
+        c.fillRect(px + dx - 38 * s, py + 14 * s, 76 * s, 7 * s);
       }
-      c.fillStyle = '#aab8b8';
-      c.beginPath();
-      c.moveTo(px - 36 * s, py + 18 * s);
-      c.lineTo(px + 36 * s, py + 18 * s);
-      c.lineTo(px + 27 * s, py + 76 * s);
-      c.lineTo(px - 27 * s, py + 76 * s);
-      c.fill();
-      c.fillStyle = '#dbe3e3';
-      c.fillRect(px - 38 * s, py + 14 * s, 76 * s, 7 * s);
     }
   });
-  c.fillStyle = '#17704f';
-  c.fillRect(0, h * 0.72, w, h * 0.28);
-  c.fillStyle = '#2b9a72';
-  c.fillRect(0, h * 0.72, w, 5);
-  const dim = c.createRadialGradient(w / 2, h * 0.4, 70, w / 2, h * 0.42, w * 0.56);
-  dim.addColorStop(0, 'rgba(10,51,40,.5)');
+  const soft = document.createElement('canvas'), out = soft.getContext('2d');
+  soft.width = w; soft.height = h;
+  out.filter = 'blur(7px) saturate(1.16)';
+  for (const dx of [0, -w, w]) out.drawImage(sharp, dx, 0);  // blur across the wrap too
+  out.filter = 'none';
+  const dim = out.createLinearGradient(0, 0, 0, h);  // the upper shelves recede into the awning's shade
+  dim.addColorStop(0, 'rgba(10,51,40,.55)');
+  dim.addColorStop(0.55, 'rgba(10,51,40,.12)');
   dim.addColorStop(1, 'rgba(10,51,40,0)');
-  c.fillStyle = dim;
-  c.fillRect(0, 0, w, h);
+  out.fillStyle = dim;
+  out.fillRect(0, 0, w, h);
+  return soft;
+}
+
+// The stall as a place the camera moves through: a floor that the vase and its shadow stand on, and the buckets
+// painted on a ring-shaped back wall. Turning the bouquet or looking down from the top now shows the same space
+// from another angle; the old backdrop was a flat picture that stayed put while the bouquet turned.
+// The wall is a tiered stand: shelves rise and lean back (650 at the floor, 1150 at the top), so from the usual
+// 30° downward view the buckets climb away behind the bouquet instead of hiding above the frame. Two repeats of
+// the strip keep the buckets in proportion on its slope.
+const STALL_R = 650, STALL_TOP = 1150, STALL_H = 700;
+function stallWorld() {
+  const world = new THREE.Group();
+  // A pool of light under the bouquet that falls into shade toward the wall, like the stall's lamp.
+  const pool = document.createElement('canvas');
+  pool.width = pool.height = 512;
+  const p = pool.getContext('2d'), light = p.createRadialGradient(256, 256, 0, 256, 256, 256);
+  light.addColorStop(0, '#2a8a63'); light.addColorStop(0.08, '#1f7a56'); light.addColorStop(0.24, '#145f45'); light.addColorStop(0.34, '#0e4636'); light.addColorStop(1, '#0a3328');
+  p.fillStyle = light; p.fillRect(0, 0, 512, 512);
+  const ground = new THREE.CanvasTexture(pool); ground.colorSpace = THREE.SRGBColorSpace;
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(STALL_TOP * 2, 96), new THREE.MeshStandardMaterial({ map: ground, roughness: 0.96, metalness: 0, envMapIntensity: 0.35 }));
+  floor.rotation.x = -Math.PI / 2; floor.position.y = FLOOR - 0.6; floor.receiveShadow = true;
+  const map = new THREE.CanvasTexture(paintStall());
+  map.colorSpace = THREE.SRGBColorSpace; map.wrapS = THREE.RepeatWrapping; map.repeat.x = 2; map.anisotropy = 4;
+  const wall = new THREE.Mesh(new THREE.CylinderGeometry(STALL_TOP, STALL_R, STALL_H, 128, 1, true), new THREE.MeshBasicMaterial({ map, side: THREE.BackSide }));
+  wall.position.y = FLOOR - 0.6 + STALL_H / 2;
+  world.add(floor, wall);
+  return world;
 }
 
 export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) {
@@ -490,9 +520,11 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   stage.querySelector('.scene').appendChild(renderer.domElement);
   const backdrop = stage.querySelector('.backdrop');
-  paintStall(backdrop);
+  if (backdrop) backdrop.style.display = 'none';  // the stall is now part of the 3D scene (stallWorld)
 
   const scene = new THREE.Scene();
+  const world = stallWorld();
+  scene.add(world);
   scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(renderer), 0.04).texture;
   const key = new THREE.DirectionalLight('#fff0dc', 1.35);
   key.position.set(150, 320, 210);
@@ -814,9 +846,6 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
     }
     if (assembly) updateAssembly((performance.now() - assembly.start) * 1.25 / 1000);
     controls.update();
-    const az = controls.getAzimuthalAngle() + 0.54;
-    key.position.set(258 * Math.sin(az), 320, 258 * Math.cos(az));
-    backdrop.style.transform = `translateX(${Math.sin(controls.getAzimuthalAngle()) * -22}px) scale(1.1)`;
     renderer.render(scene, camera);
     onFrame();
   });
@@ -826,9 +855,11 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
     // The exported picture also lies on cream paper (the card preview), so its ground shadow is lightened
     // to a soft paper-weight shadow for the capture, then restored for the stage.
     snapshot: () => {
-      finishAssembly(); groundShadow.material.opacity = 0.3; renderer.render(scene, camera);
+      // The picture is the bouquet alone on a clear background, so the stall's floor and wall stay out of it.
+      const inStall = world.visible;
+      finishAssembly(); world.visible = false; groundShadow.material.opacity = 0.3; renderer.render(scene, camera);
       const url = renderer.domElement.toDataURL('image/png');
-      groundShadow.material.opacity = 1; renderer.render(scene, camera); return url;
+      world.visible = inStall; groundShadow.material.opacity = 1; renderer.render(scene, camera); return url;
     } };
 }
 

@@ -220,13 +220,11 @@ body.rounded .drag { top: 184px; }
 
 /* A quiet workspace makes the real bloom spacing visible. */
 .review-views { display: none; }
-body.rounded .awning, body.rounded .backdrop { display: none; }
-body.rounded .stage { background: radial-gradient(ellipse at 48% 42%, #faf8f3, #e4e2dc); color: var(--ink); }
 body.rounded .review-views { display: flex; position: absolute; top: 16px; left: 16px; right: 16px; z-index: 2; gap: 4px; flex-wrap: wrap; }
 .review-views button { padding: 7px 12px; border: 1px solid #c9cec7; background: #f9f8f3; border-radius: 99px; font-size: 13px; color: var(--ink); }
 .review-views button[aria-pressed="true"] { background: var(--awning); color: var(--paper); border-color: var(--awning); }
 .review-views [hidden] { display: none; }
-body.rounded .drag { top: 62px; right: 20px; color: var(--ink-soft); text-shadow: none; font-size: 12px; }
+body.rounded .drag { top: 62px; right: 20px; font-size: 12px; }
 body.rounded .sheet { padding-top: 28px; }
 body.rounded .cards { position: static; display: flex; flex-direction: column; gap: 10px; padding: 0; max-height: none; overflow: visible; }
 body.rounded .card { min-width: 0; width: 100%; margin: 0; padding: 10px 0; background: none; color: var(--ink); transform: none; rotate: none; box-shadow: none; border-bottom: 1px solid var(--paper-edge); }

@@ -19,7 +19,10 @@ try {
 } catch { draftError='The saved bouquet could not be restored. You can open a saved bouquet file or start again.'; }
 const loose = true;
 let presentation=normalizePresentation(params.get('presentation')||exportDraft?.presentation);
-let rounded = exportDraft?.rounded ?? (loose && new URLSearchParams(location.search).has('dome'));
+// A first visit (nothing saved, no preset link) opens the 30-rose crown: a stored, pre-solved layout, so the
+// opening preview needs no live settling. "New mixed bouquet" still starts the mixed example.
+const firstRoses = !exportDraft && !params.has('roses');
+let rounded = exportDraft?.rounded ?? (loose && (params.has('dome') || firstRoses));
 let earlier = exportDraft?.earlier ?? new URLSearchParams(location.search).has('earlier');
 const arranged = f => presentation==='bouquet' ? handTieArrangement(f,looseArrangement(f)) : looseArrangement(f);
 const kit = f => presentationKit(looseKit(f,arranged(f)),presentation);
@@ -36,9 +39,9 @@ const THINK_MS = 550;  // scripted replies still show the arranging state the re
 
 const rosePreset = new URLSearchParams(location.search).has('roses');
 const roseCount = { 18: 18, 24: 24, 30: 30 }[new URLSearchParams(location.search).get('roses')] || 12;
-let flowers = exportDraft?.flowers || (rosePreset ? pinkRoses(roseCount,{classic:earlier||!rounded}) : start());
+let flowers = exportDraft?.flowers || (rosePreset ? pinkRoses(roseCount,{classic:earlier||!rounded}) : firstRoses ? naturalRoses() : start());
 let selected = null;
-let said = exportDraft?.said || (rosePreset ? `${roseCount} roses in three pinks, with buds and open blooms` : EXAMPLE);
+let said = exportDraft?.said || (rosePreset ? `${roseCount} roses in three pinks, with buds and open blooms` : firstRoses ? '30 roses in three pinks' : EXAMPLE);
 let changes = exportDraft?.changes || [];
 let previousKit = new Map();
 const history = [];
