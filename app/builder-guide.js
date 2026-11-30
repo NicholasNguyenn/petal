@@ -1,3 +1,4 @@
+import {stallFlower,flyPickedFlower} from './flower-stall.js';
 import {COLORS,SPECIES,LIMITS,readRequest,pinkRoses} from './model.js';
 import {canRound} from './dome.js';
 export const BUILDER_STEPS=['flowers','colors','arrangement'];
@@ -31,11 +32,7 @@ export function crownFlowers(flowers){
 }
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 const cap=s=>s[0].toUpperCase()+s.slice(1);
-const icon=species=>{
-  const art={rose:'<path d="M25 15c-12-9-24 6-12 15 11 9 27-5 14-11-8-4-14 6-5 8 5 1 8-5 3-7"/>',daisy:'<path d="M22 8c-10-9-17 3-7 9-15-3-18 11-3 13-10 7-2 17 7 7 1 15 15 15 15 0 9 10 17-1 6-7 15-2 11-16-3-13 10-7 2-18-7-9 0-13-11-13-8 0Z"/><circle cx="25" cy="23" r="6" fill="#ffd83d"/>',tulip:'<path d="M10 13 20 21 25 9 30 21 40 13C40 40 10 40 10 13Z"/>',dahlia:'<path d="m25 5 5 11 11-6-5 12 12 3-12 5 5 12-12-6-4 12-5-12-12 6 5-12L2 25l12-4-5-11 12 6Z"/>',lavender:'<path d="M25 42V7"/><ellipse cx="20" cy="12" rx="6" ry="4"/><ellipse cx="29" cy="21" rx="7" ry="4"/><ellipse cx="19" cy="29" rx="6" ry="4"/>'};
-  return `<svg viewBox="0 0 50 50" aria-hidden="true"><g fill="${COLORS[SPECIES[species].color]}" stroke="#254b38" stroke-width="1.4" stroke-linejoin="round">${art[species]}</g></svg>`;
-};
-export function createBuilderGuide({snapshot,commit,restored=false}){
+export function createBuilderGuide({snapshot,commit,onPick=()=>{},restored=false}){
   const $=id=>document.getElementById(id),sheet=document.querySelector('aside.sheet'),stage=$('stage'),title=$('kit-title');
   document.body.classList.add('guided-builder');
   const storageKey='petal:builder-journey';let saved={};try{saved=JSON.parse(localStorage.getItem(storageKey))||{};}catch{}
@@ -51,13 +48,14 @@ export function createBuilderGuide({snapshot,commit,restored=false}){
   const error=el('p',undefined,'builder-error');error.setAttribute('role','alert');
   const change=(next,caption,mode={})=>{if(next===snapshot().flowers&&!Object.keys(mode).length)return;commit(next,caption,mode);};
   for(const species of ['rose','daisy','tulip','dahlia','lavender']){
-    const row=el('div',undefined,'flower-choice'),picture=el('span',undefined,'flower-icon');picture.innerHTML=icon(species);
-    const name=el('span',cap(SPECIES[species].plural)),stepper=el('div',undefined,'flower-count'),minus=el('button','−'),plus=el('button','+'),input=el('input');
+    const row=el('div',undefined,'flower-choice'),pick=el('button',undefined,'stall-pick'),picture=el('span',undefined,'stall-bunch');picture.innerHTML=stallFlower(species);pick.type='button';pick.setAttribute('aria-label',`Pick one ${species}`);pick.append(picture,el('span',cap(SPECIES[species].plural),'stall-label'),el('span','+','stall-add'));
+    const stepper=el('div',undefined,'flower-count'),minus=el('button','−'),plus=el('button','+'),input=el('input');
     minus.type=plus.type='button';minus.setAttribute('aria-label',`Remove one ${species}`);plus.setAttribute('aria-label',`Add one ${species}`);
     input.type='number';input.min=0;input.max=40;input.step=1;input.required=true;input.inputMode='numeric';input.setAttribute('aria-label',`Number of ${SPECIES[species].plural}`);
-    const set=count=>{try{let next=setFlowerCount(snapshot().flowers,species,count);if(snapshot().rounded&&supportsCrown(next))next=crownFlowers(next);error.textContent='';change(next,`${count} ${SPECIES[species].plural}`);}catch(e){error.textContent=e.message;}};
-    minus.onclick=()=>set(snapshot().flowers.filter(f=>f.species===species).length-1);plus.onclick=()=>set(snapshot().flowers.filter(f=>f.species===species).length+1);input.oninput=()=>{if(input.checkValidity())set(input.valueAsNumber);};input.onchange=()=>set(input.valueAsNumber);
-    stepper.append(minus,input,plus);row.append(picture,name,stepper);counts.append(row);inputs.set(species,input);controls.set(species,{minus,plus});
+    const set=(count,picked=false)=>{try{const before=snapshot().flowers;let next=setFlowerCount(snapshot().flowers,species,count);if(snapshot().rounded&&supportsCrown(next))next=crownFlowers(next);error.textContent='';if(picked){onPick(next.filter(f=>!before.some(old=>old.id===f.id)).map(f=>f.id));flyPickedFlower(pick,species,stage);}change(next,`${count} ${count===1?species:SPECIES[species].plural}`);}catch(e){error.textContent=e.message;}};
+    minus.onclick=()=>set(snapshot().flowers.filter(f=>f.species===species).length-1);plus.onclick=()=>set(snapshot().flowers.filter(f=>f.species===species).length+1,true);input.oninput=()=>{if(input.checkValidity())set(input.valueAsNumber);};input.onchange=()=>set(input.valueAsNumber);
+    pick.onclick=()=>set(snapshot().flowers.filter(f=>f.species===species).length+1,true);
+    stepper.append(minus,input,plus);row.append(pick,stepper);counts.append(row);inputs.set(species,input);controls.set(species,{minus,plus,pick});
   }
   const sets=el('details',undefined,'builder-presets');sets.append(el('summary','Rose sets'),$('pink-roses').parentElement);groups[0].append(sets);
   const paletteChoices=el('div',undefined,'palette-choices'),paletteButtons=new Map();
@@ -84,7 +82,7 @@ export function createBuilderGuide({snapshot,commit,restored=false}){
     if(!f.length)step=0;
     document.body.dataset.builderStep=BUILDER_STEPS[step];title.textContent=titles[step];title.tabIndex=-1;groups.forEach((g,i)=>g.hidden=i!==step);
     navButtons.forEach((b,i)=>{b.disabled=i>furthest||i>0&&!f.length;if(i===step)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');});
-    for(const [species,input]of inputs){const count=f.filter(x=>x.species===species).length;if(document.activeElement!==input)input.value=count;input.max=40-(f.length-count);controls.get(species).minus.disabled=count===0;controls.get(species).plus.disabled=f.length>=40;}
+    for(const [species,input]of inputs){const count=f.filter(x=>x.species===species).length;if(document.activeElement!==input)input.value=count;input.max=40-(f.length-count);controls.get(species).minus.disabled=count===0;controls.get(species).plus.disabled=f.length>=40;controls.get(species).pick.disabled=f.length>=40;}
     total.textContent=`${f.length} ${f.length===1?'flower':'flowers'} · up to 40`;
     if(signature!==lastSignature){
       const previous=scope.value;scope.replaceChildren();for(const id of ['all',...new Set(f.map(x=>x.species))]){const o=el('option',id==='all'?'All flowers':cap(SPECIES[id].plural));o.value=id;scope.append(o);}if([...scope.options].some(o=>o.value===previous))scope.value=previous;

@@ -40,6 +40,7 @@ let changes = exportDraft?.changes || [];
 let previousKit = new Map();
 const history = [];
 let garden = null, builderGuide = null;
+const pendingPicks=new Set();
 
 function outline(shape, width = 1) {
   const pts = [], lower = [];
@@ -260,7 +261,7 @@ function draw({ refit = false, flag = true } = {}) {
     if (version !== drawVersion) return;
     $('retry-preview').hidden=true;stage.setAttribute('aria-busy','false');
     renderKit({ flag }); select(selected);builderGuide?.refresh();
-    if (garden) { garden.setMode(loose); garden.setFlowers(flowers, layout(flowers), { refit, fillers: loose ? looseArrangement(flowers).fillers : [], vase: loose ? looseArrangement(flowers).vase : undefined }); }
+    if (garden) { garden.setMode(loose); garden.setFlowers(flowers, layout(flowers), { refit, fillers: loose ? looseArrangement(flowers).fillers : [], vase: loose ? looseArrangement(flowers).vase : undefined, arrivals:[...pendingPicks] }); pendingPicks.clear(); }
   };
   const previewKey=JSON.stringify([loose,rounded,flowers]);
   if(previewCache.has(previewKey)){(loose?rememberLoose:rememberArrangement)(flowers,previewCache.get(previewKey));return ready();}
@@ -405,7 +406,7 @@ for (let i = 0; i < 24; i++) {
 }
 $('burst-shape').setAttribute('d', `M${burst.join('L')}Z`);
 
-builderGuide=createBuilderGuide({snapshot:()=>({flowers,loose,rounded,earlier}),restored:!!exportDraft,commit:(next,caption,mode)=>{selected=null;apply(next,caption,caption,false,mode);}});
+builderGuide=createBuilderGuide({snapshot:()=>({flowers,loose,rounded,earlier}),restored:!!exportDraft,onPick:ids=>ids.forEach(id=>pendingPicks.add(id)),commit:(next,caption,mode)=>{selected=null;apply(next,caption,caption,false,mode);}});
 renderIdeas();
 draw({ flag: false });
 if(draftError)reply(draftError,'no');

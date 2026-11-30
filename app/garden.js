@@ -534,25 +534,26 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
     }
     assembly = null; stage.dataset.assembling = 'false'; onAssembly(false);
   }
-  function replayAssembly() {
+  function replayAssembly(arrivals=null) {
     finishAssembly();
-    if (!loose || motion.matches || !live.size) return;
+    if ((!loose && !arrivals) || motion.matches || !live.size) return;
     grow.clear(); bend.clear();
-    const parts = [], stems = [...live.values(), ...(fill?.children || [])];
+    const parts = [], stems = arrivals?[...live].filter(([id])=>arrivals.has(id)).map(([,g])=>g):[...live.values(), ...(fill?.children || [])];
+    if(!stems.length)return;
     const save = (object, start, duration, height, twist, drift = 0, reveal = start) => parts.push({
       object, position: object.position.clone(), rotation: object.quaternion.clone(), visible: object.visible,
       start, duration, height, twist, drift, reveal,
     });
     // The checked lower framework stays seated; lifting or sliding it can cross the neck.
     root.updateMatrixWorld(true);
-    const rim = new THREE.Box3().setFromObject(looseVase).max.y + 6;
+    const rim = new THREE.Box3().setFromObject(loose?looseVase:pail).max.y + 6;
     stems.forEach((stem, i) => {
-      const start = stemTiming(i, stems.length); let units = [];
+      const start = arrivals?i*.07:stemTiming(i, stems.length); let units = [];
       stem.traverse(o => { if (o.userData.printed) units.push(o); });
       save(stem, start, 0.01, 0, 0);
       // Include only whole printed parts above the vase, with room for the click recoil.
       units = units.filter(o => new THREE.Box3().setFromObject(o).min.y >= rim);
-      units.forEach((o, j) => save(o, pieceTiming(start, j, units.length), 1.05, 18 + Math.min(j, 6), (j % 2 ? 1 : -1) * 0.18));
+      units.forEach((o, j) => save(o, arrivals?start+j*.012:pieceTiming(start, j, units.length), arrivals ? .48 : 1.05, 18 + Math.min(j, 6), (j % 2 ? 1 : -1) * 0.18));
     });
     assembly = { parts, start: performance.now(), end: Math.max(...parts.map(p => p.start + p.duration)) };
     stage.dataset.assembling = 'true'; onAssembly(true); updateAssembly(0);
@@ -643,7 +644,7 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
     root.remove(g);
   }
 
-  function setFlowers(flowers, at, { refit = false, fillers = [], vase: requestedVase } = {}) {
+  function setFlowers(flowers, at, { refit = false, fillers = [], vase: requestedVase, arrivals = [] } = {}) {
     const key = JSON.stringify([loose, flowers, [...at], fillers, requestedVase]);
     if (assemblyKey === key) { if (refit) place(); return; }
     finishAssembly(); assemblyKey = key;
@@ -679,7 +680,7 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
     const reach = Math.max(120, ...[...at.values()].map((p) => Math.hypot(p.x, p.y, p.z)));
     if (refit || !flowers.length) { frameTo = reach; frameTop = Math.max(60, ...[...at.values()].map((p) => p.z + (loose ? FLOOR : 0))); place(); }
     if (chosen !== null) turning.add(chosen);
-    replayAssembly();
+    if(arrivals.length)replayAssembly(new Set(arrivals));else if(!document.body.classList.contains('guided-builder'))replayAssembly();
   }
 
   function select(id) {
