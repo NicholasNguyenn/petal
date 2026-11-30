@@ -254,6 +254,22 @@ def test_keyed_joint():
     assert overlap[0] < 1 and overlap[90] > 3, overlap
 
 
+def test_print_calibration():
+    """Fit choice changes actual socket ribs, while the reference coupon stays fixed."""
+    import serve
+    volumes = []
+    for rib in (.3, .4, .5):
+        _, st, warnings = serve.build_piece({'piece':'slim_stem', 'length':40, 'jointRib':rib})
+        assert not warnings, warnings
+        volumes.append(st['volume_mm3'])
+    assert volumes[0] < volumes[1] < volumes[2], volumes
+    assert serve.build_piece({'piece':'coupon', 'jointRib':.3})[0] == serve.build_piece({'piece':'coupon', 'jointRib':.5})[0]
+    for flutes in (0, 16):
+        _, st, warnings = serve.build_piece({'piece':'vase_neck', 'profile':[[45,0],[49,8],[49,25],[18,92],[18,105]], 'wall':.8, 'floor':4, 'flutes':flutes, 'fluteDepth':.025})
+        assert not warnings and st['closed'] and st['bodies'] == 1, (st, warnings)
+        assert st['min'][2] == 0 and st['max'][2] == 12, st
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

@@ -28,7 +28,7 @@ PARTS_SCAD = ROOT / "scad" / "parts.scad"
 CACHE = ROOT / "out" / "parts"
 PROFILE = json.loads((ROOT / "profile.json").read_text(encoding="utf-8"))
 NO_SOCKETS = dict.fromkeys(b.CONNECTOR_FIELDS, 0)
-PIECES = {"head", "center", "stem", "slim_stem", "head_connector", "bend", "leaf", "foliage", "slim_foliage", "thin_lavender", "thin_sprig", "sprig_hub", "sprig_fin", "foot", "insert", "bucket", "vase", "coupon", "test_peg"}
+PIECES = {"head", "center", "stem", "slim_stem", "head_connector", "bend", "leaf", "foliage", "slim_foliage", "thin_lavender", "thin_sprig", "sprig_hub", "sprig_fin", "foot", "insert", "bucket", "vase", "coupon", "test_peg", "vase_neck"}
 # Every kit starts with a fit test for the keyed joint.
 FIT_TEST = [{"name": "Fit coupon", "detail": "print and test first", "color": "any", "qty": 1, "geometry": {"piece": "coupon"}},
             {"name": "Test peg", "detail": "print and test first", "color": "any", "qty": 1, "geometry": {"piece": "test_peg"}}]
@@ -122,7 +122,7 @@ def defines(geo):
         if abs(values["CONNECTOR_TOP"] - values["CONNECTOR_MOUTH"] - values["CONNECTOR_RISE"]) > 1e-6:
             raise Rejected("connector rise must equal printTop minus mouthZ")
         return {"part": piece, "HEAD_ANGLE": angle, **values}
-    if piece == "vase":
+    if piece in ("vase", "vase_neck"):
         profile = rows(geo.get("profile"), 48, [(1, 100), (0, PROFILE["build_volume_mm"][2])])  # as tall as the printer allows
         if len(profile) < 2 or profile[0][1] != 0 or any(a[1] >= b[1] or abs(a[0] - b[0]) > b[1] - a[1] for a, b in zip(profile, profile[1:])):
             raise Rejected("vase profile must rise from z=0 with slopes at most 45 degrees")
@@ -163,6 +163,11 @@ def defines(geo):
 def build_piece(geo):
     """Render one piece, cached by its source and inputs, and check the mesh. Returns (stl bytes, stats, warnings)."""
     d = defines(geo)
+    rib = num(geo, "jointRib", 0.3, 0.5) if "jointRib" in geo else 0.4
+    if rib not in (0.3, 0.4, 0.5):
+        raise Rejected("jointRib must be 0.3, 0.4 or 0.5")
+    if geo.get("piece") != "coupon":
+        d["RIB"] = rib
     stl = CACHE / f"{b.digest(PARTS_SCAD.read_text(encoding='utf-8'), d)}.stl"
     if not stl.exists():
         CACHE.mkdir(parents=True, exist_ok=True)
@@ -172,6 +177,7 @@ def build_piece(geo):
     errors, warnings, st = b.validate_mesh(b.load_stl(stl), {}, NO_SOCKETS, PROFILE)
     if errors:
         raise Rejected("; ".join(errors))
+    st["mesh"] = "api/mesh/" + stl.name
     return stl.read_bytes(), st, warnings
 
 
@@ -182,6 +188,7 @@ def slug(text):
 def parts_list(m):
     out = ["# Petal print kit", "", f"Request: {m['request'] or '(none)'}", "",
            "Nothing in this kit has been printed. Each piece passed geometry checks (closed, one body, flat on the bed, fits the build volume); that doesn't prove it prints well or fits.", "",
+           f"Joint calibration: hole {int(m.get('calibration', {}).get('rib', 0.4) * 10)}. Test with the actual printer, filament and profile before the full kit.", "",
            "| File | Piece | Color | Qty | Size (mm) | Notes |", "|---|---|---|---|---|---|"]
     for r in m["rows"]:
         piece = f"{r['name']} ({r['detail']})" if r["detail"] else r["name"]
@@ -228,6 +235,31 @@ def part_filename(i, name, detail, color):
     return f"parts/{i:02d}-{'-'.join(slug(t) for t in (name, detail, color) if t)}.stl"
 
 
+def kit_rows(order):
+    """One calibration setting drives measured meshes and the downloaded kit."""
+    if not isinstance(order, dict):
+        raise Rejected("send a bouquet object")
+    rows = order.get("rows")
+    if not isinstance(rows, list) or not 1 <= len(rows) <= 100:
+        raise Rejected("send 1 to 100 kit rows")
+    calibration = order.get("calibration") or {}
+    rib = num(calibration, "rib", 0.3, 0.5) if "rib" in calibration else 0.4
+    if rib not in (0.3, 0.4, 0.5):
+        raise Rejected("choose joint test 3, 4 or 5")
+    return [{**r, "geometry": {**(r.get("geometry") or {}), "jointRib": rib}} for r in FIT_TEST + rows]
+
+
+def calibration_order(order):
+    kit_rows(order)  # validate before deriving the smaller test kit
+    vase = next((r for r in order["rows"] if r.get("geometry", {}).get("piece") == "vase"), None)
+    rows = [{"name": "Short stem joint test", "color": "green", "qty": 1,
+             "geometry": {"piece": "slim_stem", "length": 40}}]
+    if vase:
+        rows.append({"name": "Vase neck test", "detail": "12 mm sleeve; zero bottom layers", "color": vase.get("color", "green"),
+                     "qty": 1, "geometry": {**vase["geometry"], "piece": "vase_neck"}})
+    return {**order, "rows": rows, "builds": [], "collisions": [], "print_plan": None, "calibration_only": True}
+
+
 def measure_order(order):
     """Use checked mesh bounds, including the two real fit-test pieces."""
     if not isinstance(order, dict):
@@ -236,7 +268,7 @@ def measure_order(order):
     if not isinstance(rows, list) or not 1 <= len(rows) <= 100:
         raise Rejected("send 1 to 100 kit rows")
     measured = []
-    for i, row in enumerate(FIT_TEST + rows, 1):
+    for i, row in enumerate(kit_rows(order), 1):
         name, color, detail = (str(row.get(k) or "")[:80] for k in ("name", "color", "detail"))
         geo = row.get("geometry") or {}
         try:
@@ -246,7 +278,8 @@ def measure_order(order):
         measured.append({"file": part_filename(i, name, detail, color), "name": name,
                          "detail": detail, "color": color, "qty": whole(row, "qty", 1, 1000),
                          "piece": geo["piece"], "fit_test": i <= len(FIT_TEST),
-                         "size_mm": np.subtract(st["max"], st["min"]).round(3).tolist(), "warnings": warnings})
+                         "size_mm": np.subtract(st["max"], st["min"]).round(3).tolist(), "warnings": warnings,
+                         "mesh": st.get("mesh")})
     return {"rows": measured}
 
 
@@ -264,10 +297,11 @@ def build_zip(order):
         raise Rejected("mode must be pegged or loose")
     m = {"request": str(order.get("request") or "")[:500], "rows": [], "builds": build_steps(order.get("builds")),
          "mode": mode,
+         "calibration": order.get("calibration") or {"rib": 0.4},
          "collisions": [f"{str(c.get('a'))[:40]} and {str(c.get('b'))[:40]}: {num(c, 'depth', 0, 1000):.1f} mm" for c in clash[:40] if isinstance(c, dict)]}
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        for i, row in enumerate(FIT_TEST + rows, 1):
+        for i, row in enumerate(kit_rows(order), 1):
             name, color, detail = (str(row.get(k) or "")[:80] for k in ("name", "color", "detail"))
             try:
                 data, st, warnings = build_piece(row.get("geometry") or {})
@@ -284,6 +318,14 @@ def build_zip(order):
             if len(guide.encode()) > 200_000:
                 raise Rejected("print plan is too large")
             z.writestr("print-plan.json", guide)
+        if order.get("calibration_only"):
+            z.writestr("calibration.md", """# Small physical tests
+Print the coupon, peg and short stem using the filament, layer height and cooling planned for the kit. Keep original scale. Let the parts cool completely. Try holes 3, 4 and 5; choose the hole that holds firmly by hand without forcing, splitting or whitening. Enter that number in Petal before exporting the full kit. The three holes always test 0.3, 0.4 and 0.5 mm crush ribs; only production sockets use the selected value.
+
+If included, print the vase-neck sleeve on its own in spiral-vase mode, with ZERO bottom/top layers and no infill. Use the same nozzle, line width and flow planned for the vase. Measure the inner opening in several directions with calipers, then record the smallest measurement in Petal. If tight, correct flow/XY compensation in the slicer and repeat. Never scale the whole kit to fix a joint.
+
+The sleeve checks opening and wall quality only. Print a few full stems and the full vase to test neck crowding, lean, balance and tip resistance. Use dry ballast if needed. No physical fit or stability has been certified by this software.
+""")
         z.writestr("parts-list.md", parts_list(m))
         z.writestr("manifest.json", json.dumps(m, indent=1))
     return buf.getvalue()
@@ -320,6 +362,15 @@ class Handler(SimpleHTTPRequestHandler):
         path = unquote(urlsplit(self.path).path)
         if path == "/api/status":
             return self.json_response(capabilities())
+        if re.fullmatch(r"/api/mesh/[0-9a-f]{8}\.stl", path):
+            file = CACHE / path.rsplit("/", 1)[-1]
+            if file.is_file():
+                body = file.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "model/stl")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers(); self.wfile.write(body)
+                return
         if path.startswith('/api/'):
             return self.json_response({"error": "No such endpoint."}, HTTPStatus.NOT_FOUND)
         if any(part.startswith('.') or part == 'node_modules' for part in path.split('/') if part):
@@ -343,7 +394,7 @@ class Handler(SimpleHTTPRequestHandler):
         return super().send_error(code, message, explain)
 
     def do_POST(self):
-        if self.path not in ("/api/build", "/api/measure"):
+        if self.path not in ("/api/build", "/api/measure", "/api/calibration"):
             return self.send_error(HTTPStatus.NOT_FOUND)
         origin = self.headers.get("Origin")
         if origin and origin != f"http://{self.headers.get('Host')}":  # only the app's own page may build
@@ -363,7 +414,7 @@ class Handler(SimpleHTTPRequestHandler):
                 if self.path == "/api/measure":
                     body, ctype, status = json.dumps(measure_order(order)).encode(), "application/json", HTTPStatus.OK
                 else:
-                    body, ctype, status = build_zip(order), "application/zip", HTTPStatus.OK
+                    body, ctype, status = build_zip(calibration_order(order) if self.path == "/api/calibration" else order), "application/zip", HTTPStatus.OK
         except (b.BuildError, ValueError, TypeError, AttributeError, OSError) as e:
             body, ctype, status = json.dumps({"error": str(e)}).encode(), "application/json", HTTPStatus.UNPROCESSABLE_ENTITY
         self.send_response(status)

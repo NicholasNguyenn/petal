@@ -1,3 +1,4 @@
+import { createPlateViewer } from './plate-viewer.js';
 import { printGuide } from './print-guide.js';
 import { downloadGift } from './portable-gift.js';
 import { COLORS, GLAZES } from './model.js';
@@ -19,10 +20,41 @@ function init() {
   const bundle = read(sessionStorage, 'petal:export');
   if (!bundle?.order?.rows?.length) { $('no-bouquet').hidden = false; return; }
   const order = bundle.order;
+  let measured = null, measuring = null, currentPlan = null, building = false;
+  const plateViewer=createPlateViewer($('plates'),colorHex);
+  const calibration=read(localStorage,'petal:fit')||{};
+  if([.3,.4,.5].includes(calibration.rib))$('joint-fit').value=calibration.rib;
+  $('test-filament').value=typeof calibration.filament==='string'?calibration.filament:'';
+  const vaseRow=order.rows.find(r=>r.geometry.piece==='vase');
+  $('vase-calibration').hidden=!vaseRow;
+  const fitSettings=()=>({rib:Number($('joint-fit').value),filament:$('test-filament').value, tested:$('joint-tested').checked, printer:$('printer').value, neckMeasured: vaseRow && Number($('neck-measured').value)>=1 && Number($('neck-measured').value)<=200 ? Number($('neck-measured').value) : null});
+  const printOrder=()=>({...order,calibration:fitSettings()});
+  function fitStatus(){
+    if(currentPlan)currentPlan.calibration=fitSettings();
+    $('calibration-status').textContent=$('joint-tested').checked?'Hand-fit recorded for this session. Retest when changing filament or slicer settings.':'Physical fit has not been tested. The selected hole will be used for the kit’s sockets.';
+    const expected=vaseRow?(vaseRow.geometry.profile.at(-1)[0]-vaseRow.geometry.wall)*2:0;
+    const actual=Number($('neck-measured').value);
+    $('neck-result').textContent=!expected?'':!actual?`Designed inner diameter: ${expected.toFixed(1)} mm.`:`Designed ${expected.toFixed(1)} mm · measured ${actual.toFixed(1)} mm. ${actual<expected-.5?'Opening is too tight. Check extrusion flow and horizontal expansion in your slicer; print the sleeve again.':Math.abs(actual-expected)>.5?'Check extrusion and dimensions, then retest the sleeve.':'Close to the designed opening. Still test a few assembled stems and check the full vase with dry ballast.'}`;
+  }
+  for(const id of ['joint-fit','test-filament','joint-tested','neck-measured'])$(id).addEventListener('input',()=>{
+    if(id!=='joint-tested')$('joint-tested').checked=false;
+    try{localStorage.setItem('petal:fit',JSON.stringify(fitSettings()));}catch{}
+    fitStatus();
+    if(id==='joint-fit'){measured=null;measure();}
+  });
+  fitStatus();
+  $('download-calibration').addEventListener('click',async()=>{
+    const button=$('download-calibration');button.disabled=true;$('calibration-status').textContent='Checking the small test parts…';
+    try{
+      const response=await fetch('api/calibration',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(printOrder()),signal:AbortSignal.timeout(300000)});
+      if(!response.ok)throw new Error((await response.json()).error||'Could not build the test kit.');
+      saveFile(await response.blob(),'application/zip','petal-calibration.zip');
+      $('calibration-status').textContent='Downloaded the coupon, peg, short stem'+(vaseRow?' and vase-neck sleeve':'')+'. Print and test these before the full kit.';
+    }catch(error){$('calibration-status').textContent=error.message;}finally{button.disabled=false;}
+  });
   $('export-content').hidden = false;
   try { const back = new URL(bundle.returnUrl, location.href); if (back.origin === location.origin) $('back-bouquet').href = back.pathname + back.search; } catch { /* Keep the builder link. */ }
   $('bouquet-caption').textContent = `${bundle.flowerCount} flowers, chosen by you. Your bouquet stays the same whichever path you take.`;
-  let measured = null, measuring = null, currentPlan = null, building = false;
   const selectedRows = () => (measured?.rows || order.rows.map(r => ({ ...r, piece: r.geometry.piece }))).filter(r => $('include-vase').checked || r.piece !== 'vase');
   $('include-vase-label').hidden = !order.rows.some(r => r.geometry.piece === 'vase');
 
@@ -112,9 +144,10 @@ function init() {
   $('printer').addEventListener('change', () => {
     const printer = PRINTERS.find(p => p.id === $('printer').value);
     if (printer) ['bed-width', 'bed-depth', 'bed-height'].forEach((id, i) => { $(id).value = printer.size[i]; });
+    $('joint-tested').checked=false;$('neck-measured').value='';fitStatus();
     update(); rememberPrinter();
   });
-  for (const id of ['bed-width', 'bed-depth', 'bed-height', 'color-mode', 'color-slots', 'include-vase']) $(id).addEventListener('input', () => { update(); rememberPrinter(); });
+  for (const id of ['bed-width', 'bed-depth', 'bed-height', 'color-mode', 'color-slots', 'include-vase']) $(id).addEventListener('input', () => { $('joint-tested').checked=false;fitStatus();update();rememberPrinter(); });
 
   async function measure() {
     if (measured || measuring) return;
@@ -122,7 +155,7 @@ function init() {
     measuring=(async()=>{
       const health=await fetch('api/status',{signal:AbortSignal.timeout(10000)});
       if(health.ok){const status=await health.json();if(!status.print_available)throw new Error(status.message);}
-      return fetch('api/measure',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(order),signal:AbortSignal.timeout(300000)});
+      return fetch('api/measure',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(printOrder()),signal:AbortSignal.timeout(300000)});
     })();
     update();
     try {
@@ -141,7 +174,7 @@ function init() {
     $('download-kit').disabled = true; $('download-plan').disabled = true;
     const selected = PRINTERS.find(p => p.id === $('printer').value), s = printerSettings();
     $('dimensions').disabled = !selected || building;
-    for (const id of ['printer', 'color-mode', 'color-slots', 'include-vase']) $(id).disabled = building;
+    for (const id of ['printer', 'color-mode', 'color-slots', 'include-vase','joint-fit','test-filament','joint-tested','neck-measured','download-calibration']) $(id).disabled = building || (id==='joint-fit' && !!measuring);
     $('printer-source').replaceChildren();
     if (selected?.source) {
       const a = node('a', 'Manufacturer dimensions ↗'); a.href = selected.source; a.target = '_blank'; a.rel = 'noopener';
@@ -159,12 +192,16 @@ function init() {
     $('palette-caption').textContent = `${colors.length} colors to match this bouquet. The two fit-test pieces can use any one of them.`;
     $('color-count').textContent = colors.length;
     $('piece-count').textContent = rows.reduce((n, r) => n + r.qty, measured ? 0 : 2);
-    $('plate-count').textContent = '—'; $('plates').replaceChildren(); $('blocked').hidden = true; $('blocked').replaceChildren(); $('plan-assumptions').hidden = true;
+    $('plate-count').textContent = '—'; $('blocked').hidden = true; $('blocked').replaceChildren(); $('plan-assumptions').hidden = true;
     $('plan-status').textContent = !selected ? 'Choose your printer to see the plate estimate.' : measuring ? 'Measuring the printed pieces. New designs can take a few seconds per unique part.' : !measured ? 'Part measurements are needed before the plate estimate is ready.' : '';
     $('plan-summary')?.setAttribute('aria-busy', String(!!measuring));
-    if (!selected || !measured) return;
+    if (!selected || !measured) {
+      if(measured){try{renderPlates(planPlates(rows,{width:256,depth:256,height:300}),true);}catch{plateViewer.sample();}}
+      else plateViewer.sample();
+      return;
+    }
     try { currentPlan = planPlates(rows, s); }
-    catch (error) { $('plan-status').textContent = error.message; return; }
+    catch (error) { $('plan-status').textContent = error.message;plateViewer.sample();return; }
     $('plate-count').textContent = currentPlan.blocked.length ? `${currentPlan.plates.length}+` : currentPlan.plates.length;
     $('plan-status').textContent = currentPlan.blocked.length ? 'This count covers the parts that fit. Resolve the items below before downloading this printer’s kit.' : `${currentPlan.plates.length} estimated plates, including a separate joint test${rows.some(r => r.piece === 'vase') ? ' and vase' : ''}. Confirm the layout in your slicer.`;
     $('plan-assumptions').hidden = false;
@@ -179,20 +216,9 @@ function init() {
     $('download-plan').disabled = currentPlan.blocked.length > 0;
   }
 
-  function renderPlates(plan) {
-    const svgNode = (tag, attrs) => { const n = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [key, value] of Object.entries(attrs)) n.setAttribute(key, value); return n; };
-    for (const plate of plan.plates) {
-      const card = node('article', undefined, 'plate-card');
-      card.append(node('h3', `Plate ${plate.number} · ${plate.kind === 'fit' ? 'Joint test first' : plate.kind === 'vase' ? 'Vase only' : 'Bouquet pieces'}`), node('p', `${plate.parts.length} ${plate.parts.length===1?'piece':'pieces'} · ${plate.colors.join(', ')}${plate.singleColor ? ' · no tower' : ''}`));
-      const svg = svgNode('svg', { viewBox: `0 0 ${plan.printer.width} ${plan.printer.depth}`, role: 'img', 'aria-label': `Plate ${plate.number}, ${plate.parts.length} parts arranged on a ${plan.printer.width} by ${plan.printer.depth} millimeter plate` });
-      if (plate.tower) { const r = svgNode('rect', { x: plate.tower.x, y: plate.tower.y, width: plate.tower.w, height: plate.tower.h, class: 'tower' }); const title = svgNode('title', {}); title.textContent = 'Reserved color-change tower area'; r.append(title); svg.append(r); }
-      for (const p of plate.parts) { const r = svgNode('rect', { x: p.x, y: p.y, width: p.width, height: p.depth, rx: Math.min(3, p.width / 4), fill: colorHex(p.color), stroke: '#214532', 'stroke-width': '.5' }); const title = svgNode('title', {}); title.textContent = `${p.name}, ${p.color}, copy ${p.copy}`; r.append(title); svg.append(r); }
-      card.append(svg);
-      const details = node('details'), summary = node('summary', 'Parts on this plate'); details.append(summary);
-      const counts = new Map(); for (const p of plate.parts) { const key = `${p.name} · ${p.color}`; counts.set(key, (counts.get(key) || 0) + 1); }
-      for (const [name, count] of counts) details.append(node('p', `${count} × ${name}`));
-      card.append(details); $('plates').append(card);
-    }
+  function renderPlates(plan,sample=false) {
+    plan.calibration=fitSettings();
+    plateViewer.show(plan,measured.rows,sample);
   }
   $('download-plan').addEventListener('click', () => { if (currentPlan && !currentPlan.blocked.length) saveFile(printGuide(currentPlan),'text/html','petal-plate-guide.html'); });
   $('download-kit').addEventListener('click', async () => {
@@ -200,7 +226,7 @@ function init() {
     building = true; update(); $('download-kit').disabled = true; $('download-status').textContent = 'Checking the meshes and preparing your kit…';
     const plan = currentPlan, rows = order.rows.filter(r => $('include-vase').checked || r.geometry.piece !== 'vase');
     try {
-      const response = await fetch('api/build', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...order, rows, print_plan: plan }),signal:AbortSignal.timeout(300000) });
+      const response = await fetch('api/build', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...printOrder(), rows, print_plan: plan }),signal:AbortSignal.timeout(300000) });
       if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || `The server answered ${response.status}.`);
       saveFile(await response.blob(), 'application/zip', 'petal-kit.zip');
       $('download-status').textContent = 'Downloaded: checked STLs, parts list and plate guide. Open the STLs in your slicer to make the printer-specific print files.';

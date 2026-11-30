@@ -29,6 +29,20 @@ class ExportTests(unittest.TestCase):
             self.assertNotIn('print-plan.json', archive.namelist())
             self.assertEqual(len(json.loads(archive.read('manifest.json'))['rows']), 3)
 
+    def test_joint_setting_and_neck_test(self):
+        order = {**self.order, 'calibration': {'rib': 0.3}}
+        self.assertTrue(all(r['geometry']['jointRib'] == 0.3 for r in serve.kit_rows(order)))
+        for bad in [0.2, 0.35, 0.6, True, '3']:
+            with self.assertRaises(serve.Rejected): serve.kit_rows({**order, 'calibration': {'rib': bad}})
+        vase = {'piece': 'vase', 'profile': [[45,0],[49,8],[49,25],[18,92],[18,105]], 'wall': .8, 'floor': 4, 'flutes': 16, 'fluteDepth': .025}
+        cal = serve.calibration_order({**order, 'rows': self.order['rows'] + [{'name':'Vase','color':'slate','qty':1,'geometry':vase}]})
+        neck = cal['rows'][-1]['geometry']
+        self.assertEqual(neck, {**vase, 'piece':'vase_neck'})
+        self.assertEqual(serve.defines(neck)['part'], 'vase_neck')
+        with zipfile.ZipFile(io.BytesIO(serve.build_zip(cal))) as archive:
+            self.assertIn('calibration.md', archive.namelist())
+            self.assertEqual(json.loads(archive.read('manifest.json'))['calibration']['rib'], 0.3)
+
     def test_bad_inputs_rejected(self):
         for rows in [[], None, [{}] * 101]:
             with self.assertRaises(serve.Rejected): serve.measure_order({'rows': rows})

@@ -349,6 +349,15 @@ module fluted_body(profile) {
   for (i = [0 : len(profile) - 2]) let(p = profile[i], q = profile[i + 1])
     translate([0, 0, p[1]]) linear_extrude(q[1] - p[1], scale = q[0] / p[0]) fluted_ring(p[0]);
 }
+module vase_neck() {
+  top = VASE_PROFILE[len(VASE_PROFILE)-1][0];
+  difference() {
+    if (VASE_FLUTES == 0) cylinder(r=top,h=12,$fn=96);
+    else linear_extrude(12) fluted_ring(top);
+    translate([0,0,-.01]) cylinder(r=top-VASE_WALL,h=12.02,$fn=96);
+  }
+}
+
 module vase() {
   floor_r = lookup(VASE_FLOOR, [for (p = VASE_PROFILE) [p[1], p[0]]]);
   if (VASE_FLUTES == 0)
@@ -406,6 +415,7 @@ else if (part == "foliage") foliage();
 else if (part == "slim_foliage") foliage(FOLIAGE_HUB, true);
 else if (part == "bucket") bucket();
 else if (part == "vase") vase();
+else if (part == "vase_neck") vase_neck();
 else if (part == "center") center();
 else if (part == "stem") stem(STEM_LEN, SOLID_BASE);
 else if (part == "slim_stem") slim_stem(STEM_LEN, SOLID_BASE);

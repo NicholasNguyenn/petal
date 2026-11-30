@@ -2,6 +2,8 @@
 import http.client
 import json
 import threading
+import tempfile
+from pathlib import Path
 import unittest
 from http.server import ThreadingHTTPServer
 from unittest.mock import patch
@@ -38,6 +40,20 @@ class WebTests(unittest.TestCase):
                 self.assertEqual(code,422);self.assertIn('error',json.loads(body))
         code,kind,body=self.request('POST','/api/build','{}',{'Origin':'https://other.example'})
         self.assertEqual(code,403)
+    def test_checked_preview_and_calibration_route(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(serve, 'CACHE', Path(directory)):
+            Path(directory, '1234abcd.stl').write_bytes(b'checked STL')
+            code,kind,body=self.request('GET','/api/mesh/1234abcd.stl')
+            self.assertEqual((code,kind,body),(200,'model/stl',b'checked STL'))
+            for path in ['/api/mesh/../profile.json','/api/mesh/1234abcd.part.stl','/api/mesh/99999999.stl']:
+                self.assertEqual(self.request('GET',path)[0],404)
+        with patch.object(serve,'capabilities',return_value={'print_available':True}), patch.object(serve,'build_zip',return_value=b'ZIP') as build:
+            body=json.dumps({'rows':[{'geometry':{'piece':'stem'}}]})
+            code,kind,data=self.request('POST','/api/calibration',body)
+            self.assertEqual((code,kind,data),(200,'application/zip',b'ZIP'))
+            self.assertTrue(build.call_args.args[0]['calibration_only'])
+        self.assertEqual(self.request('POST','/api/calibration','{}',{'Origin':'https://other.example'})[0],403)
+
     def test_missing_renderer_is_actionable(self):
         with patch.object(serve.b,'openscad_exe',side_effect=serve.b.BuildError('missing')):
             status=json.loads(self.request('GET','/api/status')[2]);self.assertFalse(status['print_available'])
