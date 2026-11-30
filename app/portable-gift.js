@@ -5,10 +5,10 @@ export function makePortableGift(packet, { html, css, runtime, worker }, poses) 
   if (typeof packet !== 'string' || packet.length > 64000 || !/^g1[jz]\.[\w-]+$/.test(packet)) throw new Error('The gift data could not be packaged.');
   if (![html, css, runtime, ...(poses?[]:[worker])].every(value => typeof value === 'string' && value.length > 20)) throw new Error('The gift files are incomplete. Rebuild Petal and try again.');
   const data = JSON.stringify(poses?{packet,poses}:{packet,worker}).replaceAll('<','\\u003c');
-  return html.replace(/<link\b[^>]*>/gi, '')
+  return html.replace('<a href="./">Back to Petal</a>','').replace(/<link\b[^>]*>/gi, '')
     .replace(/<script type="importmap">[\s\S]*?<\/script>/i, '')
-    .replace('</head>', `<style>${css}</style></head>`)
-    .replace('<script type="module" src="receive.js"></script>', `<script>window.PETAL_GIFT=${data};</script><script>${scriptSafe(runtime)}</script>`);
+    .replace('</head>', () => `<style>${css}</style></head>`)
+    .replace('<script type="module" src="receive.js"></script>', () => `<script>window.PETAL_GIFT=${data};</script><script>${scriptSafe(runtime)}</script>`);
 }
 async function preparePoses(packet) {
   const data=await decodeGift(packet);

@@ -1,4 +1,4 @@
-import { readRequest, kit as peggedKit, builds as peggedBuilds, collisions as peggedCollisions, layout as peggedLayout, start, pinkRoses, naturalRoses, EXAMPLE, COLORS, SPECIES } from './model.js';
+import { rememberArrangement, readRequest, kit as peggedKit, builds as peggedBuilds, collisions as peggedCollisions, layout as peggedLayout, start, pinkRoses, naturalRoses, EXAMPLE, COLORS, SPECIES } from './model.js';
 import { looseArrangement, looseKit, rememberLoose } from './settle.js';
 import { canRound } from './dome.js';
 
@@ -260,16 +260,15 @@ function draw({ refit = false, flag = true } = {}) {
     renderKit({ flag }); select(selected);
     if (garden) { garden.setMode(loose); garden.setFlowers(flowers, layout(flowers), { refit, fillers: loose ? looseArrangement(flowers).fillers : [], vase: loose ? looseArrangement(flowers).vase : undefined }); }
   };
-  if (!loose) return ready();
-  const previewKey=JSON.stringify([rounded,flowers]);
-  if(previewCache.has(previewKey)){rememberLoose(flowers,previewCache.get(previewKey));return ready();}
+  const previewKey=JSON.stringify([loose,rounded,flowers]);
+  if(previewCache.has(previewKey)){(loose?rememberLoose:rememberArrangement)(flowers,previewCache.get(previewKey));return ready();}
   $('download').disabled = true;
-  $('clash').textContent = 'Settling the loose stems…';
+  $('clash').textContent=loose?'Settling the loose stems…':'Arranging the stems…';
   stage.setAttribute('aria-busy','true');bloom(0, 'seed');
-  const failed=message=>{if(version!==drawVersion)return;clearTimeout(settleTimer);settlingWorker?.terminate();settlingWorker=null;bloom(null);stage.setAttribute('aria-busy','false');$('clash').textContent=message;$('retry-preview').hidden=false;};
+  const failed=message=>{if(version!==drawVersion)return;clearTimeout(settleTimer);settlingWorker?.terminate();settlingWorker=null;bloom(null);stage.setAttribute('aria-busy','false');$('clash').textContent=message;reply(message,'no');$('retry-preview').hidden=false;};
   settleTimer=setTimeout(()=>failed('This arrangement is taking too long. Try fewer flowers or retry the preview.'),60000);
-  try{settlingWorker=new Worker(new URL('./settle-worker.js',import.meta.url),{type:'module'});}
-  catch{failed('Your browser could not start the preview worker. Retry or switch to the regular stem arrangement.');return;}
+  try{settlingWorker=new Worker(new URL(loose?'./settle-worker.js':'./arrange-worker.js',import.meta.url),{type:'module'});}
+  catch{failed('Your browser could not start the preview worker. Reload the page or try another browser.');return;}
   settlingWorker.onmessage = ({ data }) => {
     if (version !== drawVersion) return;
     if (data.progress !== undefined) return bloom(data.progress, data.phase);
@@ -277,7 +276,7 @@ function draw({ refit = false, flag = true } = {}) {
     if(data.error){failed(`Couldn’t arrange this bouquet: ${data.error}`);return;}
     if(previewCache.size>=8)previewCache.clear();
     previewCache.set(previewKey,data.result);
-    rememberLoose(flowers, data.result); ready();
+    (loose?rememberLoose:rememberArrangement)(flowers,data.result);ready();
   };
   settlingWorker.onerror=()=>failed('The preview could not load. Retry it or choose a smaller bouquet.');
   settlingWorker.postMessage({ flowers, rounded });
@@ -347,7 +346,7 @@ $('undo').addEventListener('click', () => {
   draw({ refit: true });
   reply('Undid the last change.');
 });
-$('retry-preview').addEventListener('click',()=>draw({refit:true,flag:false}));
+$('retry-preview').addEventListener('click',()=>{$('reply').hidden=true;draw({refit:true,flag:false});});
 $('save-bouquet').addEventListener('click',()=>{
   const url=URL.createObjectURL(new Blob([encodeBuilder({flowers,said,changes,loose,rounded,earlier})],{type:'application/json'}));
   const a=document.createElement('a');a.href=url;a.download='petal-bouquet.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -366,6 +365,8 @@ $('download').addEventListener('click', () => {
     const returnUrl = new URL(location.href); returnUrl.searchParams.set('resume', 'export');
     sessionStorage.setItem('petal:builder', JSON.stringify({ flowers, said, changes, loose, rounded, earlier }));
     const bundle = { order: { request: [said, ...changes].join(', then '), mode: loose ? 'loose' : 'pegged', rows: kit(flowers).rows, builds: builds(flowers), collisions: collisions(flowers) }, flowerCount: flowers.length, returnUrl: returnUrl.pathname + returnUrl.search };
+    const placed=loose?looseArrangement(flowers):{at:layout(flowers)};
+    bundle.poses={at:[...placed.at],fillers:placed.fillers||[],vase:placed.vase};
     try { bundle.preview = garden?.snapshot(); } catch { /* Export still works if a snapshot is unavailable. */ }
     try { sessionStorage.setItem('petal:export', JSON.stringify(bundle)); }
     catch { delete bundle.preview; sessionStorage.setItem('petal:export', JSON.stringify(bundle)); }

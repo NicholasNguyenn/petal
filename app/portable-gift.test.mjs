@@ -11,3 +11,7 @@ console.log('Portable gifts: inline assets, script boundary escaping and invalid
 const placed={at:[[1,{x:0,y:0,z:100}]],fillers:[]};
 const seated=makePortableGift('g1j.YWJj',{...assets,worker:undefined},placed);
 assert.ok(seated.includes('"poses":'));assert.ok(!seated.includes('"worker":'));
+const dollarRuntime='console.log("$& $$");';
+const dollars=makePortableGift('g1j.YWJj',{...assets,runtime:dollarRuntime});
+assert.ok(dollars.includes(dollarRuntime),'library replacement tokens must stay literal');
+assert.ok(!dollars.includes('src="receive.js"'),'replacement tokens cannot reinsert a network script');

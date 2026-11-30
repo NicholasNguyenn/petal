@@ -55,7 +55,7 @@ function fallback(error, invalid = false) {
   $('open-card').hidden = true; $('skip').hidden = true;
   if (invalid || !gift) {
     document.body.dataset.phase = 'error'; $('gift-error').hidden = false;
-    $('gift-error-text').textContent = /newer browser|too large/.test(error.message) ? error.message : 'This link is incomplete. Ask the sender for the full link.';
+    $('gift-error-text').textContent = /newer browser|too large/.test(error.message) ? error.message : (portable?'This gift file is incomplete. Ask the sender for another copy.':'This link is incomplete. Ask the sender for the full link.');
     return;
   }
   document.body.dataset.phase = 'fallback'; showNote(); $('keep').hidden = true;
@@ -127,7 +127,12 @@ async function init() {
       control: $('open-card'), onPhase: setPhase, onNote: showNote,
       onReady: () => { ready = true; $('open-card').disabled = phase !== 'waiting'; if (queuedSkip) controller.open(true); },
     });
-    if(portable?.poses){controller.attachBouquet(gift.flowers,{...portable.poses,at:new Map(portable.poses.at)});return;}
+    let posed=portable?.poses;
+    if(!posed&&preview){try{
+      const saved=JSON.parse(sessionStorage.getItem('petal:export'))?.poses;
+      if(Array.isArray(saved?.at)&&saved.at.length===gift.flowers.length&&gift.flowers.every(f=>saved.at.some(([id])=>id===f.id)))posed=saved;
+    }catch{/* A normal shared link can always arrange itself. */}}
+    if(posed){controller.attachBouquet(gift.flowers,{...posed,at:new Map(posed.at)});return;}
     worker=portable ? new Worker(workerUrl=URL.createObjectURL(new Blob([portable.worker],{type:'text/javascript'}))) : new Worker(new URL('./gift-worker.js',document.baseURI),{type:'module'});
     loadTimer=setTimeout(()=>fallback(new Error('The bouquet took too long to load.')),60000);
     worker.onmessage = ({ data }) => {

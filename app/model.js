@@ -212,8 +212,13 @@ function placeThin(i, n, k, ring, fan) {
 // { x, y, z (head base), socket (on the insert), dir (unit, along the peg), out (unit, the way it leans),
 // lean, bend, azimuth (degrees), segments, ring, peg, head (unit, the way the head faces) }.
 const arranged = new Map();
+const arrangementKey=flowers=>JSON.stringify(flowers.map(f=>[f.id,f.species,f.color,f.width,f.mm,f.stage,f.form]));
+export function rememberArrangement(flowers,result) {
+  if(arranged.size>16)arranged.clear();
+  arranged.set(arrangementKey(flowers),result);
+}
 export function arrange(flowers) {
-  const key = JSON.stringify(flowers.map((f) => [f.id, f.species, f.color, f.width, f.mm, f.stage, f.form]));
+  const key=arrangementKey(flowers);
   if (!arranged.has(key)) { if (arranged.size > 16) arranged.clear(); arranged.set(key, roomy(flowers)); }
   return arranged.get(key);
 }

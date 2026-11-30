@@ -40,3 +40,13 @@ Include the longer paper sleeve in the digital presentation height budget by red
 ## 2026-11-29 — Keep the physical verification boundary explicit
 
 A downloaded test kit was checked end to end:18unique parts,35printed pieces and a matching3plate automatic-color plan (7plates with single spools). Mesh checks, slicing estimates and physical print calibration remain different claims. Capture the existing geometry regressions with the project; leave unrelated print experiments and personal notes untouched.
+
+
+## 2026-11-29 — Arrange both stem modes off the UI thread
+
+Run the regular pegged arrangement in a worker as well as the loose simulation. Seed the same model cache from the result, so the preview, kit and collision report keep using one arrangement. Cache by both mode and flower data. Alternative: leave large regular bouquets blocking the browser. Reason: users must be able to change a preset or recover while expensive geometry is calculated; a timeout/retry path bounds each preview attempt.
+
+
+## 2026-11-29 — Verify the generated artifact, not just the template
+
+Use replacement callbacks when inserting bundled scripts into HTML. A real downloaded gift exposed that literal dollar replacement tokens inside Three.js could otherwise reinsert the original network script tag. Add both a small regression for those tokens and a full generated-HTML syntax/resource check using the real renderer. Alternative: rely on the tiny template fixture alone. Reason: the final standalone file is the delivery contract.
