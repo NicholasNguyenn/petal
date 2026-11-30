@@ -214,7 +214,7 @@ export function createGiftScene(stage, gift, { control, onPhase, onReady, onNote
     const gatherHeight=Math.max(30,Math.min(94,(size.y-trim)*scale*.42)),wrapHeight=Math.min(gatherHeight*1.65+30,Math.max(65,(lowestBloom-modelFloor-trim)*scale+22));
     // Gather only the presentation's cropped stem ends into the paper's tied waist.
     // The upper flowers and all printable geometry keep their original arrangement.
-    model.traverse(o=>{if(!o.isMesh)return;const a=o.geometry.attributes.position;
+    if(!placed.handTied)model.traverse(o=>{if(!o.isMesh)return;const a=o.geometry.attributes.position;
       for(let i=0;i<a.count;i++){const h=(a.getZ(i)-modelFloor-trim)*scale;if(h>=gatherHeight*1.15)continue;
         const gather=.12+.88*smooth(Math.max(0,h)/(gatherHeight*1.15));a.setXY(i,a.getX(i)*gather,a.getY(i)*gather);}
       a.needsUpdate=true;o.geometry.computeVertexNormals();o.geometry.computeBoundingSphere();

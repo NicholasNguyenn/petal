@@ -349,8 +349,8 @@ export function looseArrangement(flowers) {
 }
 export function rememberLoose(flowers, result) { if (cache.size > 16) cache.clear(); cache.set(JSON.stringify(flowers), result); }
 
-export function looseKit(flowers) {
-  const placed = looseArrangement(flowers), rows = new Map(), foliageNames = new Map();
+export function looseKit(flowers, placed = looseArrangement(flowers)) {
+  const rows = new Map(), foliageNames = new Map();
   const addRow = (row, qty = 1) => {
     const key = JSON.stringify([row.geometry, row.color]);
     if (!rows.has(key)) rows.set(key, { ...row, key, qty: 0 });

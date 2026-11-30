@@ -65,7 +65,7 @@ export function createBuilderGuide({snapshot,commit,onPick=()=>{},restored=false
   const swatches=el('div',undefined,'builder-swatches');for(const [name,hex]of Object.entries(COLORS)){const b=el('button');b.type='button';b.style.setProperty('--color',hex);b.setAttribute('aria-label',`Color ${name}`);b.title=cap(name);b.onclick=()=>{chosenPalette='';change(colorBouquet(snapshot().flowers,name,scope.value),`${scope.value==='all'?'Flowers':cap(scope.value)} in ${name}`);};swatches.append(b);}
   scope.onchange=()=>refresh();
   custom.append(el('summary','Choose colors by flower'),scopeLabel,swatches);groups[1].append(currentColors,paletteChoices,custom);
-  const arrangements=[['vase','In a vase','Loose stems gathered in a vase.'],['bouquet','Loose bouquet','Just the gathered flowers, without a vase.']],arrangementButtons=new Map();
+  const arrangements=[['vase','In a vase','Loose stems gathered in a vase.'],['bouquet','Loose bouquet','Hand-tied flowers in folded paper.']],arrangementButtons=new Map();
   for(const [id,name,description]of arrangements){const b=el('button',undefined,'arrangement-choice');b.type='button';b.append(el('strong',name),el('span',description));
     b.onclick=()=>change(snapshot().flowers,name,{presentation:id});groups[2].append(b);arrangementButtons.set(id,b);}
   const shape=el('details',undefined,'builder-custom'),shapeButtons=new Map();shape.append(el('summary','Bouquet shape'));

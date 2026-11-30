@@ -23,6 +23,9 @@ class ExportTests(unittest.TestCase):
             self.assertEqual([r['file'] for r in measured], [r['file'] for r in manifest['rows']])
             self.assertEqual(json.loads(archive.read('print-plan.json')), guide)
             self.assertIn('parts-list.md', archive.namelist())
+            notes=archive.read('parts-list.md').decode()
+            self.assertIn('real wrapping paper and ribbon',notes)
+            self.assertNotIn('Add dry ballast',notes)
 
     def test_old_export_still_works(self):
         with zipfile.ZipFile(io.BytesIO(serve.build_zip(self.order))) as archive:

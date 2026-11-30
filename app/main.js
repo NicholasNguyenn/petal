@@ -1,6 +1,7 @@
 import { createBuilderGuide } from './builder-guide.js';
 import { readRequest, start, pinkRoses, naturalRoses, EXAMPLE, COLORS, SPECIES } from './model.js';
 import { looseArrangement, looseKit, rememberLoose } from './settle.js';
+import { handTieArrangement } from './hand-tie.js';
 import { canRound } from './dome.js';
 
 import { DRAFT_KEY, normalizeBuilder, encodeBuilder, decodeBuilder, normalizePresentation, presentationKit } from './builder-state.js';
@@ -20,10 +21,11 @@ const loose = true;
 let presentation=normalizePresentation(params.get('presentation')||exportDraft?.presentation);
 let rounded = exportDraft?.rounded ?? (loose && new URLSearchParams(location.search).has('dome'));
 let earlier = exportDraft?.earlier ?? new URLSearchParams(location.search).has('earlier');
-const kit = f => presentationKit(looseKit(f),presentation);
-const builds = f => looseKit(f).builds;
-const collisions = f => looseArrangement(f).collisions;
-const layout = f => looseArrangement(f).at;
+const arranged = f => presentation==='bouquet' ? handTieArrangement(f,looseArrangement(f)) : looseArrangement(f);
+const kit = f => presentationKit(looseKit(f,arranged(f)),presentation);
+const builds = f => looseKit(f,arranged(f)).builds;
+const collisions = f => arranged(f).collisions;
+const layout = f => arranged(f).at;
 let settlingWorker = null, drawVersion = 0, settleTimer=null;
 const previewCache = new Map();
 
@@ -123,7 +125,7 @@ function renderKit({ flag = true } = {}) {
   $('said').replaceChildren(...lines.map((t) => Object.assign(document.createElement('p'), { textContent: t })));
   $('download').disabled = total === 0;
   const clash = collisions(flowers);
-  $('clash').textContent = !flowers.length ? '' : `${presentation==='vase'?'Loose stems in a vase':'Gathered loose stems'}: ${clash.length ? `${clash.length} ${clash.length===1?'contact remains':'contacts remain'}; deepest overlap ${clash[0].depth.toFixed(2)} mm.` : 'No predicted overlap.'} ${looseArrangement(flowers).fillers.length} filler stems fit between the blooms. ${rounded?'Rounded crown with outward stem bends.':'Heads face out on angled connectors.'} Try a small print to check fit.`;
+  $('clash').textContent = !flowers.length ? '' : `${presentation==='vase'?'Loose stems in a vase':'Gathered loose stems'}: ${clash.length ? `${clash.length} ${clash.length===1?'contact remains':'contacts remain'}; deepest overlap ${clash[0].depth.toFixed(2)} mm.` : 'No predicted overlap.'} ${arranged(flowers).fillers.length} filler stems accompany the blooms. ${rounded?'Rounded crown with outward stem bends.':'Heads face out on angled connectors.'} Try a small print to check fit.`;
 }
 
 function renderCards() {
@@ -256,7 +258,7 @@ function draw({ refit = false, flag = true } = {}) {
     if (version !== drawVersion) return;
     $('retry-preview').hidden=true;stage.setAttribute('aria-busy','false');
     renderKit({ flag }); select(selected);builderGuide?.refresh();
-    if (garden) { garden.setMode(loose); garden.setFlowers(flowers, layout(flowers), { refit, fillers: loose ? looseArrangement(flowers).fillers : [], vase: looseArrangement(flowers).vase, presentation, arrivals:pendingPicks }); pendingPicks.clear(); }
+    if (garden) { garden.setMode(loose); garden.setFlowers(flowers, layout(flowers), { refit, fillers: arranged(flowers).fillers, vase: arranged(flowers).vase, handTied:arranged(flowers).handTied, presentation, arrivals:pendingPicks }); pendingPicks.clear(); }
   };
   const previewKey=JSON.stringify([loose,rounded,flowers]);
   if(previewCache.has(previewKey)){rememberLoose(flowers,previewCache.get(previewKey));return ready();}
@@ -345,8 +347,8 @@ $('download').addEventListener('click', () => {
     const returnUrl = new URL(location.href); returnUrl.searchParams.set('resume', 'export');
     sessionStorage.setItem('petal:builder', JSON.stringify({ flowers, said, changes, loose, rounded, earlier, presentation }));
     const bundle = { order: { request: [said, ...changes].join(', then '), mode: 'loose', rows: kit(flowers).rows, builds: builds(flowers), collisions: collisions(flowers) }, flowerCount: flowers.length, returnUrl: returnUrl.pathname + returnUrl.search };
-    const placed=looseArrangement(flowers);
-    bundle.poses={at:[...placed.at],fillers:placed.fillers||[],vase:placed.vase};
+    const placed=arranged(flowers);
+    bundle.poses={at:[...placed.at],fillers:placed.fillers||[],vase:placed.vase,handTied:placed.handTied};
     try { bundle.preview = garden?.snapshot(); } catch { /* Export still works if a snapshot is unavailable. */ }
     try { sessionStorage.setItem('petal:export', JSON.stringify(bundle)); }
     catch { delete bundle.preview; sessionStorage.setItem('petal:export', JSON.stringify(bundle)); }

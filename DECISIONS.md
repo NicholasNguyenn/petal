@@ -128,3 +128,10 @@ Migrate saved/imported builder designs to loose stems while preserving flower ID
 Both presentations share the verified loose arrangement engine. A vase is optional hardware; this change does not claim to eliminate all flower contacts or certify physical stability. Digital card wrapping remains a later choice in the card flow.
 
 A real saved 31-flower mixed bouquet hit the existing 60-second preview timeout after migrating to the loose-only builder. Allow up to 120 seconds for more than 20 flowers; keep smaller previews at 60 seconds and preserve cancellation/retry. This changes the time allowance, not contact tolerances or flower geometry.
+
+
+### 2026-11-30 — Hand-tied loose bouquets and clean loading
+
+Loose bouquet now includes the existing softly folded kraft paper and ribbon. Gather rigid stems through a compact 8.5 mm grid with a spiral grip, keeping flower mounts in the existing crown. Reframe the entire stem and its connectors rather than stretching preview vertices; lengths and printable pieces stay identical. Keep a separate cached arrangement for the vase so switching presentation is reversible. Recompute and report actual capsule contacts; gathering is not a physical fit certification, and contacts can remain.
+
+Fit paper around the actual indexed mesh triangles with a conservative clearance envelope. Include paper in the depth mask used when a picked flower lands. Dispose replaced paper geometry/materials, preserve hand-tied poses in gift files, and skip their second presentation-only pinch in the receiving scene. Use real paper/ribbon for physical finishing rather than generating paper STLs. Hide the legacy bucket from initial construction and show a vessel only with a ready bouquet.
