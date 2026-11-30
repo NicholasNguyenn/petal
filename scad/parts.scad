@@ -1,0 +1,413 @@
+// Petal's printable parts. serve.py renders them and checks every mesh before export.
+// Joints are the print test 3 stack connector: a round peg pushed into a hole with three crush ribs.
+// A head is rings of petals given as data (TIERS): the same numbers the app preview draws (app/model.js design()).
+// Print rule: a petal shell rises at least 48° from the bed, or lies flat on it.
+// Original Petal shapes only; nothing here is a LEGO part.
+part = "head";
+TIERS = [];  // [n, r, h, tilt, phase, [len, width, cup, curl, tip, pointed, wave, thick], flat]
+SCALE = 1;   // scales petals only; joints keep their size
+CORE = [];  // optional support core: [radius, height], shared with the preview
+$fn = 48;
+
+PEG_D = 5;             // peg diameter
+PEG_L = 8;             // peg length
+HOLE_D = 5.6;          // hole diameter before the ribs
+RIB = 0.4;             // rib height: contact diameter = HOLE_D - 2 * RIB = 4.8, so 0.1 mm of crush per side
+HOLE_DEPTH = PEG_L + 0.4;
+SLIDE_D = 5.4;         // clearance hole for thin layers
+LAYER = 2;             // thin-layer thickness; a peg through one still engages 6 mm
+STEM_D = 8;
+HUB_D = 12;
+KEY_W = 1.4;           // groove in every peg, on its +x side
+KEY_D = 0.8;
+KEY_GAP = 0.2;         // clearance around the key rib, per side and at its tip
+
+// ---- connector ----
+// Keyed: a peg's groove fits a hole's key rib only one way, so each piece sits square to the one below.
+// Both face local +x; the insert's pegs face outward, so every stem's +x points the way it leans.
+module peg() {
+  difference() {
+    union() {
+      cylinder(d = PEG_D, h = PEG_L - 0.6);
+      translate([0, 0, PEG_L - 0.6]) cylinder(d1 = PEG_D, d2 = PEG_D - 1.2, h = 0.6);
+    }
+    translate([PEG_D / 2 - KEY_D, -KEY_W / 2, -1]) cube([KEY_D + 1, KEY_W, PEG_L + 2]);
+  }
+}
+
+// Cut from a body; leaves three crush ribs and the key rib standing inside, with a lead-in chamfer at the mouth.
+module rib_hole(depth = HOLE_DEPTH, rib = RIB) {
+  difference() {
+    translate([0, 0, -0.01]) cylinder(d = HOLE_D, h = depth + 0.01);
+    for (i = [0 : 2]) rotate(60 + i * 120) translate([HOLE_D / 2 - rib, -0.45, 0.9]) cube([rib + 0.3, 0.9, depth]);
+    translate([PEG_D / 2 - KEY_D + KEY_GAP, -(KEY_W / 2 - KEY_GAP), 0.9]) cube([2, KEY_W - 2 * KEY_GAP, depth]);
+  }
+  translate([0, 0, -0.01]) cylinder(d1 = HOLE_D + 1.2, d2 = HOLE_D, h = 0.6);
+}
+
+module slide_hole() {
+  translate([0, 0, -1]) cylinder(d = SLIDE_D, h = LAYER + 2);
+  translate([0, 0, -0.01]) cylinder(d1 = SLIDE_D + 1, d2 = SLIDE_D, h = 0.5);
+}
+
+module above_bed() { intersection() { children(); translate([-200, -200, 0]) cube(400); } }
+
+// Flat part with a crisp 45-degree chamfer on its top edge.
+module slab(t, bevel = 0.6) {
+  linear_extrude(t - bevel) children();
+  translate([0, 0, t - bevel]) linear_extrude(bevel) offset(delta = -bevel) children();
+}
+
+// ---- petals ----
+// The app's petal surface (garden.js petalGeo). u runs base to tip, v across.
+// floor = undef for a shell; for a petal printed flat, the local z of the bed, with the underside filled down to it.
+function petal_pt(p, u, v, under, floor) = let(
+  len = p[0], cup = p[2], curl = p[3], tip = p[4], wave = p[6], thick = p[7],
+  s = p[5] ? pow(max(0, sin(180 * pow(u, 0.86))), 0.78) : pow(max(0, sin(180 * pow(u, 1.55))), 0.58),
+  w = max(p[1] / 2 * s, 0.05),
+  x = len * u * (1 - 0.25 * abs(curl) * u),
+  z = cup * v * v * w + curl * len * u * u - tip * len * pow(u, 5) + wave * sin(v * 7.5 * 180 / PI) * u * u,
+  // the app measures thickness straight down; steep cupped edges get the slope back so they print thicker
+  t = thick * (0.6 + 0.4 * (1 - u)) * sqrt(1 - 0.6 * v * v) * sqrt(1 + pow(2 * cup * v, 2))
+) is_undef(floor) ? [x, v * w, under ? z - t : z] : [x, v * w, under ? floor : floor + thick + cup * v * v * w];
+
+module petal(p, floor, nu = 26, nv = 12) {
+  n = (nu + 1) * (nv + 1);
+  id = function(i, j, b = 0) i * (nv + 1) + j + b * n;
+  polyhedron(
+    [for (b = [0, 1], i = [0 : nu], j = [0 : nv]) petal_pt(p, i / nu, j / nv * 2 - 1, b == 1, floor)],
+    concat(
+      [for (i = [0 : nu - 1], j = [0 : nv - 1]) [id(i, j), id(i, j + 1), id(i + 1, j + 1), id(i + 1, j)]],
+      [for (i = [0 : nu - 1], j = [0 : nv - 1]) [id(i, j, 1), id(i + 1, j, 1), id(i + 1, j + 1, 1), id(i, j + 1, 1)]],
+      [for (i = [0 : nu - 1]) [id(i, 0), id(i + 1, 0), id(i + 1, 0, 1), id(i, 0, 1)]],
+      [for (i = [0 : nu - 1]) [id(i, nv), id(i, nv, 1), id(i + 1, nv, 1), id(i + 1, nv)]],
+      [for (j = [0 : nv - 1]) [id(0, j), id(0, j, 1), id(0, j + 1, 1), id(0, j + 1)]],
+      [for (j = [0 : nv - 1]) [id(nu, j), id(nu, j + 1), id(nu, j + 1, 1), id(nu, j, 1)]]));
+}
+
+// Placed as garden.js bloom() places them.
+module petals(tiers) {
+  for (T = tiers, i = [0 : T[0] - 1])
+    rotate(i * 360 / T[0] + T[4]) translate([T[1], 0, T[2]]) rotate([0, -T[3], 0]) petal(T[5], T[6] ? -T[2] : undef);
+}
+
+// A head with any shell petals stands on a hub with a ribbed hole; the hub grows with the petals so their
+// bases stay on it. An all-flat head is a thin layer that slides over a peg; its middle stays 2 mm thick
+// for whatever stacks on top.
+module head() {
+  shell = len([for (T = TIERS) if (!T[6]) 1]) > 0;
+  above_bed() difference() {
+    union() {
+      if (shell) scale(SCALE) cylinder(d = HUB_D, h = 10); else scale([SCALE, SCALE, 1]) cylinder(d = 18, h = LAYER);
+      scale(SCALE) petals(TIERS);
+      if (len(CORE)) scale(SCALE) rotate_extrude() polygon(concat([[0, 0]], CORE, [[0, CORE[len(CORE) - 1][1]]]));
+    }
+    if (shell) {
+      rib_hole();
+      if (len(CORE)) translate([0, 0, HOLE_DEPTH - 0.01]) cylinder(d1 = HOLE_D, d2 = 0, h = HOLE_D / 2 + 0.01);
+    }
+    else { slide_hole(); translate([0, 0, LAYER]) cylinder(r = 9.4, h = 200); }
+  }
+}
+
+// ---- fixed pieces ----
+// Low dome of nubs over the 6 mm of peg left above a petal layer.
+module center(d = 17, h = 7) {
+  foot = 1.2;
+  dome_z = function(p) foot + h * sqrt(max(0, 1 - pow(p / (d / 2), 2)));
+  difference() {
+    union() {
+      cylinder(d = d, h = foot);
+      translate([0, 0, foot]) intersection() {
+        scale([1, 1, h / (d / 2)]) sphere(d = d);
+        translate([-d, -d, 0]) cube(2 * d);
+      }
+      for (ring = [[0, 1], [2.6, 6], [5.1, 11], [7.2, 15]], i = [0 : ring[1] - 1])
+        rotate(i * 360 / ring[1] + ring[0] * 9) translate([ring[0], 0, dome_z(ring[0]) - 0.5]) cylinder(d1 = 1.9, d2 = 1.3, h = 1.1, $fn = 10);
+    }
+    rib_hole(depth = PEG_L - LAYER + 0.4);
+  }
+}
+
+STEM_LEN = 30;  // straight stem pieces come in 30 mm steps, up to 120 mm
+SOLID_BASE = false;
+module stem(len = 30, solid = false) {
+  difference() {
+    cylinder(d = STEM_D, h = len);
+    if (!solid) rib_hole();
+  }
+  translate([0, 0, len]) peg();
+}
+
+// Slim shafts, compatible with the existing keyed head/stem joints. Only the short end collars are 8 mm.
+SLIM_D = 4.8;
+SLIM_SOCKET = 10;
+SLIM_SHOULDER = 4;
+SLIM_TOP = 4;
+module slim_stem(len, solid = false) {
+  difference() {
+    union() {
+      cylinder(d = STEM_D, h = SLIM_SOCKET);
+      translate([0, 0, SLIM_SOCKET]) cylinder(d1 = STEM_D, d2 = SLIM_D, h = SLIM_SHOULDER);
+      translate([0, 0, SLIM_SOCKET]) cylinder(d = SLIM_D, h = len - SLIM_SOCKET - SLIM_TOP);
+      translate([0, 0, len - SLIM_TOP - SLIM_SHOULDER]) cylinder(d1 = SLIM_D, d2 = STEM_D, h = SLIM_SHOULDER);
+      translate([0, 0, len - SLIM_TOP]) cylinder(d = STEM_D, h = SLIM_TOP);
+    }
+    if (!solid) {
+      rib_hole();
+      translate([0, 0, HOLE_DEPTH - 0.01]) cylinder(d1 = HOLE_D, d2 = 0, h = HOLE_D / 2 + 0.01);
+    }
+  }
+  translate([0, 0, len]) peg();
+}
+
+// A 70-degree head adapter. The permanent gusset supports the socket; the head peg prints upright.
+// The angled socket has a 45-degree teardrop roof instead of a horizontal unsupported ceiling.
+HEAD_ANGLE = 70;
+CONNECTOR_RISE = 15;
+CONNECTOR_TOP = 20;
+CONNECTOR_MOUTH = 5;
+CONNECTOR_INPUT_TOP = 12;
+module head_connector() {
+  d = CONNECTOR_RISE * tan(HEAD_ANGLE / 2);
+  mouth = [-d, 0, CONNECTOR_MOUTH];
+  difference() {
+    hull() {
+      translate([-d, 0, 0]) cylinder(d = STEM_D, h = CONNECTOR_INPUT_TOP);
+      cylinder(d = STEM_D, h = CONNECTOR_TOP);
+    }
+    // Open the whole input face square to the incoming stem, so no hidden skin blocks its peg.
+    translate(mouth) rotate([0, HEAD_ANGLE, 0]) translate([-100, -100, -100]) cube([200, 200, 100.01]);
+    translate(mouth) rotate([0, HEAD_ANGLE, 0]) {
+      rib_hole();  // the key is on the supported lower side; turn the stem's groove inward at assembly
+      translate([0, 0, -0.02]) linear_extrude(HOLE_DEPTH + 0.04)
+        polygon([[-HOLE_D / sqrt(8), -HOLE_D / sqrt(8)], [-4.2, 0], [-HOLE_D / sqrt(8), HOLE_D / sqrt(8)]]);
+    }
+  }
+  translate([0, 0, CONNECTOR_TOP]) rotate(180) peg();
+}
+
+// A stem segment that turns by BEND degrees: a straight base around the ribbed hole, a 20 mm arc, then a peg
+// along the new direction. The same 30 mm pitch as a straight segment. Bends stay at or under 30°, so the
+// arc's underside and the tilted peg print without supports.
+BEND = 30;
+module bend() {
+  r = 20 / (BEND * PI / 180);
+  difference() {
+    union() {
+      cylinder(d = STEM_D, h = 10);
+      translate([r, 0, 10]) mirror([1, 0, 0]) rotate([90, 0, 0]) rotate_extrude(angle = BEND, $fn = 96) translate([r, 0]) circle(d = STEM_D);
+    }
+    rib_hole();
+    translate([0, 0, HOLE_DEPTH - 0.01]) cylinder(d1 = HOLE_D, d2 = 0, h = HOLE_D / 2 + 0.01);
+  }
+  translate([r - r * cos(BEND), 0, 10 + r * sin(BEND)]) rotate([0, BEND, 0]) translate([0, 0, -0.01]) peg();
+}
+
+// Leaf on a ring that drops over a stem peg and is clamped by the next piece.
+module leaf() {
+  difference() {
+    union() {
+      slab(LAYER) circle(d = 11);
+      slab(LAYER) hull() {
+        translate([4, 0]) circle(d = 4);
+        translate([22, 0]) scale([1, 0.42]) circle(d = 30);
+        translate([46, 0]) circle(d = 1.2);
+      }
+    }
+    slide_hole();
+    translate([10, -0.4, LAYER - 0.5]) cube([30, 0.8, 1]);
+  }
+}
+
+// ---- fillers: they fill the gaps between blooms (app/model.js FILLER) ----
+LEAVES = [];  // foliage: [length, width, lean, azimuth] per leaf
+
+// Long, pointed leaves standing on a hub, each facing out and leaning back at most 40°.
+FOLIAGE_HUB = 12;
+module foliage(hub = 10, roof = false) {
+  difference() {
+    union() {
+      cylinder(d = STEM_D, h = hub);
+      for (l = LEAVES) translate([0, 0, 6]) rotate(l[3]) rotate([0, l[2], 0]) rotate([90, 0, 90])
+        linear_extrude(1.8, center = true) hull() {
+          circle(d = l[1] * 0.35);
+          translate([0, l[0] * 0.4]) circle(d = l[1]);
+          translate([0, l[0]]) circle(d = 1);
+        }
+    }
+    rib_hole();
+    if (roof) translate([0, 0, HOLE_DEPTH - 0.01]) cylinder(d1 = HOLE_D, d2 = 0, h = HOLE_D / 2 + 0.01);
+  }
+}
+
+// ---- thin flowers: printed flat, standing in a foot (print test 5) ----
+// Lavender and baby's breath print lying flat as one piece, stem and blooms together, so a 4 mm stem can be
+// long and curve outward in its own plane. Blooms stand 0.8 mm prouder than the stem: pause at 3.2 mm and
+// swap to the bloom color for green stems. A tab at the bottom slides into a foot on the insert peg; it sits
+// 0.8 mm off center, so it only fits one way round and the curve faces out.
+THIN_LEN = 150;
+THIN_BEND = 15;
+LOOSE = false;
+FLAT_W = 4;
+FLAT_T = 3.2;
+BLOOM_T = 4;
+TAB = 7;
+TAB_X = 0.8;
+FOOT_H = 16.5;
+
+function arc_pt(len, bend, s) = let(r = len / (bend * PI / 180), a = bend * s / len) bend == 0 ? [0, s] : [r - r * cos(a), r * sin(a)];
+function arc_turn(len, bend, s) = -bend * s / len;
+
+module flat_stem(len, bend) {
+  for (k = [0 : 23]) hull() for (s = [k, k + 1] * len / 24)
+    translate(arc_pt(len, bend, s)) scale([FLAT_W / 2, FLAT_W / 2, FLAT_T]) intersection() { sphere(d = 2, $fn = 16); translate([-1, -1, 0]) cube(2); }
+  if (!LOOSE) translate([-FLAT_W / 2 - TAB_X, -TAB, 0]) cube([FLAT_W, TAB + 0.5, FLAT_T]);
+}
+
+// Flat buds on both sides of the top of the stem, and one at the tip.
+module thin_lavender(len, bend) {
+  span = min(70, len - 25);
+  flat_stem(len, bend);
+  for (k = [0 : 15]) let(s = len - span + k * span / 16, side = k % 2 ? 1 : -1)
+    translate(arc_pt(len, bend, s)) rotate(arc_turn(len, bend, s)) translate([side * 2.6, 0, 0]) scale([1, 1.5, 1]) cylinder(d = 4.2 - k * 0.08, h = BLOOM_T, $fn = 16);
+  translate(arc_pt(len, bend, len)) scale([1, 1.4, 1]) cylinder(d = 3.6, h = BLOOM_T, $fn = 16);
+}
+
+// Baby's breath as its own small round bouquet, a slotted X of n: the flat stem's tip pushes into a hub, and
+// SPRIG_FINS identical flat fins slide into its slots all round. A fin is a tab plus twigs [angle out from the
+// stem, length] rooted SPRIG_ROOT off the axis, each ending in a cluster of tiny flat florets. These
+// numbers are app/model.js SPRIG (app/model.test.mjs checks).
+SPRIG_FINS = 6;
+SPRIG_ROOT = 6;
+SPRIG_HUB_D = 12;
+SPRIG_HUB_H = 12;
+SPRIG_SOCKET = 6;
+SPRIG_FLORET = 2.1;
+SPRIG_SLOT = 2.6;
+SPRIG_TWIGS = [[26, 7], [46, 8], [66, 7], [86, 6]];
+SPRIG_FLORETS = [[0, 0], [-2, -2.2], [2, -2]];
+// A tiny five-petal floret, SPRIG_FLORET in radius.
+module flat_blossom() { for (i = [0 : 4]) rotate(i * 72) translate([SPRIG_FLORET - 1, 0, 0]) cylinder(d = 2, h = BLOOM_T, $fn = 12); cylinder(d = 1.6, h = BLOOM_T, $fn = 12); }
+module thin_sprig(len, bend) { flat_stem(len, bend); }
+// Printed upright: a socket for the flat stem's tip (45-degree roof, no support) and radial slots from the top.
+module sprig_hub() {
+  w = FLAT_W + 0.4; t = FLAT_T + 0.4;
+  difference() {
+    cylinder(d = SPRIG_HUB_D, h = SPRIG_HUB_H, $fn = 48);
+    translate([-w / 2, -t / 2, -0.01]) cube([w, t, SPRIG_SOCKET + 0.01]);
+    translate([0, 0, SPRIG_SOCKET]) linear_extrude(height = w / 2, scale = 0) square([w, t], center = true);
+    for (k = [0 : SPRIG_FINS - 1]) rotate(k * 360 / SPRIG_FINS) translate([3.4, -SPRIG_SLOT / 2, SPRIG_HUB_H - 8]) cube([SPRIG_HUB_D, SPRIG_SLOT, 9]);
+  }
+}
+// Printed flat: the tab slides 8 mm down a hub slot; the florets stand 0.8 mm prouder than the twigs.
+module sprig_fin() {
+  translate([3.6, -8, 0]) cube([SPRIG_ROOT + 1 - 3.6, 8.01, 2.2]);
+  for (tw = SPRIG_TWIGS) translate([SPRIG_ROOT, 0]) rotate(-tw[0]) {
+    translate([-1, 0, 0]) cube([2, tw[1], 2.2]);
+    for (c = SPRIG_FLORETS) translate([c[0], tw[1] + c[1]]) flat_blossom();
+  }
+}
+
+// Sits on an insert peg (keyed, so its slot faces the way the peg leans); the flat flower's tab slides in.
+module foot() {
+  difference() {
+    cylinder(d = 10, h = FOOT_H);
+    rib_hole();
+    translate([-FLAT_W / 2 - TAB_X - 0.15, -FLAT_T / 2 - 0.15, FOOT_H - TAB]) cube([FLAT_W + 0.3, FLAT_T + 0.3, TAB + 1]);
+  }
+}
+
+// ---- holder: a bucket, and an insert that wedges into its taper just below the rim ----
+PEGS = [];  // per flower: [x, y, lean, azimuth] at the insert's top face (app/model.js layout())
+// The preview's bucket, outer wall as [r, z] from the bottom; the rim is at z = 95.
+BUCKET = [[34, 0], [36, 3], [38, 12], [39, 14], [41, 17], [46, 52], [47, 54], [49, 57], [54, 89], [55, 92], [56, 94], [56, 95]];
+WALL = 1.6;
+INSERT_TOP = 82;       // 13 mm below the rim: the preview's soil level
+INSERT_T = 6;
+BOSS = 4;              // each stem stands on a boss square to it
+
+module bucket() {
+  rotate_extrude($fn = 96) polygon(concat([[0, 0]], BUCKET, [for (i = [len(BUCKET) - 1 : -1 : 1]) [BUCKET[i][0] - WALL, max(BUCKET[i][1], 2)]], [[0, 2]]));
+}
+
+// Open, continuous wall with no ledges or handles: suitable for spiral-vase slicing.
+// Use a 4 mm bottom, zero top layers/infill and the slicer's single continuous wall.
+// The wide base accepts ballast; actual stability still needs a print test.
+VASE_PROFILE = [[45, 0], [49, 8], [49, 25], [18, 92], [18, 105]];
+VASE_WALL = 0.8;
+VASE_FLOOR = 4;
+VASE_FLUTES = 0;       // vertical ribs (app/model.js fluted): 0 is a plain round vase
+VASE_FLUTE_DEPTH = 0;  // how far a rib bulges out, as a fraction of the radius
+// A fluted ring of radius r: bulges outward only, so the inside is never smaller than the round profile.
+module fluted_ring(r) {
+  m = VASE_FLUTES * 8;
+  polygon([for (k = [0 : m - 1]) let(a = 360 * k / m, rr = r * (1 + VASE_FLUTE_DEPTH * (1 + cos(VASE_FLUTES * a)) / 2)) [rr * cos(a), rr * sin(a)]]);
+}
+// Profile segments stacked as scaled fluted rings; scaling a ring by r2/r1 gives exactly the next ring.
+module fluted_body(profile) {
+  for (i = [0 : len(profile) - 2]) let(p = profile[i], q = profile[i + 1])
+    translate([0, 0, p[1]]) linear_extrude(q[1] - p[1], scale = q[0] / p[0]) fluted_ring(p[0]);
+}
+module vase() {
+  floor_r = lookup(VASE_FLOOR, [for (p = VASE_PROFILE) [p[1], p[0]]]);
+  if (VASE_FLUTES == 0)
+    rotate_extrude($fn = 96) polygon(concat([[0, 0]], VASE_PROFILE,
+      [for (i = [len(VASE_PROFILE) - 1 : -1 : 1]) [VASE_PROFILE[i][0] - VASE_WALL, VASE_PROFILE[i][1]]],
+      [[floor_r - VASE_WALL, VASE_FLOOR], [0, VASE_FLOOR]]));
+  else difference() {
+    fluted_body(VASE_PROFILE);
+    let(top = VASE_PROFILE[len(VASE_PROFILE) - 1])
+      fluted_body(concat([[floor_r - VASE_WALL, VASE_FLOOR]],
+        [for (p = VASE_PROFILE) if (p[1] > VASE_FLOOR) [p[0] - VASE_WALL, p[1]]], [[top[0] - VASE_WALL, top[1] + 1]]));
+  }
+}
+
+// Sized to the bucket's inner wall where the insert's underside sits, so it wedges there.
+module insert() {
+  r = lookup(INSERT_TOP - INSERT_T, [for (p = BUCKET) [p[1], p[0]]]) - WALL - 0.1;
+  above_bed() {
+    cylinder(r = r, h = INSERT_T, $fn = 96);
+    for (p = PEGS) translate([p[0], p[1], INSERT_T]) rotate([0, 0, p[3]]) rotate([0, p[2], 0]) {
+      translate([0, 0, -INSERT_T - 4]) cylinder(d = STEM_D, h = INSERT_T + 4 + BOSS);
+      translate([0, 0, BOSS - 0.01]) peg();
+    }
+  }
+}
+
+// ---- fit test, in every kit: print these first ----
+// Keyed holes with crush ribs of 0.3, 0.4 and 0.5 mm (labeled 3, 4, 5); the parts use 4.
+module coupon() {
+  ribs = [0.3, 0.4, 0.5];
+  difference() {
+    translate([-7, -7, 0]) cube([42, 14, 10]);
+    for (k = [0 : 2]) translate([k * 14, 0, 10]) mirror([0, 0, 1]) rib_hole(rib = ribs[k]);  // open on top
+    for (k = [0 : 2]) translate([k * 14, -6.2, 10 - 0.6]) linear_extrude(1) text(str(ribs[k] * 10), size = 3, halign = "center");
+  }
+}
+
+module test_peg() {
+  cylinder(d = 12, h = 2);
+  translate([0, 0, 2]) peg();
+}
+
+if (part == "head") head();
+else if (part == "coupon") coupon();
+else if (part == "test_peg") test_peg();
+else if (part == "insert") insert();
+else if (part == "bend") bend();
+// Flat flowers lie across the bed's diagonal, so stems up to 240 mm fit a 220 mm bed.
+else if (part == "thin_lavender") rotate(45 + THIN_BEND / 2) thin_lavender(THIN_LEN, THIN_BEND);
+else if (part == "thin_sprig") rotate(45 + THIN_BEND / 2) thin_sprig(THIN_LEN, THIN_BEND);
+else if (part == "foot") foot();
+else if (part == "sprig_hub") sprig_hub();
+else if (part == "sprig_fin") sprig_fin();
+else if (part == "foliage") foliage();
+else if (part == "slim_foliage") foliage(FOLIAGE_HUB, true);
+else if (part == "bucket") bucket();
+else if (part == "vase") vase();
+else if (part == "center") center();
+else if (part == "stem") stem(STEM_LEN, SOLID_BASE);
+else if (part == "slim_stem") slim_stem(STEM_LEN, SOLID_BASE);
+else if (part == "head_connector") head_connector();
+else if (part == "leaf") leaf();

@@ -1,0 +1,318 @@
+"""Petal's local server: serves the app and turns a bouquet into checked print files.
+
+    python serve.py          then open http://127.0.0.1:8770
+
+POST /api/build takes the kit rows the app shows (app/model.js kit()), renders each distinct piece once
+with OpenSCAD (scad/parts.scad), checks every mesh, and returns a ZIP of STLs with a parts list.
+The checks are geometry only: nothing exported here has been printed.
+"""
+import io
+import json
+import math
+import re
+import sys
+import threading
+import zipfile
+from http import HTTPStatus
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import numpy as np
+
+import bouquet as b
+
+ROOT = Path(__file__).resolve().parent
+PARTS_SCAD = ROOT / "scad" / "parts.scad"
+CACHE = ROOT / "out" / "parts"
+PROFILE = json.loads((ROOT / "profile.json").read_text(encoding="utf-8"))
+NO_SOCKETS = dict.fromkeys(b.CONNECTOR_FIELDS, 0)
+PIECES = {"head", "center", "stem", "slim_stem", "head_connector", "bend", "leaf", "foliage", "slim_foliage", "thin_lavender", "thin_sprig", "sprig_hub", "sprig_fin", "foot", "insert", "bucket", "vase", "coupon", "test_peg"}
+# Every kit starts with a fit test for the keyed joint.
+FIT_TEST = [{"name": "Fit coupon", "detail": "print and test first", "color": "any", "qty": 1, "geometry": {"piece": "coupon"}},
+            {"name": "Test peg", "detail": "print and test first", "color": "any", "qty": 1, "geometry": {"piece": "test_peg"}}]
+# Head designs may come from a model, so every number is range-checked before OpenSCAD sees it.
+TIER = {"n": (1, 40), "r": (0, 20), "h": (0, 30), "tilt": (0, 90), "phase": (-3600, 3600)}
+PETAL = {"len": (3, 60), "width": (1, 60), "cup": (0, 1.5), "curl": (-0.3, 0.3), "tip": (-0.3, 0.3), "wave": (0, 1.5), "thick": (0.8, 4)}
+MIN_TILT = 48  # a lower petal shell hangs over air; it has to lie flat instead
+MAX_PETALS = 120  # keeps one render well inside OpenSCAD's 120 s limit
+
+
+class Rejected(ValueError):
+    pass
+
+
+def num(d, key, lo, hi):
+    v = d.get(key)
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or not lo <= v <= hi:
+        raise Rejected(f"{key} must be a number from {lo} to {hi}, got {v!r}")
+    return v
+
+
+def scad_tiers(tiers):
+    if not isinstance(tiers, list) or not 1 <= len(tiers) <= 40:
+        raise Rejected("a head needs 1 to 40 rings of petals")
+    out = []
+    for t in tiers:
+        p, flat = t.get("petal") or {}, t.get("flat") is True
+        n, r, h, tilt, phase = (num(t, k, *lim) for k, lim in TIER.items())
+        if (flat and tilt != 0) or (not flat and tilt < MIN_TILT):
+            raise Rejected(f"a petal at {tilt}° has to lie flat (0°) or rise at least {MIN_TILT}° to print without supports")
+        petal = [num(p, k, *PETAL[k]) for k in ("len", "width", "cup", "curl", "tip")]
+        out.append([int(n), r, h, tilt, phase, petal + [p.get("pointed") is True, num(p, "wave", *PETAL["wave"]), num(p, "thick", *PETAL["thick"])], flat])
+    if sum(t[0] for t in out) > MAX_PETALS:
+        raise Rejected(f"a head can have at most {MAX_PETALS} petals")
+    return out
+
+
+def scad_pegs(pegs):
+    """The insert's pegs: [x, y, lean, azimuth] each. Stems are 8 mm across, so pegs keep 8.5 mm apart."""
+    if not isinstance(pegs, list) or not 1 <= len(pegs) <= 40:
+        raise Rejected("the insert needs 1 to 40 pegs")
+    out = []
+    for p in pegs:
+        if not isinstance(p, list) or len(p) != 4:
+            raise Rejected("each peg is [x, y, lean, azimuth]")
+        out.append([num(dict(zip("xyla", p)), k, *lim) for k, lim in (("x", (-45, 45)), ("y", (-45, 45)), ("l", (0, 40)), ("a", (-720, 720)))])
+    for i, a in enumerate(out):
+        for b in out[i + 1:]:
+            if math.dist(a[:2], b[:2]) < 8.5:
+                raise Rejected(f"pegs at {a[:2]} and {b[:2]} are too close for two stems")
+    return out
+
+
+def rows(items, most, limits):
+    """A list of 1 to `most` number rows, each within `limits` (arms, leaves). Leans stay at or under 40°."""
+    if not isinstance(items, list) or not 1 <= len(items) <= most:
+        raise Rejected(f"send 1 to {most} rows")
+    if not all(isinstance(r, list) and len(r) == len(limits) for r in items):
+        raise Rejected(f"each row has {len(limits)} numbers")
+    return [[num({"v": v}, "v", *lim) for v, lim in zip(r, limits)] for r in items]
+
+
+def defines(geo):
+    piece = geo.get("piece")
+    if piece not in PIECES:
+        raise Rejected(f"unknown piece {piece!r}")
+    if piece == "insert":
+        return {"part": "insert", "PEGS": scad_pegs(geo.get("pegs"))}
+    if piece == "head_connector":
+        angle = geo.get("angle")
+        if not isinstance(angle, int) or isinstance(angle, bool) or angle % 5 or not 45 <= angle <= 70:
+            raise Rejected("head connector turns are 45 to 70 degrees in 5 degree steps (gentler turns overhang)")
+        dims = geo.get("dimensions") or {"connectorRise": 15, "printTop": 20, "mouthZ": 5, "inputTop": 12, "collarD": 8}
+        values = {"CONNECTOR_RISE": num(dims, "connectorRise", 12, 18), "CONNECTOR_TOP": num(dims, "printTop", 18, 24),
+                  "CONNECTOR_MOUTH": num(dims, "mouthZ", 4, 6), "CONNECTOR_INPUT_TOP": num(dims, "inputTop", 12, 14), "STEM_D": num(dims, "collarD", 8, 8.4)}
+        if abs(values["CONNECTOR_TOP"] - values["CONNECTOR_MOUTH"] - values["CONNECTOR_RISE"]) > 1e-6:
+            raise Rejected("connector rise must equal printTop minus mouthZ")
+        return {"part": piece, "HEAD_ANGLE": angle, **values}
+    if piece == "vase":
+        profile = rows(geo.get("profile"), 48, [(1, 100), (0, PROFILE["build_volume_mm"][2])])  # as tall as the printer allows
+        if len(profile) < 2 or profile[0][1] != 0 or any(a[1] >= b[1] or abs(a[0] - b[0]) > b[1] - a[1] for a, b in zip(profile, profile[1:])):
+            raise Rejected("vase profile must rise from z=0 with slopes at most 45 degrees")
+        wall, floor = num(geo, "wall", 0.6, 2), num(geo, "floor", 2, 8)
+        if floor >= profile[1][1] or wall >= min(p[0] for p in profile):
+            raise Rejected("vase floor and wall must fit inside its profile")
+        flutes = geo.get("flutes", 0)
+        if not isinstance(flutes, int) or isinstance(flutes, bool) or not (flutes == 0 or 8 <= flutes <= 48):
+            raise Rejected("vase flutes are 0 (round) or 8 to 48 ribs")
+        depth = num(geo, "fluteDepth", 0, 0.06) if flutes else 0
+        return {"part": piece, "VASE_PROFILE": profile, "VASE_WALL": wall, "VASE_FLOOR": floor, "VASE_FLUTES": flutes, "VASE_FLUTE_DEPTH": depth}
+    if piece in ("thin_lavender", "thin_sprig"):  # flat flowers: their length and curve
+        return {"part": piece, "THIN_LEN": num(geo, "length", 60, 300 if geo.get("loose") is True else 240), "THIN_BEND": num(geo, "bend", 0, 35), "LOOSE": geo.get("loose") is True}
+    if piece in ("foliage", "slim_foliage"):
+        return {"part": piece, "LEAVES": rows(geo.get("leaves"), 5, [(20, 70), (4, 24), (0, 40), (-720, 720)]),
+                **({"FOLIAGE_HUB": num(geo, "hub", 12, 14)} if piece == "slim_foliage" else {})}
+    if piece == "bend":
+        return {"part": "bend", "BEND": num(geo, "angle", 5, 30)}
+    if piece in ("stem", "slim_stem") and "length" in geo:
+        values = {"part": piece, "STEM_LEN": num(geo, "length", 30, 120), "SOLID_BASE": geo.get("solid") is True}
+        if piece == "slim_stem":
+            dims = geo.get("dimensions") or {"shaftD": 4.8, "collarD": 8, "socketH": 10, "shoulder": 4, "topH": 4}
+            values.update({"SLIM_D": num(dims, "shaftD", 4.4, 5.6), "STEM_D": num(dims, "collarD", 8, 8.4),
+                           "SLIM_SOCKET": num(dims, "socketH", 10, 14), "SLIM_SHOULDER": num(dims, "shoulder", 2, 6), "SLIM_TOP": num(dims, "topH", 3, 6)})
+            if values["SLIM_SOCKET"] + 2 * values["SLIM_SHOULDER"] + values["SLIM_TOP"] >= values["STEM_LEN"]:
+                raise Rejected("slim stem is too short for its joint collars")
+            if 2 * values["SLIM_SHOULDER"] < values["STEM_D"] - values["SLIM_D"]:
+                raise Rejected("slim stem shoulders must rise at least 45 degrees")
+        return values
+    if piece != "head":
+        return {"part": piece}
+    core = rows(geo["core"], 8, [(0, 20), (0, 30)]) if geo.get("core") else []
+    if core and (len(core) < 2 or core[0][1] != 0 or any(a[1] >= b[1] or b[0] - a[0] > b[1] - a[1] for a, b in zip(core, core[1:]))):
+        raise Rejected("head core must rise from the bed with outward slopes at most 45 degrees")
+    return {"part": "head", "TIERS": scad_tiers(geo.get("tiers")), "SCALE": num(geo, "scale", 0.5, 5), "CORE": core}  # the build-volume check is the real limit
+
+
+def build_piece(geo):
+    """Render one piece, cached by its source and inputs, and check the mesh. Returns (stl bytes, stats, warnings)."""
+    d = defines(geo)
+    stl = CACHE / f"{b.digest(PARTS_SCAD.read_text(encoding='utf-8'), d)}.stl"
+    if not stl.exists():
+        CACHE.mkdir(parents=True, exist_ok=True)
+        tmp = stl.with_suffix(".part.stl")
+        b.run_openscad(PARTS_SCAD, tmp, d)
+        tmp.replace(stl)
+    errors, warnings, st = b.validate_mesh(b.load_stl(stl), {}, NO_SOCKETS, PROFILE)
+    if errors:
+        raise Rejected("; ".join(errors))
+    return stl.read_bytes(), st, warnings
+
+
+def slug(text):
+    return re.sub(r"[^a-z0-9]+", "-", str(text).lower()).strip("-")
+
+
+def parts_list(m):
+    out = ["# Petal print kit", "", f"Request: {m['request'] or '(none)'}", "",
+           "Nothing in this kit has been printed. Each piece passed geometry checks (closed, one body, flat on the bed, fits the build volume); that doesn't prove it prints well or fits.", "",
+           "| File | Piece | Color | Qty | Size (mm) | Notes |", "|---|---|---|---|---|---|"]
+    for r in m["rows"]:
+        piece = f"{r['name']} ({r['detail']})" if r["detail"] else r["name"]
+        size = " x ".join(map(str, r["size_mm"]))
+        out.append(f"| `{r['file']}` | {piece} | {r['color']} | {r['qty']} | {size} | {'; '.join(r['warnings']) or '-'} |")
+    if m.get("mode") == "loose":
+        leaf_note = "Slide each listed leaf ring over its stem peg and clamp it with the next piece; its 2 mm thickness leaves 6 mm of peg engaged." if any("leaf ring" in step for build in m["builds"] for step in build["steps"]) else "No leaf rings are included."
+        out += ["", f"{sum(r['qty'] for r in m['rows'])} pieces in all.", "", "## Printing",
+                "Print the flower and stem pieces as exported, without supports. For the vase, use spiral-vase slicing, zero top layers, zero infill, and a 4 mm solid bottom. Match the single-wall width to your nozzle and check the sliced wall before printing.", "",
+                "## Fit test first", "Test the keyed joints with the coupon and test peg before printing all the stems. These joints join stem pieces and heads; there are no mounting pegs, insert or feet.", "",
+                "## Putting it together", f"Add dry ballast to the wide vase base. Build each slim stem bottom-up in the order below, then set its solid bottom on the vase floor. The shafts are 4.8 mm wide. Follow each stem’s own rod lengths and bend positions; rounded crowns use different bottom lengths. Join extensions with their keys aligned. Place each outward stem bend with its key facing away from the bouquet centre. On a 70-degree head connector, the stem groove faces inward and the bloom faces outward. The connector turns the flower head, not the lower stem. Let the loose stems rest against the neck and each other; the preview is one possible resting arrangement. {leaf_note} White sprigs and smaller foliage sprays are added only where they fit.", "",
+                "## Stem by stem", *[f"{i}. Stem {b['peg'] + 1}, {b['label']}: {' → '.join(b['steps'])}" for i, b in enumerate(m["builds"], 1)], "",
+                "## Collision check", "Loose mode reports actual capsule overlap, without the pegged mode's extra 1 mm clearance. Contact with the neck and other stems is expected; overlaps below 1 mm are the prototype's solver tolerance, not proof of a physical fit.",
+                *[f"- {c}" for c in m["collisions"]], "", "## Try a small print first", "Start with a slim bottom piece, an extension and one 70-degree connector. Check both keyed fits before printing a whole bouquet. The 120 mm upright shafts may need a brim. Then try a few stems in the weighted vase to check leaning, sliding and tip resistance. Friction, flex and stability have not been physically tested."]
+        return "\n".join(out) + "\n"
+    out += ["", f"{sum(r['qty'] for r in m['rows'])} pieces in all.", "",
+            "## Printing", "Print every piece as exported, flat side down, with no supports.", "",
+            "## Fit test first",
+            "Push the test peg into each coupon hole. Holes 3, 4 and 5 have crush ribs of 0.3, 0.4 and 0.5 mm; the parts use 4. The peg should go in with firm thumb pressure, hold, and come back out. Its groove only fits one way: that's the key that keeps bent stems facing out.", "",
+            "## Putting it together",
+            "1. Put some weight in the bucket (coins or sand), then press the insert in, pegs up. It wedges in the taper just below the rim.",
+            "2. Build each stem up from its peg as listed under Stem by stem. Pegs push into ribbed holes, groove to key, so each piece only goes on one way, and the key turns every bent piece to curve outward; leaf rings slide over a peg.",
+            "3. Pegs are numbered from the middle of the insert outward, in a spiral; the more a peg leans, the farther out it is.", "",
+            *([f"## Stem by stem", *[f"{i}. Peg {b['peg'] + 1} (leans {b['lean']}°), {b['label']}: {' → '.join(b['steps'])}" for i, b in enumerate(m["builds"], 1)], ""] if m["builds"] else []),
+            "## Collision check",
+            "The app models every part as capsules a little larger than the part and keeps them 1 mm apart." + (" Predicted touches (mm of overlap, clearance included):" if m["collisions"] else " No part comes within 1 mm of another, and nothing touches the bucket."),
+            *[f"- {c}" for c in m["collisions"]], "",
+            "## Not checked", "The collision check models the designs, not printed parts, which vary by printer. Whether the bucket stays upright with heavy blooms on the outside."]
+    return "\n".join(out) + "\n"
+
+
+def build_steps(items):
+    """The app's stem-by-stem assembly list (model.js builds()): text only, trimmed."""
+    if items is None:
+        return []
+    # The app allows 40 flowers, plus up to 6 filler sprays.
+    if not isinstance(items, list) or len(items) > 60 or not all(isinstance(b, dict) and isinstance(b.get("steps"), list) for b in items):
+        raise Rejected("builds must be a list of up to 60 stems, each with a list of steps")
+    return [{"label": str(b.get("label") or "")[:60], "peg": int(num(b, "peg", 0, 39)), "lean": int(num(b, "lean", 0, 90)),
+             "steps": [str(t)[:80] for t in b["steps"][:20]]} for b in items]
+
+
+def part_filename(i, name, detail, color):
+    return f"parts/{i:02d}-{'-'.join(slug(t) for t in (name, detail, color) if t)}.stl"
+
+
+def measure_order(order):
+    """Use checked mesh bounds, including the two real fit-test pieces."""
+    rows = order.get("rows")
+    if not isinstance(rows, list) or not 1 <= len(rows) <= 100:
+        raise Rejected("send 1 to 100 kit rows")
+    measured = []
+    for i, row in enumerate(FIT_TEST + rows, 1):
+        name, color, detail = (str(row.get(k) or "")[:80] for k in ("name", "color", "detail"))
+        geo = row.get("geometry") or {}
+        try:
+            _, st, warnings = build_piece(geo)
+        except (Rejected, b.BuildError) as error:
+            raise Rejected(f"{name or 'piece'}: {error}")
+        measured.append({"file": part_filename(i, name, detail, color), "name": name,
+                         "detail": detail, "color": color, "qty": int(num(row, "qty", 1, 1000)),
+                         "piece": geo["piece"], "fit_test": i <= len(FIT_TEST),
+                         "size_mm": np.subtract(st["max"], st["min"]).round(3).tolist(), "warnings": warnings})
+    return {"rows": measured}
+
+
+def build_zip(order):
+    """order = {"request": text, "rows": the app's kit rows}. Returns ZIP bytes."""
+    rows = order.get("rows")
+    # A 24-rose bouquet already needs 52 rows (each head size, form and colour is its own print).
+    if not isinstance(rows, list) or not 1 <= len(rows) <= 100:
+        raise Rejected("send 1 to 100 kit rows")
+    clash = order.get("collisions") or []
+    mode = order.get("mode", "pegged")
+    if mode not in ("pegged", "loose"):
+        raise Rejected("mode must be pegged or loose")
+    m = {"request": str(order.get("request") or "")[:500], "rows": [], "builds": build_steps(order.get("builds")),
+         "mode": mode,
+         "collisions": [f"{str(c.get('a'))[:40]} and {str(c.get('b'))[:40]}: {num(c, 'depth', 0, 1000):.1f} mm" for c in clash[:40] if isinstance(c, dict)]}
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for i, row in enumerate(FIT_TEST + rows, 1):
+            name, color, detail = (str(row.get(k) or "")[:80] for k in ("name", "color", "detail"))
+            try:
+                data, st, warnings = build_piece(row.get("geometry") or {})
+            except (Rejected, b.BuildError) as e:
+                raise Rejected(f"{name or 'piece'}: {e}")
+            file = part_filename(i, name, detail, color)  # variants (width, bend) stay apart
+            z.writestr(file, data)
+            m["rows"].append({"file": file, "name": name, "detail": detail, "color": color, "qty": int(num(row, "qty", 1, 1000)),
+                              "size_mm": np.subtract(st["max"], st["min"]).round(1).tolist(), "overhang_mm2": st["overhang_mm2"], "warnings": warnings})
+        if order.get("print_plan") is not None:
+            if not isinstance(order["print_plan"], dict):
+                raise Rejected("print_plan must be an object")
+            guide = json.dumps(order["print_plan"], indent=1, allow_nan=False)
+            if len(guide.encode()) > 200_000:
+                raise Rejected("print plan is too large")
+            z.writestr("print-plan.json", guide)
+        z.writestr("parts-list.md", parts_list(m))
+        z.writestr("manifest.json", json.dumps(m, indent=1))
+    return buf.getvalue()
+
+
+# ponytail: one build at a time (a global lock); fine for one local user
+BUILD = threading.Lock()
+
+
+class Handler(SimpleHTTPRequestHandler):
+    def __init__(self, *args, **kw):
+        super().__init__(*args, directory=str(ROOT / "app"), **kw)
+
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
+    def send_head(self):
+        # Local edits must replace scripts even when copied files retain an older modification time.
+        for name in ("If-Modified-Since", "If-None-Match"):
+            if name in self.headers:
+                del self.headers[name]
+        return super().send_head()
+
+    def do_POST(self):
+        if self.path not in ("/api/build", "/api/measure"):
+            return self.send_error(HTTPStatus.NOT_FOUND)
+        origin = self.headers.get("Origin")
+        if origin and origin != f"http://{self.headers.get('Host')}":  # only the app's own page may build
+            return self.send_error(HTTPStatus.FORBIDDEN)
+        size = int(self.headers.get("Content-Length") or 0)
+        if not 0 < size <= 1_000_000:
+            return self.send_error(HTTPStatus.REQUEST_ENTITY_TOO_LARGE if size else HTTPStatus.LENGTH_REQUIRED)
+        try:
+            order = json.loads(self.rfile.read(size))
+            with BUILD:
+                if self.path == "/api/measure":
+                    body, ctype, status = json.dumps(measure_order(order)).encode(), "application/json", HTTPStatus.OK
+                else:
+                    body, ctype, status = build_zip(order), "application/zip", HTTPStatus.OK
+        except (b.BuildError, ValueError, TypeError, AttributeError) as e:
+            body, ctype, status = json.dumps({"error": str(e)}).encode(), "application/json", HTTPStatus.UNPROCESSABLE_ENTITY
+        self.send_response(status)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+if __name__ == "__main__":
+    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8770
+    print(f"Petal on http://127.0.0.1:{port}", flush=True)
+    ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()

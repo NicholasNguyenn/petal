@@ -1,0 +1,998 @@
+// Bouquet state, the scripted request reader, printable designs and kit counting. No DOM, so it can be tested alone.
+import { add, sub, mul, capsule, ball as orb, body, overlap, closestPoints } from './geometry.js';
+// ponytail: a small phrase reader stands in for the AI until model access exists; replace readRequest.
+
+export const COLORS = {
+  red: '#b81d3a', pink: '#e768a1', blush: '#efacc9', berry: '#c94a87', peach: '#f5a97a', coral: '#ef7f5f',
+  white: '#fbf8f0', cream: '#f7e6bd', yellow: '#f7c21c', lavender: '#a896dc', purple: '#7d5bbf',
+};
+
+export const SPECIES = {
+  rose: { plural: 'roses', color: 'red', bloomMm: 55, sepals: true, leaves: 1, center: false, shape: 'round', order: 1 },
+  dahlia: { plural: 'dahlias', color: 'peach', bloomMm: 70, sepals: true, leaves: 1, center: false, shape: 'pointed', order: 0 },
+  tulip: { plural: 'tulips', color: 'pink', bloomMm: 45, sepals: false, leaves: 1, center: false, shape: 'pointed', order: 2 },
+  daisy: { plural: 'daisies', color: 'white', bloomMm: 55, sepals: false, leaves: 1, center: true, shape: 'round', order: 3 },
+  lavender: { plural: 'lavender', color: 'lavender', bloomMm: null, sepals: false, leaves: 0, center: false, shape: null, order: 4 },
+};
+
+export const LIMITS = { flowers: 40, minMm: 40, maxMm: 110, minWidth: 0.75, maxWidth: 1.5 };
+export const EXAMPLE = 'three roses, four daisies, two tulips, one dahlia and three lavender';
+
+const WORDS = { a: 1, an: 1, zero: 0, no: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, dozen: 12 };
+const NUMBER = `\\d+|${Object.keys(WORDS).join('|')}`;
+const SPECIES_WORDS = Object.entries(SPECIES).flatMap(([k, s]) => [[k, k], [s.plural, k]]);
+
+let nextId = 1;
+// The k-th flower of a species in a bouquet; default sizes step through SIZES, so no two neighbours match.
+// Every species comes in at least three variants, as in LEGO's rose bouquets: open, half-open and bud (for daisies,
+// double, single and young). The k-th flower of a species cycles through them, bigger when open, smaller as a
+// bud, with SIZES varying neighbours a little more.
+export const STAGES = ['open', 'half', 'bud'];
+const STAGE_SIZE = { open: 1.1, half: 0.95, bud: 0.8 };
+// Each stage also comes in three forms (see vary()); the j-th flower of a species and stage takes form j % 3.
+export const FORMS = ['classic', 'relaxed', 'tight'];
+const flower = (species, color, k = 0) => {
+  const stage = STAGES[k % STAGES.length], base = SPECIES[species].bloomMm;
+  const mm = base && Math.min(LIMITS.maxMm, Math.max(LIMITS.minMm, Math.round((base * STAGE_SIZE[stage] * SIZES[k % SIZES.length]) / 5) * 5));
+  return { id: nextId++, species, color: color || SPECIES[species].color, width: 1, mm, stage, form: Math.floor(k / STAGES.length) % FORMS.length };
+};
+const speciesOf = (word) => (SPECIES_WORDS.find(([w]) => w === word) || [])[1];
+const fail = (message) => ({ ok: false, message });
+const label = (species, n) => (n === 1 ? species : SPECIES[species].plural);
+
+// ---- the holder ----
+// A printed bucket holds an insert just below its rim (z = soil; the rim is at z = 3). Each stem plugs onto
+// a peg on the insert. Pegs lean out along lines from a focal point below the insert, so stems fan out
+// without crossing and heads land on a dome. They lean at most 40°, so they print without supports, and
+// the outermost stems clear the rim. Above the rim, a stem's second segment can be a bent piece (up to
+// 30°), so outer heads curve out to 70° from upright. Lengths in mm; the same numbers drive
+// scad/parts.scad insert() and bend().
+// Pegs spread over the insert out to 37 mm and lean at most 25°, so the bouquet stays tall and narrow like
+// LEGO's botanical bouquets in a vase; bends add up to 30° for the outer flowers.
+export const HOLDER = { soil: -10, rim: 3, rimInner: 54.4, focal: 80, maxLean: 25, maxBend: 30, boss: 4, segment: 30, stemD: 8 };
+// Shared by the loose preview, settling constraints and exported vase. z=0 is the print bed.
+export const VASE = { profile: [[45, 0], [49, 8], [49, 25], [18, 92], [18, 105]], wall: 0.8, floor: 4, flutes: 24, fluteDepth: 0.03 };
+export const FULL_VASE = { ...VASE, profile: [[45, 0], [49, 8], [49, 25], [24, 92], [24, 105]] };
+// More than 18 roses need a wider neck still, so the stems fan wide enough to reach a bigger crown.
+export const WIDE_VASE = { ...VASE, profile: [[45, 0], [49, 8], [49, 25], [30, 92], [30, 105]] };
+// More than 24 roses stand in a wide-mouthed jar on the same base.
+export const JAR_VASE = { ...VASE, profile: [[45, 0], [49, 8], [49, 25], [36, 92], [36, 105]] };
+// The vase's ribs: shallow vertical flutes that only bulge outward (by up to depth × the radius), so the inside is
+// never smaller than the round profile every collision check uses. No flutes is a plain round vase.
+// Vase glazes (vase.color), kept apart from the flower colors.
+export const GLAZES = { cream: '#f7e6bd', porcelain: '#f3f1ec', sage: '#9db49a', slate: '#4e5f70', blush: '#e9c2c4' };
+export const vaseFlutes = (v) => ({ count: v.flutes || 0, depth: v.fluteDepth || 0 });
+export const fluted = (r, angle, { count, depth }) => r * (1 + (depth * (1 + Math.cos(count * angle))) / 2);
+export const vaseFor = (flowers) => !flowers.every((f) => f.species === 'rose') || flowers.length <= 12 ? VASE : flowers.length > 24 ? JAR_VASE : flowers.length > 18 ? WIDE_VASE : FULL_VASE;
+// Loose stems keep the proven keyed joint in short collars, with a slimmer shaft between them.
+// The first 120 mm piece puts its upper collar above the neck, where it cannot choke the bundle.
+export const SLIM = { shaftD: 4.8, collarD: 8, socketH: 10, shoulder: 4, topH: 4, first: 120,
+  headAngle: 70, connectorRise: 15, printTop: 20, mouthZ: 5, inputTop: 12,
+  foliageHubH: 12, foliageLeaves: [[38, 10, 20, 0], [34, 9, 28, 120], [30, 8, 34, 240]] };
+export const connectorOffset = (angle = SLIM.headAngle) => ({ x: SLIM.connectorRise * Math.tan(angle * Math.PI / 360), z: SLIM.connectorRise });
+// After the first piece, the rest splits into as few pieces of at most 120 mm as it takes, in even 15 mm steps,
+// so none is shorter than its two joint collars allow (30 mm). A final 3 mm trim can shorten the last piece.
+export function slimPieces(length) {
+  const left = length - SLIM.first, n = Math.ceil(left / 120), each = Math.ceil(left / n / 15) * 15;
+  return [SLIM.first, ...Array.from({ length: n }, (_, k) => (k < n - 1 ? each : left - each * (n - 1)))];
+}
+// The adapter is printed head-peg up. Transform its print coordinates into the incoming stem frame.
+export function connectorPoint(q, angle = SLIM.headAngle) {
+  const a = angle * Math.PI / 180, d = connectorOffset(angle).x, x = q[0] + d, z = q[2] - SLIM.mouthZ;
+  return [-Math.cos(a) * x + Math.sin(a) * z, -q[1], Math.sin(a) * x + Math.cos(a) * z];
+}
+const NATURAL_PINKS = ["pink","blush","pink","pink","berry","blush","blush","blush","pink","berry","pink","pink","blush","berry","pink","pink","pink","pink","pink","pink","pink","blush","blush","pink","blush","pink","pink","pink","pink","pink"];
+export function pinkRoses(count = 12, {classic = true} = {}) {
+  const natural=count===30&&!classic;
+  // Keep the original sets for loose/pegged comparison. The rounded 30-rose study uses more open blooms.
+  const sizes = [40, 55, 65, 45, 60, 55, 40, 65, 50, 60, 45, 55, ...(count >= 18 ? [40, 45, 40, 45, 40, 40] : []), ...(count >= 24 ? [45, 50, 40, 50, 45, 40] : []), ...(count === 30 ? [40, 45, 50, 40, 45, 50] : [])];
+  const flowers = start(`${sizes.length} pink roses`), seen = {};
+  const order=[...sizes.keys()].sort((a,b)=>sizes[b]-sizes[a]||a-b);
+  return flowers.map((f, i) => {
+    const stage = natural ? (order.indexOf(i)<12?'open':order.indexOf(i)<24?'half':'bud') : sizes[i] >= 60 ? 'open' : sizes[i] >= 50 ? 'half' : 'bud';
+    seen[stage] = (seen[stage] ?? -1) + 1;
+    return { ...f, mm: natural&&stage==='half'?Math.max(45,sizes[i]):sizes[i], width: natural&&sizes[i]<=45?1.25:sizes[i] <= 45 ? 0.75 : 1, stage, form: seen[stage] % FORMS.length, color: natural?NATURAL_PINKS[i]:['blush', 'pink', 'berry', 'pink'][i % 4] };
+  });
+}
+export const naturalRoses = (count = 30) => pinkRoses(count,{classic:false});
+const rad = (d) => (d * Math.PI) / 180;
+
+// ---- arranging, after florists' rules ----
+// From the INFLIBNET floral-arrangement chapter (ebooks.inflibnet.ac.in/hsp02/chapter/floral-arrangement):
+// the arrangement stands about 1.5 times its container; large, fully open blooms sit low and near the
+// center; buds and smaller flowers go on the top and sides; stems are cut to different lengths; long,
+// slender line flowers reach outward; flowers cover the container's rim. In a round bucket bouquet that
+// becomes three rings of pegs, from the middle out:
+//   top    line flowers (lavender) and the smallest blooms, on the longest stems
+//   focal  the largest blooms, lower and near the center
+//   collar the rest, bent out over the rim on the shortest stems
+const BUCKET_H = 95;
+// The source asks for at least 1.5x the container; LEGO bouquets in a vase stand about 2-2.5x, so 2.2x.
+const TOP = HOLDER.rim + 2.2 * BUCKET_H;  // where the tallest heads reach
+const RING_HEIGHT = { top: 1, focal: 0.55, collar: 0.3 };  // fraction of the height above the rim
+const JITTER = [0, 28, -28, 14, -14, 40, -40];  // mm, so neighbouring stems differ in length and heads layer
+const SIZES = [1, 0.85, 1.12, 0.92, 1.2];  // default bloom sizes vary like buds and open blooms
+
+// Gap fillers, after LEGO's own arranging guide (lego.com, "How to build a spring bouquet with LEGO
+// Botanicals"): foliage behind or around the focal flowers to fill empty spaces, small multi-stem filler
+// flowers between them, leafy pieces a little taller or lower than the blooms. Their designer said fullness
+// comes from greenery (Brick Fanatics interview, 10280 Flower Bouquet). Added automatically, about 0.8 per
+// bloom: sprigs on the inner pegs, foliage on the outer ones. Arms and leaves lean at most 40°, so they print
+// without supports. Sprig arms are [length, lean, azimuth]; foliage leaves [length, width, lean, azimuth].
+export const FILLER = {
+  sprig: { name: "Baby's breath", color: 'white' },  // a thin flat piece: see THIN
+  foliage: { name: 'Foliage sprays', color: 'green', reach: 26, r: 16,
+    leaves: [[58, 16, 14, 0], [50, 14, 30, 120], [46, 13, 34, 240]] },
+};
+
+// A stem bends a little more than its peg leans, in 15° steps, so the bent pieces stay interchangeable.
+// Long stems stay straight and medium ones bend at most 15°, so the bouquet stays tall and narrow; only the
+// short outer stems bend 30° to tip their heads out over the rim, as in LEGO bouquets.
+export const bendFor = (lean, segments = 2) => {
+  const b = Math.min(HOLDER.maxBend, Math.round((1.2 * lean) / 15) * 15);
+  return segments >= 5 ? 0 : segments >= 3 ? Math.min(15, b) : b;
+};
+
+// Where a stem ends, in its own frame: z up the peg, x the way the peg leans. The first segment is
+// straight (it passes the rim), then a leaf ring, then the bent segment (10 mm straight, a 20 mm arc).
+// The printed pieces of one stem, bottom up, in 30 mm units: { start, units, bent }. A joint is only needed
+// where something sits: the first leaf ring (after unit 1), the bent piece (unit 2 on its own) and the second
+// leaf ring (after unit 2). Between joints, runs print as few pieces as possible, each at most 4 units
+// (120 mm), about as tall as an 8 mm rod prints upright without wobbling.
+export function stemPieces(segments, bend = 0, leaves = false) {
+  const cuts = new Set([0, segments]);
+  if (leaves) cuts.add(1);
+  if (bend) { cuts.add(1); cuts.add(2); }
+  if (leafRings(segments, leaves) > 1) cuts.add(2);
+  const at = [...cuts].sort((a, b) => a - b), out = [];
+  for (let k = 0; k + 1 < at.length; k++) {
+    const run = at[k + 1] - at[k], n = Math.ceil(run / 4);
+    for (let j = 0, start = at[k]; j < n; j++) {
+      const units = Math.floor(run / n) + (j < run % n ? 1 : 0);
+      out.push({ start, units, bent: Boolean(bend) && start === 1 });
+      start += units;
+    }
+  }
+  return out;
+}
+
+// Stems of 4 or more segments get a second leaf ring just above the bend, so tall stems aren't bare (LEGO
+// bouquets hang leaves along their stems).
+export const leafRings = (segments, leaves) => (leaves ? (segments >= 4 ? 2 : 1) : 0);
+export function stemEnd(segments, bend, leaves) {
+  const S = HOLDER.segment, b = rad(bend), up = (segments - 2) * S + (leafRings(segments, leaves) > 1 ? LAYER : 0);
+  let x = 0, z = HOLDER.boss + S + (leaves ? LAYER : 0) + 10;
+  if (bend) { x = (20 / b) * (1 - Math.cos(b)); z += (20 / b) * Math.sin(b); } else z += 20;
+  return { x: x + Math.sin(b) * up, z: z + Math.cos(b) * up };
+}
+
+// Peg i of n. Pegs spread evenly over the insert; each leans away from the focal point below it.
+// `fan` is the most a peg leans (25° by default; wider when crowded). Pegs always spread over the same 37 mm of
+// insert, so a wider fan leans them more rather than moving them outward.
+const PEG_SPREAD = HOLDER.focal * Math.tan(rad(HOLDER.maxLean));
+function pegAt(i, n, fan = HOLDER.maxLean) {
+  const rho = n === 1 ? 0 : PEG_SPREAD * Math.sqrt((i + 0.5) / n);
+  const l = Math.atan((rho * Math.tan(rad(fan))) / PEG_SPREAD), lean = (l * 180) / Math.PI, azimuth = (i * 137.508) % 360, a = rad(azimuth);
+  return { i, lean, azimuth, a,
+    dir: { x: Math.sin(l) * Math.cos(a), y: Math.sin(l) * Math.sin(a), z: Math.cos(l) },
+    socket: { x: rho * Math.cos(a), y: rho * Math.sin(a), z: HOLDER.soil },
+    side: { x: Math.cos(l) * Math.cos(a), y: Math.cos(l) * Math.sin(a), z: -Math.sin(l) } };
+}
+
+// A placement: where the stem on peg `pg` ends (`end`, in its frame) and which way the top faces.
+function settle(pg, end, bend, more) {
+  const t = rad(pg.lean + bend), at = (k) => pg.socket[k] + pg.side[k] * end.x + pg.dir[k] * end.z;
+  return { x: at('x'), y: at('y'), z: at('z'), socket: pg.socket, dir: pg.dir, out: pg.side, lean: pg.lean, bend, azimuth: pg.azimuth, peg: pg.i,
+    head: { x: Math.sin(t) * Math.cos(pg.a), y: Math.sin(t) * Math.sin(pg.a), z: Math.cos(t) }, ...more };
+}
+
+// A stacked stem on peg i of n, with `segments` 30 mm segments (and a leaf ring after the first, if it has one).
+function place(leaves, i, n, segments, ring, fan) {
+  const pg = pegAt(i, n, fan), bend = bendFor(pg.lean, segments);
+  return settle(pg, stemEnd(segments, bend, leaves), bend, { segments, ring });
+}
+
+// ---- thin flowers: lavender and baby's breath, printed flat and standing in a foot (print test 5) ----
+// One flat piece, stem and blooms together, so a 4 mm stem can be long and curve outward in its own plane.
+// Its tab slides into a foot on the insert peg; the stem starts at the top of the foot. Lengths come in
+// 25 mm steps (step k = 40 + 25k mm, so k runs 2 to 8 like segments: 90 to 240 mm, printed across the bed's
+// diagonal) and curves in 5° steps, so similar stems share a print.
+export const THIN = { foot: 16.5, maxBend: 35 };
+export const thinLen = (k) => 40 + 25 * k;
+// Long flat stems curve over their whole length, so a gentle curve (about half the peg's lean) is plenty.
+const thinBend = (lean) => Math.min(THIN.maxBend, Math.round((0.5 * lean) / 5) * 5);
+function placeThin(i, n, k, ring, fan) {
+  const pg = pegAt(i, n, fan), bend = thinBend(pg.lean), len = thinLen(k), b = rad(bend);
+  const end = bend ? { x: (len / b) * (1 - Math.cos(b)), z: THIN.foot + (len / b) * Math.sin(b) } : { x: 0, z: THIN.foot + len };
+  return settle(pg, end, bend, { len, segments: 0, thin: true, ring });
+}
+
+// The whole bouquet: blooms on a golden-angle spiral of pegs, filled ring by ring, with fillers on pegs
+// spread evenly between them. Returns { at: id -> placement, fillers: [placement + kind] }. A placement is
+// { x, y, z (head base), socket (on the insert), dir (unit, along the peg), out (unit, the way it leans),
+// lean, bend, azimuth (degrees), segments, ring, peg, head (unit, the way the head faces) }.
+const arranged = new Map();
+export function arrange(flowers) {
+  const key = JSON.stringify(flowers.map((f) => [f.id, f.species, f.color, f.width, f.mm, f.stage, f.form]));
+  if (!arranged.has(key)) { if (arranged.size > 16) arranged.clear(); arranged.set(key, roomy(flowers)); }
+  return arranged.get(key);
+}
+
+// Crowded bouquets fan wider: arrange with pegs leaning up to 25° (tall and narrow), and if anything still
+// collides, 30°, 35° and 40° (the most a peg prints at), keeping the first that clears, else the fewest collisions.
+function roomy(flowers) {
+  let best = null;
+  for (const fan of [25, 30, 35, 40]) {
+    const a = arrangeOnce(flowers, fan), n = clashesIn(flowers, a).length;
+    if (!best || n < best.n) best = { a, n };
+    if (!n) break;
+  }
+  return best.a;
+}
+
+export const arrangementSeed = (flowers) => arrangeOnce(flowers, HOLDER.maxLean, true);
+function arrangeOnce(flowers, fan, seedOnly = false) {
+  const n = flowers.length, at = new Map(), fillers = [];
+  if (!n) return { at, fillers };
+  const m = Math.min(40 - n, Math.round(0.8 * n)), N = n + m;
+  const fillerPegs = new Set(Array.from({ length: m }, (_, k) => Math.floor(((k + 0.5) * N) / m)));
+  const bloomPegs = Array.from({ length: N }, (_, j) => j).filter((j) => !fillerPegs.has(j));
+
+  const nTop = Math.max(1, Math.round(0.25 * n)), nFocal = Math.round(0.4 * n);
+  const lines = flowers.filter((f) => f.species === 'lavender');
+  const blooms = flowers.filter((f) => f.species !== 'lavender').sort((a, b) => a.mm - b.mm || a.id - b.id);  // small to large
+  const top = [...lines, ...blooms].slice(0, nTop);
+  const rest = [...blooms.filter((f) => !top.includes(f)), ...lines.filter((f) => !top.includes(f))];
+  const focal = blooms.filter((f) => !top.includes(f)).slice(-nFocal);
+  // Within a ring, repeats spread around the bouquet (florists distribute them): each flower takes the free
+  // peg farthest around from the pegs its kind and color already hold.
+  const az = (j) => (j * 137.508) % 360, apart = (a, b) => { const d = Math.abs(az(a) - az(b)) % 360; return Math.min(d, 360 - d); };
+  const spread = (members, ring, slots) => {
+    const free = [...slots], held = new Map();
+    return [...members].sort((a, b) => a.species.localeCompare(b.species) || a.id - b.id).map((f) => {
+      const kind = `${f.species}|${f.color}`, mine = held.get(kind) || [];
+      const score = (j) => (mine.length ? Math.min(...mine.map((k) => apart(j, k))) : -j);
+      const j = free.reduce((best, c) => (score(c) > score(best) ? c : best));
+      free.splice(free.indexOf(j), 1);
+      held.set(kind, [...mine, j]);
+      return [f, ring, j];
+    });
+  };
+  const collar = rest.filter((f) => !focal.includes(f));
+  const pegs = [...spread(top, 'top', bloomPegs.slice(0, nTop)), ...spread(focal, 'focal', bloomPegs.slice(nTop, nTop + focal.length)),
+    ...spread(collar, 'collar', bloomPegs.slice(nTop + focal.length))];
+  const put = (f, ring, i, k) => (f.species === 'lavender' ? placeThin(i, N, k, ring, fan) : place(SPECIES[f.species].leaves, i, N, k, ring, fan));
+
+  // Each ring has a height; stems start at the length that lands their head nearest it.
+  const span = TOP - HOLDER.rim;
+  const items = pegs.map(([f, ring, i], k) => {
+    const want = HOLDER.rim + RING_HEIGHT[ring] * span - (f.species === 'lavender' ? 0 : 0.3 * f.mm) + JITTER[k % JITTER.length];  // lavender ends at its tip
+    let best = 2;
+    for (let s = 3; s <= 8; s++) if (Math.abs(put(f, ring, i, s).z - want) < Math.abs(put(f, ring, i, best).z - want)) best = s;
+    return { f, ring, i, want, k: best };
+  });
+
+  // Collisions, avoided with the capsule model (bodyOf). While any stem collides, try lengthening or
+  // shortening one colliding stem by one or two steps, and keep the change that most lowers
+  // 1000 x (collision depth in mm) + (distance from its target height / 25 mm)^2 + 0.15 x its length step.
+  // Heights stay as near the florist targets as the collisions allow; stems that don't collide don't move.
+  // (Also choosing bends was tried: it barely helped and widened the bouquet.)
+  const memo = new Map();
+  const look = (it, k) => {
+    const key = `${it.f.id}|${it.i}|${k}`;
+    if (!memo.has(key)) { const p = put(it.f, it.ring, it.i, k); memo.set(key, { p, B: bodyOf(it.f, p, false) }); }  // leaves come after
+    return memo.get(key);
+  };
+  const pairs = new Map();
+  const pair = (it, k, o) => {
+    const mine = `${it.f.id}|${it.i}|${k}`, theirs = `${o.f.id}|${o.i}|${o.k}`, key = it.f.id < o.f.id ? `${mine}|${theirs}` : `${theirs}|${mine}`;
+    if (!pairs.has(key)) pairs.set(key, Math.max(0, overlap(look(it, k).B, look(o, o.k).B, CLEAR)));
+    return pairs.get(key);
+  };
+  const hits = (it, k) => items.reduce((s, o) => (o === it ? s : s + pair(it, k, o)), Math.max(0, bucketDepth(look(it, k).B)));
+  const cost = (it, k) => 1000 * hits(it, k) + ((look(it, k).p.z - it.want) / 25) ** 2 + 0.15 * k;
+  // ponytail: a 1.5 s cap keeps a crowded 30-flower request from freezing the page; it may leave collisions,
+  // which collisions() then reports. (Trading pegs within a ring was tried: no bouquet improved.)
+  for (const f of flowers) if (f.species !== 'lavender') headShapes(f);  // built (and cached) before the clock starts
+  const deadline = seedOnly ? Infinity : Date.now() + 1500;
+  for (let round = 0; round < 80 && Date.now() < deadline; round++) {
+    let best = null, gain = 1e-6;
+    for (const it of items.filter((o) => hits(o, o.k) > 0)) {
+      const now = cost(it, it.k);
+      for (const dk of [-2, -1, 1, 2]) {
+        const k = it.k + dk;
+        if (k >= 2 && k <= 8 && now - cost(it, k) > gain) { gain = now - cost(it, k); best = [it, k]; }
+      }
+    }
+    if (!best) break;
+    best[0].k = best[1];
+  }
+  // Leaves last: each leaf ring turns (in 30° steps, nearest its usual direction first) to the angle that
+  // clears everything else; if none does, to the one that overlaps least.
+  const placed = items.map((it) => { at.set(it.f.id, { ...look(it, it.k).p }); return bodyOf(it.f, at.get(it.f.id)); });
+  items.forEach((it, n) => {
+    const p = at.get(it.f.id), rings = leafRings(p.segments, Boolean(SPECIES[it.f.species].leaves));
+    for (let j = 0; j < rings; j++) {
+      let best = null;
+      for (const a of [0, 30, -30, 60, -60, 90, -90, 120, -120, 150, -150, 180]) {
+        p.leafTurn = j ? [p.leafTurn[0], a] : [a, 0];
+        const L = body(stemShapes(p, true, it.f.species).leaves);  // only the leaves move
+        const worst = Math.max(bucketDepth(L), ...placed.map((o, m) => (m === n ? -Infinity : overlap(L, o, CLEAR))));
+        if (!best || worst < best.worst) best = { worst, turn: [...p.leafTurn] };
+        if (worst <= 0) break;
+      }
+      p.leafTurn = best.turn;
+      placed[n] = bodyOf(it.f, p);
+    }
+  });
+  if (seedOnly) return { at, fillers };  // deterministic iteration budget; loose mode has no automatic fillers
+
+  // Fillers sit between the blooms: sprigs at 65% of the bouquet's height, between the focal flowers;
+  // foliage low at 20%, spreading out over the rim as in LEGO bouquets. Each takes the stem length nearest
+  // that height that collides with nothing placed so far; a filler that can't fit anywhere is left out.
+  for (const [q, i] of [...fillerPegs].entries()) {
+    const kind = i < N / 2 ? 'sprig' : 'foliage', reach = kind === 'sprig' ? 0 : FILLER.foliage.reach;
+    const want = HOLDER.rim + (kind === 'sprig' ? 0.65 : 0.2) * span - reach + JITTER[q % JITTER.length];
+    const make = (k) => (kind === 'sprig' ? placeThin(i, N, k, 'filler', fan) : place(false, i, N, k, 'filler', fan));
+    const fits = [2, 3, 4, 5, 6, 7].map(make).filter((p) => p.z <= TOP - reach).sort((a, b) => Math.abs(a.z - want) - Math.abs(b.z - want))
+      .map((p) => ({ p, B: bodyOf({ kind }, p) }))
+      .find(({ B }) => bucketDepth(B) <= 0 && placed.every((o) => overlap(B, o, CLEAR) <= 0));
+    if (!fits) continue;
+    placed.push(fits.B);
+    fillers.push({ ...fits.p, kind });
+  }
+  return { at, fillers };
+}
+
+// Every predicted collision in the arranged bouquet, deepest first: [{ a, b, depth (mm, clearance included) }].
+// Empty means no two parts come within CLEAR mm and nothing pokes into the bucket.
+export const collisions = (flowers) => clashesIn(flowers, arrange(flowers));
+function clashesIn(flowers, { at, fillers }) {
+  const out = [];
+  const bodies = [...flowers.map((f) => bodyOf(f, at.get(f.id))), ...fillers.map((p) => bodyOf(p, p))];
+  bodies.forEach((A, i) => {
+    if (bucketDepth(A) > 0) out.push({ a: A.label, b: 'bucket', depth: bucketDepth(A) });
+    for (const B of bodies.slice(i + 1)) { const d = overlap(A, B, CLEAR); if (d > 0) out.push({ a: A.label, b: B.label, depth: d }); }
+  });
+  return out.sort((x, y) => y.depth - x.depth);
+}
+
+export const layout = (flowers) => arrange(flowers).at;
+
+// ---- collisions: one model for predicting, avoiding and reporting them ----
+// Every part is a set of capsules (app/geometry.js), built from the same numbers that draw the preview and
+// print the parts, and sized to contain them: a petal is four balls along its midrib, each as wide as the
+// petal there (cup and thickness included); a stem is capsules along its axis; a leaf, bud spike or branch is
+// a capsule; a blossom cluster a ball. Printed parts can't pass through each other, so two parts collide when
+// they come within CLEAR mm. app/model.test.mjs checks the balls really contain sampled petal surfaces and
+// that the stem capsules end where the heads sit.
+export const CLEAR = 1;
+// Baby's breath as its own small round bouquet, a slotted X of n: the flat stem's tip pushes into a hub
+// (printed upright) with SPRIG.fins radial slots, and each slot takes one identical flat fin. A fin is a tab
+// plus twigs [angle out from the stem, length] rooted SPRIG.root mm off the axis at the hub's top, each
+// ending in a cluster of tiny florets ([across, along] the twig from its tip), about 34 mm across in all. Fins can only touch within 4 mm of
+// the axis, so florets stay outside that (app/model.test.mjs checks, and that scad/parts.scad matches).
+export const SPRIG = { fins: 6, root: 6, hubD: 12, hubH: 12, socket: 6, slot: 2.6, floret: 2.1, twigs: [[26, 7], [46, 8], [66, 7], [86, 6]], florets: [[0, 0], [-2, -2.2], [2, -2]] };
+// A baby's breath's hub and fins, as kit rows (add(key, row, qty)) and build steps; shared by both modes.
+export const sprigTop = (add) => {
+  add('sprig_hub', { part: 'sprig_hub', name: "Baby's breath hubs", detail: `${SPRIG.fins} slots`, color: 'green', geometry: { piece: 'sprig_hub' } }, 1);
+  add('sprig_fin', { part: 'sprig_fin', name: "Baby's breath floret fins", detail: '', color: 'white', geometry: { piece: 'sprig_fin' } }, SPRIG.fins);
+};
+export const SPRIG_STEPS = ['hub onto the stem tip', `${SPRIG.fins} floret fins down into the hub slots`];
+const vec = (o) => [o.x, o.y, o.z];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+
+// A head's shapes in its own frame (z up its axis, as garden.js bloom() draws it), for its own form.
+const headShapeCache = new Map();
+export function headShapes(f) {
+  const key = JSON.stringify([f.species, f.width, f.mm, f.stage, f.form || 0]);
+  if (headShapeCache.has(key)) return headShapeCache.get(key);
+  const out = formShapes(f);
+  if (headShapeCache.size > 96) headShapeCache.clear();
+  headShapeCache.set(key, out);
+  return out;
+}
+function formShapes(f) {
+  const out = [];
+  for (const piece of design(f)) {
+    if (piece.piece === 'center') { out.push(orb([0, 0, piece.z + 4.5], 9)); continue; }
+    if (!piece.tiers) continue;
+    const s = piece.scale;
+    if (piece.core) out.push(...coreShapes(piece.core, s, piece.z));
+    if (piece.tiers.some((t) => !t.flat)) out.push(capsule([0, 0, piece.z], [0, 0, piece.z + 10 * s], 6 * s));  // the hub
+    for (const t of piece.tiers) for (let i = 0; i < t.n; i++) out.push(...petalCapsules(t, rad((i * 360) / t.n + t.phase), s, piece.z));
+  }
+  return out;
+}
+
+// The support cup (scad/parts.scad head(): CORE rotate-extruded and scaled), fitted like the petals: 16 meridians
+// of capsules set CORE_INSET mm inside its flared side hold its whole surface (side, bottom and top, sampled about
+// 1 mm apart; each point grows its nearest capsule, plus half the sample spacing and HEAD_PAD), and the largest
+// ball that fits inside it fills the middle with the hub. Another part can't reach the inside without crossing
+// that surface, where the contact is found. (A ring of balls before reached about 2 mm past the flare and its
+// central ball 4 mm below the head's base.)
+const CORE_K = 16, CORE_INSET = 3, CORE_STEP = 1;
+function coreShapes(core, s, z0) {
+  const top = core.at(-1)[1] * s, outline = [[0, 0], ...core.map(([r, z]) => [r * s, z * s]), [0, top]];
+  const edges = outline.slice(1).map((q, i) => [outline[i], q]);  // bottom, side, top: not the axis
+  const d2 = ([r, z], [[r1, z1], [r2, z2]]) => { const dr = r2 - r1, dz = z2 - z1, t = Math.max(0, Math.min(1, ((r - r1) * dr + (z - z1) * dz) / (dr * dr + dz * dz || 1))); return Math.hypot(r - r1 - t * dr, z - z1 - t * dz); };
+  let ball = { c: 0, r: 0 };
+  for (let c = 0; c <= top; c += 0.25) { const r = Math.min(...edges.map((e) => d2([0, c], e))); if (r > ball.r) ball = { c, r }; }
+  // Each meridian starts on the bottom at the hub (radius 6, as headShapes' hub capsule), then follows the side inset.
+  const side = [[6 * s, 0], ...outline.slice(1, -1).map(([r, z]) => [Math.max(0, r - CORE_INSET * s), z])];
+  const caps = Array.from({ length: CORE_K }, (_, k) => {
+    const a = (2 * Math.PI * k) / CORE_K, P = ([r, z]) => [r * Math.cos(a), r * Math.sin(a), z0 + z];
+    return side.slice(1).map((q, j) => ({ a: P(side[j]), b: P(q), r: 0, k }));
+  });
+  const grow = (p, ang) => {
+    if (Math.hypot(p[0], p[1], p[2] - z0 - ball.c) <= ball.r || (Math.hypot(p[0], p[1]) <= 6 * s && p[2] - z0 <= 10 * s)) return;  // inside the ball or hub
+    const k0 = Math.round((ang * CORE_K) / (2 * Math.PI));
+    let best = null, bd = Infinity;
+    for (const dk of [-1, 0, 1]) for (const c of caps[(((k0 + dk) % CORE_K) + CORE_K) % CORE_K]) {
+      const [, e] = closestPoints(p, p, c.a, c.b), d = Math.hypot(...sub(p, e));
+      if (d < bd) { bd = d; best = c; }
+    }
+    best.r = Math.max(best.r, bd);
+  };
+  const pts = [];  // (r, z) samples along the outline
+  for (const [[r1, z1], [r2, z2]] of edges) { const n = Math.max(1, Math.ceil(Math.hypot(r2 - r1, z2 - z1) / CORE_STEP)); for (let i = 0; i <= n; i++) pts.push([r1 + ((r2 - r1) * i) / n, z1 + ((z2 - z1) * i) / n]); }
+  const rMax = Math.max(...outline.map((q) => q[0]));
+  // Samples at most CORE_STEP apart around the cup too, so every surface point is within CORE_STEP / sqrt 2 of one.
+  const turns = Math.ceil((2 * Math.PI * rMax) / CORE_STEP);
+  for (let k = 0; k < turns; k++) {
+    const ang = (2 * Math.PI * k) / turns;
+    for (const [r, z] of pts) grow([r * Math.cos(ang), r * Math.sin(ang), z0 + z], ang);
+  }
+  const extra = CORE_STEP * Math.SQRT1_2 + HEAD_PAD;
+  return [orb([0, 0, z0 + ball.c], ball.r), ...caps.flat().filter((c) => c.r > 0).map((c) => ({ ...capsule(c.a, c.b, c.r + extra), core: true }))];
+}
+
+// A printed petal point, exactly as scad/parts.scad petal_pt() makes it: a shell's underside is thicker where a
+// cupped edge is steep; a flat petal fills from the bed (floor, in petal coordinates) up to its top.
+function printedPoint(p, u, v, under, floor) {
+  const [x, y, z] = petalPoint(p, u, v);
+  if (floor !== undefined) return [x, y, under ? floor : floor + p.thick + p.cup * v * v * petalPoint(p, u, 1)[1]];
+  return [x, y, under ? z - p.thick * (0.6 + 0.4 * (1 - u)) * Math.sqrt(1 - 0.6 * v * v) * Math.sqrt(1 + (2 * p.cup * v) ** 2) : z];
+}
+// Thin capsules that hug one printed petal. Rows across the petal every HEAD_ROW mm run along its mid-surface. Each cell of the printed 26 x 12 mesh goes to its nearest capsule, which
+// grows to hold all eight corners of the cell: a capsule is convex, so the whole printed petal lies inside, and
+// HEAD_PAD more keeps neighbours that far apart. (Balls as wide as the petal, before, reached 41-58% past a
+// bloom's real radius and kept packed roses a centimetre apart.)
+export const HEAD_PAD = 0.25;
+const HEAD_ROW = 6, NU = 26, NV = 12;
+function petalCapsules(t, ph, s, z0) {
+  const c = Math.cos(rad(t.tilt)), sn = Math.sin(rad(t.tilt)), cp = Math.cos(ph), sp = Math.sin(ph), floor = t.flat ? -t.h : undefined;
+  const place = ([x, y, z]) => { const px = x * c - z * sn + t.r, pz = x * sn + z * c + t.h; return [s * (px * cp - y * sp), s * (px * sp + y * cp), s * pz + z0]; };
+  const at = (u, v, under) => place(printedPoint(t.petal, u, v, under, floor)), mid = (u, v) => mul(add(at(u, v, false), at(u, v, true)), 0.5);
+  const rows = Math.max(2, Math.ceil((s * t.petal.len) / HEAD_ROW));
+  // A row is split into enough capsules (up to 4) that the cup bows under 0.75 mm off each one.
+  const caps = Array.from({ length: rows }, (_, k) => {
+    const u = (k + 0.5) / rows, n = Math.min(4, Math.max(1, Math.ceil(Math.sqrt((s * t.petal.cup * petalPoint(t.petal, u, 1)[1]) / 0.75))));
+    const pts = Array.from({ length: n + 1 }, (_, j) => mid(u, -1 + (2 * j) / n));
+    return pts.slice(1).map((q, j) => ({ a: pts[j], b: q, r: 0 }));
+  }).flat();
+  const grid = [false, true].map((under) => Array.from({ length: NU + 1 }, (_, i) => Array.from({ length: NV + 1 }, (_, j) => at(i / NU, (j / NV) * 2 - 1, under))));
+  const dist = (q, k) => { const [, e] = closestPoints(q, q, k.a, k.b); return Math.hypot(...sub(q, e)); };
+  for (let i = 0; i < NU; i++) for (let j = 0; j < NV; j++) {
+    const corners = [0, 1].flatMap((b) => [grid[b][i][j], grid[b][i + 1][j], grid[b][i][j + 1], grid[b][i + 1][j + 1]]);
+    const centre = mul(corners.reduce((n, q) => add(n, q), [0, 0, 0]), 1 / 8);
+    const k = caps.reduce((best, cap) => (dist(centre, cap) < dist(centre, best) ? cap : best));
+    k.r = Math.max(k.r, ...corners.map((q) => dist(q, k)));
+  }
+  return caps.filter((k) => k.r > 0).map((k) => capsule(k.a, k.b, k.r + HEAD_PAD));
+}
+
+// One stem's shapes in the world, along the same path as stemEnd() / placeThin() and garden.js; `end` is
+// where its top lands (the placement's x, y, z).
+// A bent outer stem (p.kink, degrees): the holder's bent piece (scad bend(): a 10 mm socket, then a 20 mm arc, both
+// as thick as a collar) sits on the first slim piece's peg and turns the rest of the stem toward p.out. stemFrame(p)
+// maps a point x, y across and z along the stem's path (through the bend) to the world, as garden.js draws it.
+export const KINK = { straight: 10, arc: 20 };
+export const bendAngles = angle => angle ? angle <= 30 ? [angle] : [30, angle - 30] : [];
+export const kinkLength = angle => bendAngles(angle).length * (KINK.straight + KINK.arc);
+export function stemFrame(p) {
+  const out = vec(p.out), dir = vec(p.dir), across = cross(dir, out), base = vec(p.socket), k = rad(p.kink || 0), start = (p.bendAt ?? SLIM.first) + (p.domeRoute && p.collarLeafZ <= p.bendAt ? LAYER : 0) + KINK.straight;
+  if ((p.kink || 0) > 30) return (x, y, z) => {
+    let origin=base, d=dir, o=out, used=0;
+    const straight=(length)=>{ origin=add(origin,mul(d,length)); used+=length; };
+    const lower=(p.bendAt ?? SLIM.first)+(p.domeRoute && p.collarLeafZ <= p.bendAt ? LAYER : 0);
+    if(z<=lower) return add(add(add(base,mul(out,x)),mul(across,y)),mul(dir,z));
+    straight(lower);
+    for(const angle of bendAngles(p.kink)){
+      if(z<=used+KINK.straight) return add(add(add(origin,mul(o,x)),mul(across,y)),mul(d,z-used));
+      straight(KINK.straight);
+      const r=KINK.arc/rad(angle), t=Math.min(KINK.arc,z-used)/r;
+      origin=add(add(origin,mul(d,r*Math.sin(t))),mul(o,r*(1-Math.cos(t))));
+      const nd=add(mul(d,Math.cos(t)),mul(o,Math.sin(t)));o=sub(mul(o,Math.cos(t)),mul(d,Math.sin(t)));d=nd;
+      if(z<=used+KINK.arc) return add(add(origin,mul(o,x)),mul(across,y));
+      used+=KINK.arc;
+    }
+    return add(add(add(origin,mul(o,x)),mul(across,y)),mul(d,z-used));
+  };
+  return (x, y, z) => {
+    if (!k || z <= start) return add(add(add(base, mul(out, x)), mul(across, y)), mul(dir, z));
+    const r = KINK.arc / k, t = Math.min(z - start, KINK.arc) / r, rest = Math.max(0, z - start - KINK.arc);
+    const d2 = add(mul(dir, Math.cos(t)), mul(out, Math.sin(t))), o2 = sub(mul(out, Math.cos(t)), mul(dir, Math.sin(t)));
+    const origin = add(add(base, mul(dir, start + r * Math.sin(t))), mul(out, r * (1 - Math.cos(t))));
+    return add(add(add(origin, mul(o2, x)), mul(across, y)), mul(d2, rest));
+  };
+}
+
+// Actual printed runs for a routed dome stem. Every piece stays30–120mm; a bend may join directly to a head.
+export function splitRun(length) {
+  if (length < 1e-6) return [];
+  const parts=[];let left=Number(length.toFixed(3));
+  while(left>120+1e-6){const n=Math.ceil(left/120),first=Math.min(120,left-30*(n-1));parts.push(Number(first.toFixed(3)));left=Number((left-first).toFixed(3));}
+  if(left<30-1e-6) throw new RangeError('stem run is too short for its socket');
+  parts.push(Number(left.toFixed(3)));return parts;
+}
+export function stemPlan(p) {
+  const cut=(length,leaf)=>leaf>1e-6&&leaf<length-1e-6?[...splitRun(leaf),...splitRun(length-leaf)]:splitRun(length);
+  const lowerEnd=p.kink?p.bendAt:p.length,leaf=p.collarLeaf===undefined?-1:p.collarLeafZ;
+  const lower=p.domeRoute?cut(lowerEnd,leaf<=lowerEnd?leaf:-1):slimPieces(p.length),upper=p.domeRoute&&p.kink?cut(p.length-p.bendAt,leaf-p.bendAt-kinkLength(p.kink)):[];
+  const plan=[];let z=0;
+  const stem=(length)=>{const part={piece:'stem',length,start:z,end:z+length};plan.push(part);z+=length;if(Math.abs(z-(p.collarLeafZ??-1))<1e-6){plan.push({piece:'leaf',start:z,end:z+LAYER});z+=LAYER;}};
+  const bend=()=>{for(const angle of bendAngles(p.kink)){plan.push({piece:'bend',angle,start:z,end:z+30});z+=30;}if(Math.abs(z-(p.collarLeafZ??-1))<1e-6){plan.push({piece:'leaf',start:z,end:z+LAYER});z+=LAYER;}};
+  if(p.domeRoute){lower.forEach(stem);if(p.kink)bend();upper.forEach(stem);}else lower.forEach((length,i)=>{stem(length);if(i===0&&p.kink)bend();});
+  return plan;
+}
+function routedShapes(p,withLeaves) {
+  const T=stemFrame(p),shapes=[],leaves=[],R=SLIM.collarD/2;
+  const cap=(a,b,r)=>capsule(T(0,0,a),T(0,0,b),r),shoulder=(a,sign)=>cap(a-sign*.5,a-sign*2.5,3);
+  for(const q of stemPlan(p)){
+    if(q.piece==='stem'){shapes.push(cap(q.start+4,q.end,SLIM.shaftD/2),cap(q.start+4,q.start+SLIM.socketH,R),shoulder(q.start+SLIM.socketH+SLIM.shoulder,1),cap(q.end-SLIM.topH,q.end,R),shoulder(q.end-SLIM.topH-SLIM.shoulder,-1));}
+    if(q.piece==='bend'){
+      shapes.push(cap(q.start,q.start+KINK.straight,R));const delta=(KINK.arc/rad(q.angle))*(1-Math.cos(rad(q.angle)/8));
+      for(let j=0;j<4;j++)shapes.push(cap(q.start+KINK.straight+KINK.arc*j/4,q.start+KINK.straight+KINK.arc*(j+1)/4,R+delta));
+    }
+    if(q.piece==='leaf'&&withLeaves){
+      const a=rad(p.collarLeaf),at=r=>T(r*Math.cos(a),r*Math.sin(a),q.start+LAYER/2);
+      for(let j=0;j<32;j++){const b=rad(j*360/32);leaves.push(capsule(T(0,0,q.start+LAYER/2),T(4.5*Math.cos(b),4.5*Math.sin(b),q.start+LAYER/2),1.6));}
+      leaves.push(capsule(at(6),at(42),6.5));shapes.push(...leaves);
+    }
+  }
+  const end=p.length+kinkLength(p.kink)+(p.collarLeaf===undefined?0:LAYER);
+  if(p.bend){const d=connectorOffset(p.bend).x;for(let k=0;k<=4;k++){const x=-d*(1-k/4),h=SLIM.inputTop+(SLIM.printTop-SLIM.inputTop)*k/4,A=connectorPoint([x,0,0],p.bend),B=connectorPoint([x,0,h],p.bend);shapes.push(capsule(T(A[0],A[1],end+A[2]),T(B[0],B[1],end+B[2]),R+.5));}}
+  const o=p.bend?connectorOffset(p.bend):{x:0,z:0};return{shapes,leaves,end:T(o.x,0,end+o.z)};
+}
+
+export function stemShapes(p, leaves, kind, withLeaves = true) {
+  if(p.domeRoute && p.slim && !p.thin) return routedShapes(p,withLeaves);
+  const out = vec(p.out), dir = vec(p.dir), across = cross(dir, out), base = vec(p.socket), shapes = [];
+  const W = (x, y, z) => add(add(add(base, mul(out, x)), mul(across, y)), mul(dir, z));
+  const b = rad(p.bend);
+  if (p.loose && !p.thin) {
+    if (!p.slim) return { shapes: [capsule(W(0, 0, 4), W(0, 0, p.length - 4), 4)], leaves: [], end: W(0, 0, p.length) };
+    const lift = p.collarLeaf === undefined ? 0 : LAYER, leaves = [], K = kinkLength(p.kink), Wk = stemFrame(p);
+    if (K) shapes.push(capsule(W(0, 0, 4), W(0, 0, SLIM.first), SLIM.shaftD / 2), capsule(Wk(0, 0, SLIM.first + K), Wk(0, 0, p.length + K + lift), SLIM.shaftD / 2));
+    else shapes.push(capsule(W(0, 0, 4), W(0, 0, p.length + lift), SLIM.shaftD / 2));
+    if (lift && withLeaves) {
+      const a = rad(p.collarLeaf), at = (r) => Wk(r * Math.cos(a), r * Math.sin(a), (p.collarLeafZ ?? SLIM.first) + LAYER / 2);
+      for (let k = 0; k < 32; k++) {
+        const q = rad(k * 360 / 32);
+        leaves.push(capsule(Wk(0, 0, p.collarLeafZ + LAYER / 2), Wk(4.5 * Math.cos(q), 4.5 * Math.sin(q), p.collarLeafZ + LAYER / 2), 1.6));
+      }
+      leaves.push(capsule(at(6), at(42), 6.5));
+      shapes.push(...leaves);
+    }
+    // Collars as scad slim_stem() prints them: an 8 mm socket collar (socketH) at each piece's foot and a topH one
+    // at its head, each narrowing to the shaft over a 4 mm shoulder. One capsule spans the two collars at a joint,
+    // and a 3 mm capsule holds each shoulder's thin end, which a collar capsule's round end doesn't quite reach.
+    // (Collar-long capsules before ran 1.6 mm wide over the shoulders and 4 mm past them.)
+    const R4 = SLIM.collarD / 2, shoulder = (a, dir) => capsule(W(0, 0, a - dir * 0.5), W(0, 0, a - dir * 2.5), 3);  // a: shoulder meets shaft
+    const pieces = slimPieces(p.length);
+    shapes.push(capsule(W(0, 0, R4), W(0, 0, SLIM.socketH), R4), shoulder(SLIM.socketH + SLIM.shoulder, 1));
+    // Above a bend, the same shapes follow the turned frame (Wk); the bent piece itself is collar-thick throughout.
+    const shoulderK = (a, dir) => capsule(Wk(0, 0, a - dir * 0.5), Wk(0, 0, a - dir * 2.5), 3);
+    let z = 0;
+    pieces.forEach((len, i) => {
+      const top = z + len, kinked = K && i === 0, next = top + (top === p.collarLeafZ ? lift : 0) + (kinked ? K : 0);
+      shapes.push((z ? shoulderK : shoulder)(top - SLIM.topH - SLIM.shoulder, -1));
+      if (kinked) {
+        shapes.push(capsule(W(0, 0, top - SLIM.topH), W(0, 0, top + KINK.straight), R4));
+        for (let j = 0; j < 4; j++) shapes.push(capsule(Wk(0, 0, top + KINK.straight + (KINK.arc * j) / 4), Wk(0, 0, top + KINK.straight + (KINK.arc * (j + 1)) / 4), R4 + (KINK.arc / rad(p.kink)) * (1 - Math.cos(rad(p.kink) / 8))));
+        shapes.push(capsule(Wk(0, 0, next), Wk(0, 0, next + SLIM.socketH), R4), shoulderK(next + SLIM.socketH + SLIM.shoulder, 1));
+      } else if (i < pieces.length - 1) shapes.push(capsule(Wk(0, 0, top - SLIM.topH), Wk(0, 0, next + SLIM.socketH), R4), shoulderK(next + SLIM.socketH + SLIM.shoulder, 1));
+      else shapes.push(capsule(Wk(0, 0, top - SLIM.topH), Wk(0, 0, top), R4));
+      z = next;
+    });
+    if (p.bend) {
+      const d = connectorOffset(p.bend).x;
+      for (let k = 0; k <= 4; k++) {
+        const x = -d * (1 - k / 4), h = SLIM.inputTop + (SLIM.printTop - SLIM.inputTop) * k / 4;
+        const A = connectorPoint([x, 0, 0], p.bend), B = connectorPoint([x, 0, h], p.bend);
+        shapes.push(capsule(Wk(A[0], A[1], p.length + K + lift + A[2]), Wk(B[0], B[1], p.length + K + lift + B[2]), SLIM.collarD / 2 + 0.5));
+      }
+    }
+    const e = p.bend ? connectorOffset(p.bend) : { x: 0, z: 0 };
+    return { shapes, leaves, end: Wk(e.x, 0, p.length + K + lift + e.z) };
+  }
+  if (p.thin) {
+    const r = b ? p.len / b : 0, th = (s) => (b * s) / p.len;
+    const foot = p.loose ? 0 : THIN.foot;
+    const at = (s) => (b ? W(r - r * Math.cos(th(s)), 0, foot + r * Math.sin(th(s))) : W(0, 0, foot + s));
+    const along = (s) => add(mul(out, Math.sin(th(s))), mul(dir, Math.cos(th(s))));
+    const inPlane = (s) => add(mul(out, Math.cos(th(s))), mul(dir, -Math.sin(th(s))));
+    if (!p.loose) shapes.push(capsule(W(0, 0, 0), W(0, 0, THIN.foot), 5));
+    for (let k = 0; k < 6; k++) shapes.push(capsule(at((p.len * k) / 6), at((p.len * (k + 1)) / 6), 2.3));
+    if (kind === 'lavender') {
+      const span = Math.min(70, p.len - 25);
+      shapes.push(capsule(at(p.len - span), at(p.len - span / 2), 5.6), capsule(at(p.len - span / 2), at(p.len), 5.6));
+    } else {
+      // The hub on the tip, then its fins all round. A cluster reaches 5 mm from its twig tip in the fin's
+      // plane, and a fin is 4 mm thick.
+      const up = along(p.len), side = inPlane(p.len), top = add(at(p.len), mul(up, SPRIG.hubH - SPRIG.socket));
+      shapes.push(capsule(add(at(p.len), mul(up, 3 - SPRIG.socket)), add(top, mul(up, -3)), SPRIG.hubD / 2 + 0.6));
+      for (let k = 0; k < SPRIG.fins; k++) {
+        const t = (2 * Math.PI * k) / SPRIG.fins, radial = add(mul(side, Math.cos(t)), mul(cross(up, side), Math.sin(t))), root = add(top, mul(radial, SPRIG.root));
+        for (const [ang, len] of SPRIG.twigs) {
+          const a = rad(ang), end = add(root, mul(add(mul(up, Math.cos(a)), mul(radial, Math.sin(a))), len));
+          shapes.push(capsule(root, end, 1.6), orb(end, 5.8));
+        }
+      }
+    }
+    return { shapes, end: at(p.len) };
+  }
+  const R = HOLDER.stemD / 2, S = HOLDER.segment;
+  // Leaf rings turn freely on their peg; p.leafTurn holds each leaf's angle (degrees) from the way the stem
+  // leans (first) or from across it (second), chosen in arrange() to clear neighbours.
+  const turn = (j, x, y) => { const a = rad((p.leafTurn || [0, 0])[j]); return add(mul(x, Math.cos(a)), mul(y, Math.sin(a))); };
+  const leafShapes = [], leaf = (o, d) => { const c = capsule(add(o, mul(d, 6)), add(o, mul(d, 42)), 6.5); leafShapes.push(c); if (withLeaves) shapes.push(c); };
+  let z = HOLDER.boss + S;
+  shapes.push(capsule(W(0, 0, 0), W(0, 0, z), R));
+  if (leaves) { leaf(W(0, 0, z + 1), turn(0, out, across)); z += LAYER; }  // the first leaf ring: outward unless turned
+  shapes.push(capsule(W(0, 0, z), W(0, 0, z + 10), R));
+  const r = b ? 20 / b : 0, arc = (k) => (b ? W(r - r * Math.cos((b * k) / 3), 0, z + 10 + r * Math.sin((b * k) / 3)) : W(0, 0, z + 10 + (20 * k) / 3));
+  for (let k = 0; k < 3; k++) shapes.push(capsule(arc(k), arc(k + 1), R));
+  const t = add(mul(out, Math.sin(b)), mul(dir, Math.cos(b)));
+  let e = arc(3);
+  const hx = add(mul(out, Math.cos(b)), mul(dir, -Math.sin(b)));  // square to the stem above the bend
+  if (leafRings(p.segments, leaves) > 1) { leaf(add(e, mul(t, 1)), turn(1, across, mul(hx, -1))); e = add(e, mul(t, LAYER)); }  // the second: sideways unless turned
+  const up = (p.segments - 2) * S;
+  if (up) shapes.push(capsule(e, add(e, mul(t, up)), R));
+  return { shapes, leaves: leafShapes, end: add(e, mul(t, up)) };
+}
+
+// Head-frame shapes placed on a stem's top (garden.js: the stem frame turned by the bend).
+function onTop(p, local) {
+  const out = vec(p.out), dir = vec(p.dir), b = rad(p.bend + (p.kink || 0)), P = vec(p);
+  const hx = add(mul(out, Math.cos(b)), mul(dir, -Math.sin(b))), hy = cross(dir, out), hz = vec(p.head);
+  const T = (q) => add(add(add(P, mul(hx, q[0])), mul(hy, q[1])), mul(hz, q[2]));
+  return local.map((s) => capsule(T(s.a), T(s.b), s.r));
+}
+
+// Individual white florets, using the same fin/twig offsets as the preview and printed sprig.
+// Coverage counts these flowers; the green hub, branches and stem do not fill floral gaps.
+export function sprigFlorets(p) {
+  const up=vec(p.head),b=rad(p.bend||0),side=sub(mul(vec(p.out),Math.cos(b)),mul(vec(p.dir),Math.sin(b))),across=cross(up,side),top=add(vec(p),mul(up,SPRIG.hubH-SPRIG.socket)),shapes=[];
+  for(let k=0;k<SPRIG.fins;k++){
+    const t=2*Math.PI*k/SPRIG.fins,radial=add(mul(side,Math.cos(t)),mul(across,Math.sin(t))),root=add(top,mul(radial,SPRIG.root));
+    for(const [angle,length] of SPRIG.twigs){
+      const a=rad(angle),along=add(mul(up,Math.cos(a)),mul(radial,Math.sin(a))),square=sub(mul(radial,Math.cos(a)),mul(up,Math.sin(a))),end=add(root,mul(along,length));
+      for(const [u,v] of SPRIG.florets)shapes.push(orb(add(add(end,mul(square,u)),mul(along,v)),SPRIG.floret));
+    }
+  }
+  return shapes;
+}
+
+// A foliage spray's hub and leaves in its head frame (garden.js buildFiller draws the same).
+const foliageShapes = (leaves = FILLER.foliage.leaves, hub = 10) => [capsule([0, 0, 0], [0, 0, hub], 4.5), ...leaves.map(([len, width, lean, az]) => {
+  const d = [Math.sin(rad(lean)) * Math.cos(rad(az)), Math.sin(rad(lean)) * Math.sin(rad(az)), Math.cos(rad(lean))];
+  return capsule(add([0, 0, 6], mul(d, 5)), add([0, 0, 6], mul(d, 0.95 * len)), 0.45 * width);
+})];
+
+// Everything one stem carries, as a body: a flower (with its head) or a filler ({ kind }).
+export function bodyOf(item, p, withLeaves = true) {
+  if (item.kind) {
+    const { shapes } = stemShapes(p, false, item.kind);
+    return body(item.kind === 'sprig' ? shapes : [...shapes, ...onTop(p, foliageShapes(p.foliageLeaves || (p.slim ? SLIM.foliageLeaves : FILLER.foliage.leaves), p.slim ? SLIM.foliageHubH : 10))], item.kind === 'sprig' ? "baby's breath" : 'foliage spray');
+  }
+  const { shapes } = stemShapes(p, Boolean(SPECIES[item.species].leaves), item.species, withLeaves);
+  return body(item.species === 'lavender' ? shapes : [...shapes, ...onTop(p, headShapes(item))], `${item.species}${item.mm ? ` ${item.mm} mm` : ''}`);
+}
+
+// How far a body pokes into the bucket's wall (its rim: inner radius 54.4 mm, outer 56 mm, top at z = 3).
+// Hanging below the rim outside the bucket is fine; only touching the wall counts.
+const RIM_OUTER = 56;
+export function bucketDepth(B) {
+  let worst = -Infinity;
+  for (const s of B.shapes) for (const e of [s.a, s.b]) {
+    if (e[2] - s.r >= HOLDER.rim + CLEAR) continue;
+    const rho = Math.hypot(e[0], e[1]);
+    worst = Math.max(worst, Math.min(rho + s.r + CLEAR - HOLDER.rimInner, RIM_OUTER + s.r + CLEAR - rho));
+  }
+  return worst;
+}
+
+function pick(text, flowers, selectedId) {
+  const pointed = /\b(this|that|selected)\b/.test(text);
+  if (pointed) {
+    const f = flowers.find((x) => x.id === selectedId);
+    return f ? [f] : fail('Select a flower first: click a bloom or a dot on its card.');
+  }
+  const named = SPECIES_WORDS.find(([w]) => new RegExp(`\\b${w}\\b`).test(text));
+  const pool = named ? flowers.filter((f) => f.species === named[1]) : flowers;
+  if (named && !pool.length) return fail(`There aren't any ${SPECIES[named[1]].plural} in the bouquet yet. Try adding one.`);
+  const side = (/\bleft\b/.test(text) && 'left') || (/\bright\b/.test(text) && 'right');
+  if (side) {
+    const at = layout(flowers), sorted = [...pool].sort((a, b) => at.get(a.id).x - at.get(b.id).x);
+    return [side === 'left' ? sorted[0] : sorted[sorted.length - 1]];
+  }
+  if (named) {
+    const singular = named[0] === named[1] && named[1] !== 'lavender' && SPECIES[named[1]].plural !== named[0];
+    if (singular && pool.length > 1 && !/\b(all|every)\b/.test(text)) return fail(`Which ${named[1]}? Say "left" or "right", or select one in the bouquet.`);
+    return pool;
+  }
+  const chosen = flowers.find((x) => x.id === selectedId);
+  return chosen ? [chosen] : flowers;
+}
+
+function readItems(text) {
+  const items = [];
+  for (const raw of text.split(/,|\band\b|&|\+/)) {
+    const chunk = raw.trim();
+    if (!chunk) continue;
+    const m = chunk.match(new RegExp(`^(${NUMBER})\\s+(?:([a-z]+)\\s+)?([a-z]+)$`));
+    if (!m) return /^-\s*\d/.test(chunk) ? fail('A flower count has to be 1 or more.') : null;
+    const count = /\d/.test(m[1]) ? parseInt(m[1], 10) : WORDS[m[1]];
+    const species = speciesOf(m[3]);
+    if (!species) return fail(`Petal doesn't have a design for ${m[3]} yet. It can make roses, dahlias, tulips, daisies and lavender.`);
+    if (m[2] && !COLORS[m[2]]) return fail(`"${m[2]}" isn't an available color. Try ${Object.keys(COLORS).slice(0, 5).join(', ')} or another from the list.`);
+    if (count < 1) return fail(`A bouquet can't have zero ${SPECIES[species].plural}. Use a count of 1 or more.`);
+    items.push({ species, color: m[2], count });
+  }
+  return items.length ? items : null;
+}
+
+function withLimit(flowers, message, fresh) {
+  if (flowers.length > LIMITS.flowers) return fail(`That's ${flowers.length} flowers, and this demo can arrange up to ${LIMITS.flowers}. Try fewer.`);
+  return { ok: true, fresh, flowers, message };
+}
+
+const describe = (items) => items.map((i) => `${i.count} ${label(i.species, i.count)}`).join(', ');
+
+// Returns { ok: true, flowers, message } or { ok: false, message }. Never mutates its input.
+export function readRequest(raw, flowers, selectedId = null) {
+  // Restored export drafts can contain IDs allocated in an earlier page load.
+  nextId = Math.max(nextId, 1 + Math.max(0, ...flowers.map(f => f.id)));
+  const text = raw.toLowerCase().trim().replace(/[.!?]+$/, '').replace(/^(please\s+|can you\s+|i want\s+|make me\s+|give me\s+)+/, '');
+  if (!text) return fail('Type what you\'d like, such as "two daisies and one tulip".');
+  if (/^(start over|clear|reset|empty( the)? (bucket|bouquet))$/.test(text)) return { ok: true, fresh: true, flowers: [], message: 'Emptied the bucket.' };
+  const copy = flowers.map((f) => ({ ...f }));
+  const find = (f) => copy.find((c) => c.id === f.id);
+
+  const widen = text.match(/\b(wider|broader|fuller|narrower|slimmer|thinner)\b/);
+  if (widen && /petal/.test(text)) {
+    const got = pick(text, flowers, selectedId);
+    if (got.ok === false) return got;
+    const targets = got.filter((f) => f.species !== 'lavender');
+    if (!targets.length) return fail('Lavender has no petals to change. Pick a different flower.');
+    const step = /wider|broader|fuller/.test(widen[1]) ? 0.25 : -0.25;
+    for (const f of targets) {
+      const next = f.width + step;
+      if (next > LIMITS.maxWidth || next < LIMITS.minWidth) return fail(`Those petals are already as ${step > 0 ? 'wide' : 'narrow'} as this demo allows. Try the opposite, or another flower.`);
+      find(f).width = next;
+    }
+    return { ok: true, flowers: copy, message: `Made petals ${step > 0 ? 'wider' : 'narrower'} on ${targets.length === 1 ? `one ${targets[0].species}` : `${targets.length} flowers`}.` };
+  }
+
+  const mm = text.match(/(-?\d+)\s*(mm|millimet)/);
+  const sized = /\b(bigger|larger|smaller)\b/.test(text);
+  if (mm || sized) {
+    const got = pick(text, flowers, selectedId);
+    if (got.ok === false) return got;
+    const targets = got.filter((f) => f.species !== 'lavender');
+    if (!targets.length) return fail('Lavender has no bloom size to change. Pick a different flower.');
+    for (const f of targets) {
+      const next = mm ? parseInt(mm[1], 10) : f.mm + (/smaller/.test(text) ? -10 : 10);
+      if (next < LIMITS.minMm || next > LIMITS.maxMm) return fail(`${next} mm is outside the ${LIMITS.minMm} to ${LIMITS.maxMm} mm range for a bloom. Try a size in that range.`);
+      find(f).mm = next;
+    }
+    return { ok: true, flowers: copy, message: `Resized ${targets.length === 1 ? `one ${targets[0].species}` : `${targets.length} flowers`}.` };
+  }
+
+  const removing = text.match(/^(remove|take out|take away|without|no)\s+(.+)$/);
+  if (removing && !/^\d/.test(removing[2])) {
+    const one = /^(a|an|one)\s/.test(removing[2]);
+    const got = pick(one ? removing[2].replace(/^(a|an|one)\s/, 'all ') : removing[2], flowers, selectedId);
+    if (got.ok === false) return got;
+    const gone = new Set((one ? got.slice(-1) : got).map((f) => f.id));
+    return { ok: true, flowers: copy.filter((f) => !gone.has(f.id)), message: `Removed ${gone.size} ${gone.size === 1 ? 'flower' : 'flowers'}.` };
+  }
+
+  const recolor = text.match(/^(?:make|turn|change|color)\s+(.+?)\s+(?:to\s+|into\s+)?([a-z]+)$/);
+  if (recolor) {
+    if (!COLORS[recolor[2]]) return fail(`"${recolor[2]}" isn't an available color. Choose from ${Object.keys(COLORS).join(', ')}.`);
+    const got = pick(recolor[1], flowers, selectedId);
+    if (got.ok === false) return got;
+    got.forEach((f) => { find(f).color = recolor[2]; });
+    return { ok: true, flowers: copy, message: `Changed ${got.length === 1 ? `one ${got[0].species}` : `${got.length} flowers`} to ${recolor[2]}.` };
+  }
+
+  const adding = text.match(/^(?:add|plus|also)\s+(.+)$/);
+  const items = readItems(adding ? adding[1] : text);
+  if (items && items.ok === false) return items;
+  if (items) {
+    const fresh = items.flatMap((i) => Array.from({ length: Math.min(i.count, LIMITS.flowers + 1) }, (_, k) => flower(i.species, i.color, k + (adding ? copy.filter((f) => f.species === i.species).length : 0))));
+    if (items.some((i) => i.count > LIMITS.flowers)) return fail(`That's too many, and this demo can arrange up to ${LIMITS.flowers} flowers. Try fewer.`);
+    return withLimit(adding ? [...copy, ...fresh] : fresh, `${adding ? 'Added' : 'Arranged'} ${describe(items)}.`, !adding);
+  }
+  return fail('This demo didn\'t understand that. Try "add a tulip", "wider petals on the left daisy", or "make the roses peach".');
+}
+
+// ---- printable designs ----
+// Each flower is a short stack of printed pieces. A head is rings of petals (tiers): the same numbers drive
+// the preview (garden.js) and the print (scad/parts.scad via serve.py). Print rule: a petal shell rises at
+// least 48° from the bed, or lies flat on it. Heights start at 0, the bed. Lengths are mm before scaling.
+export const LAYER = 2;  // thickness of a thin layer (sepal star, daisy petals) under the next piece
+const P = (len, width, cup, more = {}) => ({ len, width, cup, curl: 0, tip: 0, pointed: false, wave: 0, thick: 2.4, ...more });
+const SEPALS = [{ n: 5, r: 2, h: 0, tilt: 0, phase: 0, flat: true, petal: P(17, 8, 0, { pointed: true, thick: LAYER }) }];
+const HEADS = {
+  // One golden-angle spiral, open at the rim and tight at the heart. The first preview's 22â€“86° tilts are
+  // squeezed into 48â€“78°, and the tip droop and edge ruffle are dropped, so nothing hangs over air (print test 4).
+  // Open: a wide spiral from 52°; half-open: a cup from 62° with fewer petals; bud: tight and tall from 74°. Gentle
+  // cups and a support cup under the spiral (design() core) keep every stage printable without supports.
+  rose: (w, stage, extra = 0) => {
+    const [minTilt, n0] = { open: [52, 22], half: [62, 18], bud: [74, 12] }[stage], n = n0 + extra;
+    return Array.from({ length: n }, (_, i) => {
+      const t = i / (n - 1);
+      return { n: 1, r: 8 - 6 * t, h: 6 * t, tilt: minTilt + (78 - minTilt) * Math.pow(t, 0.75), phase: i * 137.5, flat: false,
+        petal: P(30 - 16 * t, (31 - 14 * t) * w, 0.25 * (0.38 + 0.8 * t)) };
+    });
+  },
+  // The outer ring lies flat; the inner rings climb from 48° to 72°.
+  // Open: a flat outer ring under rings climbing 48-72°; half-open: a pompom of shell rings; bud: inner rings only.
+  dahlia: (w, stage) => ({
+    open: [[13, 8, 0, 0, 22, 10], [13, 7, 2, 48, 28, 11.5], [11, 6, 4, 56, 24, 11], [9, 5, 6, 64, 20, 10], [7, 3.5, 7, 72, 15, 8.5]],
+    half: [[13, 7, 0, 50, 28, 11.5], [11, 6, 2, 58, 24, 11], [9, 5, 4, 66, 20, 10], [7, 3.5, 5, 74, 15, 8.5]],
+    bud: [[11, 6, 0, 66, 22, 10], [9, 5, 2, 74, 18, 9], [7, 3.5, 3, 80, 13, 8]],
+  })[stage]
+    .map(([n, r, h, tilt, len, width], i) => ({ n, r, h, tilt, phase: i * 14, flat: tilt === 0,
+      petal: P(len, width * 1.2 * w, tilt ? 0.72 : 0.3, { pointed: true, curl: tilt ? 0.04 : 0, thick: tilt ? 2.4 : 1.6 }) })),
+  // Open, opening and closed: the two rings of three petals lean out less as the tulip closes.
+  tulip: (w, stage) => {
+    const [a, b] = { open: [62, 68], half: [72, 79], bud: [80, 85] }[stage];
+    return [
+      { n: 3, r: 5, h: 0, tilt: a, phase: 0, flat: false, petal: P(46, 31 * w, 0.8, { curl: 0.09, tip: -0.05, pointed: true }) },
+      { n: 3, r: 4, h: 1, tilt: b, phase: 60, flat: false, petal: P(44, 29 * w, 0.9, { curl: 0.07, pointed: true }) }];
+  },
+  // Double: two flat rows, the second 1 mm prouder; single: one row of 16 slim petals; young: 11 short ones.
+  daisy: (w, stage) => ({
+    open: [
+      { n: 13, r: 6, h: 0, tilt: 0, phase: 0, flat: true, petal: P(28, 12.5 * w, 0.3, { thick: 1.8 }) },  // >= 1.2 mm even at 40 mm
+      { n: 13, r: 6, h: 0, tilt: 0, phase: 13.8, flat: true, petal: P(25, 12 * w, 0.32, { thick: 2.8 }) }],
+    half: [{ n: 16, r: 6, h: 0, tilt: 0, phase: 0, flat: true, petal: P(27, 9.5 * w, 0.3, { thick: 1.8 }) }],
+    bud: [{ n: 11, r: 6.3, h: 0, tilt: 0, phase: 0, flat: true, petal: P(18, 11 * w, 0.3, { thick: 1.8 }) }],  // 6.3: at 6 a petal edge landed exactly on another
+  })[stage],
+};
+
+// The three forms of every stage, so no two neighbours of a kind match. A form keeps the outer ring's reach, so
+// heads don't grow sideways in a packed dome; settling uses shapes that cover all three (headShapes()).
+// Relaxed: an open heart. The inner 60% of the shell tiers opens by 8° (never past 2° above the outer ones) and
+// flat petals are 8% broader. (Extra rose petals would renumber the whole spiral and shift every petal, which
+// grew the shared shapes and moved the packed domes off their tested layout.) Tight: a high, closed heart.
+// Petals are 14% slimmer with tips curled in, the outer shells stand 3° taller, the heart 6° taller, and a rose
+// loses two petals. Inward curls and taller shells only steepen petals, so they still print (48°+ from the bed).
+const FORM = [{ extra: 0, heart: 0, outer: 0, width: 1, curl: 0 }, { extra: 0, heart: -8, outer: 0, width: 1.08, curl: 0 },
+  { extra: -2, heart: 6, outer: 3, width: 0.86, curl: 0.06 }];
+function vary(tiers, form = 0) {
+  const v = FORM[form], shells = tiers.filter((t) => !t.flat), low = Math.min(...shells.map((t) => t.tilt));
+  return tiers.map((t, k) => {
+    const heart = k >= tiers.length * 0.4, tilt = t.tilt + (heart ? v.heart : v.outer);
+    return { ...t, ...(!t.flat && { tilt: Math.min(88, Math.max(48, heart ? low + 2 : 48, tilt)) }),
+      petal: { ...t.petal, ...(t.flat ? { width: t.petal.width * v.width } : { width: t.petal.width * Math.min(1, v.width), curl: t.petal.curl + v.curl }) } };
+  });
+}
+
+// The petal surface: the preview mesh, the size calculation and scad/parts.scad (ported) all use it.
+// u runs base to tip, v across; under = the underside.
+export function petalPoint(p, u, v, under = false) {
+  const { len, width, cup = 0.4, curl = 0, tip = 0, pointed = false, wave = 0, thick = 2.4 } = p;
+  const s = pointed ? Math.pow(Math.sin(Math.PI * Math.pow(u, 0.86)), 0.78) : Math.pow(Math.sin(Math.PI * Math.pow(u, 1.55)), 0.58);
+  const w = Math.max((width / 2) * s, 0.05);
+  let z = cup * v * v * w + curl * len * u * u - tip * len * Math.pow(u, 5) + wave * Math.sin(v * 7.5) * u * u;
+  if (under) z -= thick * (0.6 + 0.4 * (1 - u)) * Math.sqrt(1 - 0.6 * v * v);
+  return [len * u * (1 - 0.25 * Math.abs(curl) * u), v * w, z];
+}
+
+// Widest point across the petals at scale 1, so a head prints at the requested bloom size.
+function spread(tiers) {
+  let r = 0;
+  for (const t of tiers) {
+    const c = Math.cos((t.tilt * Math.PI) / 180), s = Math.sin((t.tilt * Math.PI) / 180);
+    for (let i = 0; i <= 20; i++) for (let j = 0; j <= 8; j++) {
+      const [x, y, z] = petalPoint(t.petal, i / 20, j / 4 - 1);
+      r = Math.max(r, Math.hypot(t.r + x * c - z * s, y));
+    }
+  }
+  return 2 * r;
+}
+
+// The pieces of one flower's head, bottom up, with each piece's height in the stack.
+export function design(f) {
+  if (f.species === 'lavender') return [{ piece: 'lavender', color: f.color, z: 0 }];
+  const s = SPECIES[f.species], form = f.form || 0, base = HEADS[f.species](f.width, f.stage || 'open');
+  // Every form prints at the classic form's scale, so a form changes the look, not the bloom's size.
+  const tiers = form ? vary(HEADS[f.species](f.width, f.stage || 'open', FORM[form].extra), form) : base, scale = f.mm / spread(base), out = [];
+  let z = 0;
+  if (s.sepals) { out.push({ piece: 'head', role: 'sepals', color: 'green', tiers: SEPALS, scale, z }); z += LAYER; }
+  out.push({ piece: 'head', role: 'bloom', color: f.color, tiers, scale, z,
+    // A flared support cup under upright petals holds up their roots (roses, tulips, dahlias print without overhang).
+    ...(tiers.some((t) => !t.flat) && { core: [[14, 0], [19, 9], [7, 14], [2, 22]] }) });
+  if (s.center) out.push({ piece: 'center', color: 'yellow', z: z + LAYER });
+  return out;
+}
+
+const cap = (t) => `${t[0].toUpperCase()}${t.slice(1)}`;
+export const STAGE_NAME = Object.fromEntries(Object.keys(SPECIES).map((k) => [k, k === 'daisy' ? { open: 'double', half: 'single', bud: 'young' } : { open: 'open', half: 'half-open', bud: 'bud' }]));
+
+// Printed pieces grouped by geometry and color; identical pieces share one row. Each row carries the
+// geometry serve.py needs to print it. Fillers are added for fullness; one insert and one bucket hold it all.
+export function kit(flowers) {
+  const rows = new Map(), { at, fillers } = arrange(flowers);
+  const add = (key, row, qty) => {
+    const r = rows.get(key) || { key, ...row, qty: 0 };
+    r.qty += qty;
+    rows.set(key, r);
+  };
+  const stem = ({ bend, segments }, leaves) => stemPieces(segments, bend, leaves).forEach(({ units, bent }) => {
+    if (bent) add(`bend|${bend}`, { part: 'bend', name: 'Bent stem pieces', detail: `${bend}°`, color: 'green', geometry: { piece: 'bend', angle: bend } }, 1);
+    else add(`stem|${units}`, { part: 'stem', name: 'Stem pieces', detail: `${units * HOLDER.segment} mm`, color: 'green', geometry: { piece: 'stem', length: units * HOLDER.segment } }, 1);
+  });
+  // A thin flower: one flat piece (stem and blooms) and the foot it stands in.
+  const thin = (kind, color, p) => {
+    add(`thin|${kind}|${color}|${p.len}|${p.bend}`, { part: kind, name: kind === 'lavender' ? 'Lavender, flat' : "Baby's breath stems, flat", detail: `${p.len} mm, ${p.bend}° curve`, color,
+      geometry: { piece: `thin_${kind}`, length: p.len, bend: p.bend } }, 1);
+    if (kind === 'sprig') sprigTop(add);
+    add('foot', { part: 'foot', name: 'Stem feet', detail: '', color: 'green', geometry: { piece: 'foot' } }, 1);
+  };
+  for (const f of flowers) {
+    const s = SPECIES[f.species];
+    if (f.species === 'lavender') { thin('lavender', f.color, at.get(f.id)); continue; }
+    const sized = f.mm !== s.bloomMm ? `${f.mm} mm bloom` : '';
+    const varied = [f.stage && STAGE_NAME[f.species][f.stage], f.form && FORMS[f.form], f.width !== 1 && `${Math.round(f.width * 100)}% width`, sized].filter(Boolean).join(', ');
+    for (const p of design(f)) {
+      const geometry = { piece: p.piece, ...(p.tiers && { tiers: p.tiers, scale: p.scale }), ...(p.core && { core: p.core }) };
+      if (p.role === 'bloom') add(`head|${f.species}|${f.color}|${f.width}|${f.mm}|${f.stage || 'open'}|${f.form || 0}`, { part: 'head', name: f.species === 'daisy' ? 'Daisy petal layers' : `${cap(f.species)} heads`, detail: varied, color: f.color, shape: s.shape, width: f.width, geometry }, 1);
+      else if (p.role === 'sepals') add(`sepals|${f.species}|${f.mm}`, { part: 'sepals', name: `${cap(f.species)} sepal stars`, detail: sized, color: 'green', geometry }, 1);
+      else if (p.piece === 'center') add('center', { part: 'center', name: 'Daisy centers', detail: '', color: 'yellow', geometry }, 1);
+    }
+    if (s.leaves) add('leaf', { part: 'leaf', name: 'Leaf rings', detail: '', color: 'green', geometry: { piece: 'leaf' } }, leafRings(at.get(f.id).segments, true));
+    stem(at.get(f.id), Boolean(s.leaves));
+  }
+  for (const p of fillers) {
+    if (p.kind === 'sprig') { thin('sprig', 'green', p); continue; }
+    add('foliage', { part: 'foliage', name: FILLER.foliage.name, detail: '', color: FILLER.foliage.color, geometry: { piece: 'foliage', leaves: FILLER.foliage.leaves } }, 1);
+    stem(p, false);
+  }
+  if (flowers.length) {
+    const r1 = (v) => Math.round(v * 100) / 100;
+    const pegs = [...at.values(), ...fillers].sort((a, b) => a.peg - b.peg).map((p) => [r1(p.socket.x), r1(p.socket.y), r1(p.lean), r1(p.azimuth)]);
+    add('insert', { part: 'insert', name: 'Bouquet insert', detail: `${pegs.length} pegs`, color: 'dark green', geometry: { piece: 'insert', pegs } }, 1);
+    add('bucket', { part: 'bucket', name: 'Bucket', detail: '', color: 'silver', geometry: { piece: 'bucket' } }, 1);
+  }
+  // Identical-part variants stay next to each other.
+  const rank = { head: 0, sepals: 1, center: 2, lavender: 3, sprig: 4, foliage: 5, leaf: 6, stem: 7, bend: 8, foot: 9, insert: 10, bucket: 11 };
+  const list = [...rows.values()].sort((a, b) => rank[a.part] - rank[b.part] || a.name.localeCompare(b.name) || a.key.localeCompare(b.key));
+  return { rows: list, total: list.reduce((n, r) => n + r.qty, 0) };
+}
+
+// Assembly, stem by stem from the peg up, in peg order from the middle out: what the kit's parts list prints.
+export function builds(flowers) {
+  const { at, fillers } = arrange(flowers);
+  const stemSteps = (p, leaves) => stemPieces(p.segments, p.bend, leaves).flatMap((q) => [
+    ...((q.start === 1 && leaves) || (q.start === 2 && leafRings(p.segments, leaves) > 1) ? ['leaf ring'] : []),
+    q.bent ? `${p.bend}° bent stem piece, curving outward` : `${q.units * HOLDER.segment} mm stem piece`]);
+  const head = (f) => design(f).map((q) => (q.piece === 'center' ? 'daisy center' : q.piece === 'lavender' ? 'lavender spike'
+    : q.role === 'sepals' ? 'sepal star' : f.species === 'daisy' ? 'daisy petal layer' : `${f.species} head`));
+  const thinSteps = (name, p) => ['stem foot', `flat ${name}, ${p.len} mm, its tab into the foot so it curves outward`, ...(name === "baby's breath" ? SPRIG_STEPS : [])];
+  const label = (f) => `${cap(f.species)}${f.mm ? ` ${f.mm} mm` : ''}${f.width !== 1 ? `, ${Math.round(f.width * 100)}% width` : ''}`;
+  return [
+    ...flowers.map((f) => { const p = at.get(f.id); return { label: label(f), peg: p.peg, lean: Math.round(p.lean), steps: p.thin ? thinSteps('lavender', p) : [...stemSteps(p, Boolean(SPECIES[f.species].leaves)), ...head(f)] }; }),
+    ...fillers.map((p) => ({ label: p.kind === 'sprig' ? "Baby's breath" : 'Foliage spray', peg: p.peg, lean: Math.round(p.lean), steps: p.thin ? thinSteps("baby's breath", p) : [...stemSteps(p, false), 'foliage spray'] })),
+  ].sort((a, b) => a.peg - b.peg).map((b, i) => ({ ...b, peg: i }));  // numbered as the insert's pegs (dropped fillers leave none)
+}
+
+export function start(text = EXAMPLE) {
+  return readRequest(text, []).flowers;
+}

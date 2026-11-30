@@ -1,0 +1,247 @@
+// node app/model.test.mjs  Expected quantities are hand-calculated from the flower recipes.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { readRequest, kit, builds, start, layout, arrange, design, collisions, bodyOf, headShapes, stemShapes, petalPoint, stemPieces, FILLER, HOLDER, SPECIES, EXAMPLE, SPRIG } from './model.js';
+
+// The printed baby's breath (scad/parts.scad) uses the same numbers as the preview and collisions, and no
+// floret comes within 4 mm of the axis, where neighbouring fins could touch.
+const scadText = readFileSync(new URL('../scad/parts.scad', import.meta.url), 'utf8');
+for (const [name, value] of Object.entries({ FINS: SPRIG.fins, ROOT: SPRIG.root, HUB_D: SPRIG.hubD, HUB_H: SPRIG.hubH, SOCKET: SPRIG.socket, SLOT: SPRIG.slot, FLORET: SPRIG.floret, TWIGS: SPRIG.twigs, FLORETS: SPRIG.florets }))
+  assert.deepEqual(JSON.parse(scadText.match(new RegExp(String.raw`^SPRIG_${name} = (.*);`, 'm'))[1]), value, `SPRIG_${name} matches scad/parts.scad`);
+for (const [ang, len] of SPRIG.twigs) for (const [u, v] of SPRIG.florets) {
+  const a = ang * Math.PI / 180;
+  assert.ok(SPRIG.root + (len + v) * Math.sin(a) + u * Math.cos(a) - SPRIG.floret >= 4, `fins meet only inside the hub (twig ${ang} deg)`);
+}
+import { overlap } from './geometry.js';
+
+const qty = (flowers) => Object.fromEntries(kit(flowers).rows.map((r) => [r.name + (r.detail ? ` (${r.detail})` : ''), r.qty]));
+const read = (text, flowers = [], selected = null) => readRequest(text, flowers, selected);
+
+// The proposal's example, worked by hand from the printed pieces. Default sizes step through 100%, 85%...
+// and each species cycles open, half-open, bud: the daisies are a 60 mm double and a 45 mm single, the tulip a 50 mm open one. Three blooms get round(0.6 x 3) = 2
+// fillers, on pegs spread between theirs: a baby's breath sprig (inner peg) and a foliage spray (outer peg).
+// Blooms fill the rings from the middle out: top (smallest: the 45 mm daisy, listed before the tulip), focal
+// (largest: the 55 mm daisy), collar (the tulip).
+// Stems: the big daisy 5 segments, the small one 7, the tulip 2; stems of 4+ segments carry a second leaf ring.
+// Pieces: daisies 2 x (petals, center) + tulip head + baby's breath (flat stem, hub, 6 fins) + spray = 14; leaf rings 2 + 2 + 1 = 5; the stem
+// pieces below; insert and bucket 2.
+const demo = read('two daisies and one tulip');
+assert.ok(demo.ok, demo.message);
+assert.deepEqual(demo.flowers.map((f) => [f.mm, f.stage]), [[60, "open"], [45, "half"], [50, "open"]]);
+const demoArr = arrange(demo.flowers);
+assert.deepEqual(demo.flowers.map((f) => demoArr.at.get(f.id).ring), ['focal', 'top', 'collar']);
+assert.deepEqual(demoArr.fillers.map((p) => p.kind), ['sprig', 'foliage']);
+// Stem pieces: a joint only where a leaf ring or the bent piece sits, runs up to 120 mm. The big daisy (5
+// segments, straight, two leaf rings) is 30 + 30 + 90 mm; the small one (7) 30 + 30 + 90 + 60; the tulip
+// (2, bent 30°) 30 mm + a bent piece. Fillers have no leaf rings, so their runs join up. A flat (thin) flower
+// is one piece standing in a foot.
+const pieces = (p, leaves) => (p.thin ? 1 : stemPieces(p.segments, p.bend, leaves).length);
+assert.deepEqual(demo.flowers.map((f) => stemPieces(demoArr.at.get(f.id).segments, demoArr.at.get(f.id).bend, true).map((q) => q.units)), [[1, 1, 3], [1, 1, 3, 2], [1, 1]]);
+const demoStems = demo.flowers.reduce((s, f) => s + pieces(demoArr.at.get(f.id), true), 0) + demoArr.fillers.reduce((s, p) => s + pieces(p, false), 0);
+assert.deepEqual(demo.flowers.map((f) => demoArr.at.get(f.id).segments), [5, 7, 2]);
+assert.equal(qty(demo.flowers)['Leaf rings'], 5);
+assert.equal(kit(demo.flowers).total, 14 + 5 + demoStems + 2);
+assert.equal(Object.keys(qty(demo.flowers)).filter((k) => k.startsWith("Baby's breath stems, flat")).length, 1);
+assert.equal(qty(demo.flowers)["Baby's breath hubs (6 slots)"], 1);
+assert.equal(qty(demo.flowers)["Baby's breath floret fins"], 6);
+assert.equal(qty(demo.flowers)['Stem feet'], 1);
+assert.equal(qty(demo.flowers)['Foliage sprays'], 1);
+assert.equal(qty(demo.flowers)['Bouquet insert (5 pegs)'], 1);
+
+// Arranging, after florists' rules: sizes and stem lengths vary by default, the biggest bloom sits in the
+// focal ring, line flowers on top, the tallest heads reach about 2.2x the bucket's height above the rim,
+// and no two heads overlap.
+const ex = start(EXAMPLE), exAt = layout(ex);
+assert.ok(new Set(ex.filter((f) => f.species === 'daisy').map((f) => f.mm)).size > 1, 'daisy sizes vary');
+assert.ok(new Set([...exAt.values()].map((p) => p.segments)).size >= 3, 'stem lengths vary');
+assert.equal(exAt.get(ex.find((f) => f.species === 'dahlia').id).ring, 'focal');
+assert.ok(ex.filter((f) => f.species === 'lavender').every((f) => exAt.get(f.id).ring === 'top'));
+const reach = Math.max(...ex.map((f) => exAt.get(f.id).z + (f.species === 'lavender' ? 0 : 0.3 * f.mm))) - HOLDER.rim;  // flat lavender ends at its tip
+assert.ok(reach > 1.8 * 95 && reach < 2.7 * 95, `tallest head ${reach.toFixed(0)} mm above the rim`);
+// Tall and narrow, like LEGO bouquets in a vase: heads spread less wide than the bouquet is tall.
+const across = 2 * Math.max(...[...exAt.values(), ...arrange(ex).fillers].map((p) => Math.hypot(p.x, p.y)));
+assert.ok(across < reach, `${across.toFixed(0)} mm wide, ${reach.toFixed(0)} mm tall`);
+// Collisions (one capsule model; see model.js): none in these bouquets, counting stems, leaves, heads, fillers and
+// the bucket, with 1 mm clearance. Dense one-species bouquets (12+ roses) may keep some; collisions() reports them.
+for (const text of ['two daisies and one tulip', EXAMPLE, 'three roses and two dahlias', '12 lavender']) assert.deepEqual(collisions(read(text).flowers), [], text);
+// The model is consistent with what's drawn and printed: every stem's capsules end exactly where its head sits...
+const exAll = arrange(ex);
+for (const f of ex) { const p = exAll.at.get(f.id), e = stemShapes(p, Boolean(SPECIES[f.species].leaves), f.species).end; assert.ok(Math.hypot(e[0] - p.x, e[1] - p.y, e[2] - p.z) < 1e-6); }
+for (const p of exAll.fillers) { const e = stemShapes(p, false, p.kind).end; assert.ok(Math.hypot(e[0] - p.x, e[1] - p.y, e[2] - p.z) < 1e-6); }
+// ...and the head shapes contain the printed petals: every top and underside point of the 26 x 12 mesh that
+// scad/parts.scad petal() prints, on every petal of each species and form. And they hug the petals: petal
+// capsules reach at most HEAD_EXCESS past the printed petals (roses about 3 mm; the old petal-wide balls about 11).
+const segGap = (q, b) => { const ab = b.b.map((v, k) => v - b.a[k]), t = Math.max(0, Math.min(1, ab.reduce((n, v, k) => n + v * (q[k] - b.a[k]), 0) / (ab.reduce((n, v) => n + v * v, 0) || 1))); return Math.hypot(...q.map((v, k) => v - b.a[k] - ab[k] * t)) - b.r; };
+const HEAD_EXCESS = 5.5;
+const headCases = ['rose', 'dahlia', 'tulip', 'daisy'].flatMap((species) => [
+  ...['open', 'half', 'bud'].flatMap((stage) => [0, 1, 2].map((form) => ({ species, stage, form, mm: SPECIES[species].bloomMm, width: 1 }))),
+  { species, stage: 'open', form: 0, mm: 40, width: 0.75 }, { species, stage: 'open', form: 0, mm: 110, width: 1.5 }]);
+for (const { species, stage, form, mm, width } of headCases) {
+  const f = { id: 1, species, color: 'red', width, mm, stage, form }, balls = headShapes(f), r = (d) => (d * Math.PI) / 180;
+  let printed = 0;
+  for (const piece of design(f)) for (const t of piece.tiers || []) for (let i = 0; i < t.n; i++) for (let u = 0; u <= 1 + 1e-9; u += 1 / 26) for (let v = -1; v <= 1 + 1e-9; v += 1 / 6) {
+    const top = petalPoint(t.petal, u, v), w = petalPoint(t.petal, u, 1)[1], ph = r((i * 360) / t.n + t.phase), s = piece.scale;
+    const thick = t.petal.thick * (0.6 + 0.4 * (1 - u)) * Math.sqrt(1 - 0.6 * v * v) * Math.sqrt(1 + (2 * t.petal.cup * v) ** 2);
+    for (const z of t.flat ? [-t.h, -t.h + t.petal.thick + t.petal.cup * v * v * w] : [top[2], top[2] - thick]) {
+      const px = top[0] * Math.cos(r(t.tilt)) - z * Math.sin(r(t.tilt)) + t.r, pz = top[0] * Math.sin(r(t.tilt)) + z * Math.cos(r(t.tilt)) + t.h;
+      const q = [s * px * Math.cos(ph) - s * top[1] * Math.sin(ph), s * px * Math.sin(ph) + s * top[1] * Math.cos(ph), s * pz + piece.z];
+      assert.ok(balls.some((b) => segGap(q, b) <= 1e-9), `${species} ${stage} form ${form} ${mm} mm: a printed petal point is outside its head shapes`);
+      printed = Math.max(printed, Math.hypot(q[0], q[1]));
+    }
+  }
+  // The support cup's surface (scad head(): CORE rotate-extruded) lies inside too: bottom, side and top, at 37 turns.
+  for (const piece of design(f).filter((q) => q.core)) {
+    const s = piece.scale, top = piece.core.at(-1)[1], outline = [[0, 0], ...piece.core, [0, top]];
+    for (const [[r1, z1], [r2, z2]] of outline.slice(1).map((q, i) => [outline[i], q])) for (let t = 0; t <= 1; t += 0.05) for (let k = 0; k < 37; k++) {
+      const rr = s * (r1 + (r2 - r1) * t), a = (k * 2 * Math.PI) / 37, q = [rr * Math.cos(a), rr * Math.sin(a), piece.z + s * (z1 + (z2 - z1) * t)];
+      assert.ok(balls.some((b) => segGap(q, b) <= 1e-9), `${species} ${stage} ${mm} mm: a support cup point is outside its head shapes`);
+    }
+  }
+  // Petal capsules only: the support cup's balls, the hub and a daisy's centre are other printed parts.
+  const reach = Math.max(...balls.filter((b) => !b.core && b.a !== b.b && Math.hypot(b.a[0], b.a[1]) > 1).flatMap((b) => [b.a, b.b].map((q) => Math.hypot(q[0], q[1]) + b.r)));
+  assert.ok(reach - printed <= HEAD_EXCESS, `${species} ${stage} form ${form} ${mm} mm: head shapes reach ${(reach - printed).toFixed(1)} mm past the printed petals`);
+}
+// Loose slim stems: every printed point above the foot (shaft, 8 mm collars, 4 mm shoulders, as scad slim_stem()
+// prints them) lies inside the stem's shapes, which reach at most 0.6 mm past the print.
+{
+  const { SLIM, slimPieces } = await import('./model.js');
+  for (const L of [150, 255, 270]) {
+    const p = { x: 0, y: 0, z: L, socket: { x: 0, y: 0, z: 4 }, dir: { x: 0, y: 0, z: 1 }, out: { x: 1, y: 0, z: 0 }, head: { x: 0, y: 0, z: 1 }, loose: true, slim: true, length: L, bend: 0, lean: 0, azimuth: 0, peg: 0 };
+    const sh = stemShapes(p, false, 'rose').shapes;
+    const radius = (h) => { let z0 = 0; for (const len of slimPieces(L)) { const y = h - z0; if (y >= 0 && y <= len) return y < SLIM.socketH || y > len - SLIM.topH ? 4 : y < SLIM.socketH + SLIM.shoulder ? 4 - 1.6 * (y - SLIM.socketH) / SLIM.shoulder : y > len - SLIM.topH - SLIM.shoulder ? 2.4 + 1.6 * (y - (len - SLIM.topH - SLIM.shoulder)) / SLIM.shoulder : 2.4; z0 += len; } return 0; };
+    for (let h = 4; h <= L; h += 0.25) {
+      const r = radius(h), z = 4 + h;
+      for (let k = 0; k < 16; k++) assert.ok(sh.some((c) => segGap([r * Math.cos(k * Math.PI / 8), r * Math.sin(k * Math.PI / 8), z], c) <= 1e-9), `${L} mm stem: a printed point at ${h} mm is outside its shapes`);
+      const reach = Math.max(...sh.map((c) => { const lo = Math.min(c.a[2], c.b[2]), hi = Math.max(c.a[2], c.b[2]), d = z < lo ? lo - z : z > hi ? z - hi : 0; return d < c.r ? Math.sqrt(c.r * c.r - d * d) : 0; }));
+      assert.ok(reach - r <= 0.6, `${L} mm stem: shapes reach ${(reach - r).toFixed(2)} mm past the print at ${h} mm`);
+    }
+  }
+}
+// ...and it does detect: the same flower placed twice in one spot collides with itself.
+const rose = ex.find((f) => f.species === 'rose');
+assert.ok(overlap(bodyOf(rose, exAll.at.get(rose.id)), bodyOf({ ...rose, id: 999 }, exAll.at.get(rose.id))) > 10);
+// Opening bouquet: 21 head pieces (3 roses x 2, 4 daisies x 2, 2 tulips, the dahlia's 2, 3 lavender spikes), a
+// leaf ring per flower but lavender plus a second on stems of 4+ segments, round(0.8 x 13) = 10 fillers, the
+// stem pieces, and the insert and bucket.
+const exArr = arrange(ex), exHeads = 3 * 2 + 4 * 2 + 2 + 2 + 3;
+const exLeaves = ex.filter((f) => f.species !== 'lavender').reduce((s, f) => s + (exAt.get(f.id).segments >= 4 ? 2 : 1), 0);
+assert.ok(exArr.fillers.length >= 1 && exArr.fillers.length <= 10, 'up to round(0.8 x 13) = 10 fillers; any that would clip are left out');
+assert.equal(qty(ex)['Leaf rings'], exLeaves);
+const exStems = ex.reduce((s, f) => s + pieces(exAt.get(f.id), f.species !== 'lavender'), 0) + exArr.fillers.reduce((s, p) => s + pieces(p, false), 0);
+// Each baby's breath also has a hub and 6 floret fins.
+assert.equal(kit(ex).total, exHeads + exLeaves + exArr.fillers.length + 7 * exArr.fillers.filter((p) => p.kind === 'sprig').length + exStems + 2);
+assert.ok(stemPieces(8, 0, false).every((q) => q.units <= 4), 'no stem piece is longer than 120 mm');
+// Fillers sit among the blooms, not above them, and don't overlap a bloom by more than a few mm.
+const tallest = Math.max(...ex.map((f) => exAt.get(f.id).z + (f.species === 'lavender' ? 0 : 0.3 * f.mm)));
+assert.ok(exArr.fillers.every((p) => p.z + (p.thin ? 0 : FILLER.foliage.reach) < tallest), 'fillers stay below the tallest heads');
+assert.ok(ex.filter((f) => f.species === 'lavender').every((f) => exAt.get(f.id).thin) && exArr.fillers.filter((p) => p.kind === 'sprig').every((p) => p.thin), "lavender and baby's breath are flat");
+
+// The holder: pegs print without supports, leave room for two 8 mm stems, and every stem clears the rim.
+for (const text of ['one rose', 'two daisies and one tulip', EXAMPLE, '40 daisies', '25 roses']) {
+  const { at: bloomsAt, fillers } = arrange(read(text).flowers), at = [...bloomsAt.values(), ...fillers];
+  assert.ok(at.every((p) => p.lean <= 40 + 1e-9), `${text}: pegs lean at most 40° (25° unless crowded)`);
+  assert.ok(at.every((p) => (p.thin ? p.bend % 5 === 0 && p.bend <= 35 : [0, 15, 30].includes(p.bend)) && p.lean + p.bend <= 70 + 1e-9), `${text}: bent pieces are 15° or 30°, flat stems curve in 5° steps`);
+  for (let i = 0; i < at.length; i++) for (let j = i + 1; j < at.length; j++) assert.ok(Math.hypot(at[i].socket.x - at[j].socket.x, at[i].socket.y - at[j].socket.y) >= 8.5, text);
+  for (const p of at) {
+    const t = (HOLDER.rim - p.socket.z) / p.dir.z, r = Math.hypot(p.socket.x + p.dir.x * t, p.socket.y + p.dir.y * t);
+    assert.ok(r + (p.thin ? 5 : HOLDER.stemD / 2) / p.dir.z < HOLDER.rimInner, `${text}: a stem (or a flat flower's 10 mm foot) hits the rim`);
+  }
+}
+
+// Every kit row carries what serve.py needs to print it, and a head prints at the requested size.
+assert.ok(kit(demo.flowers).rows.every((r) => r.geometry && r.geometry.piece));
+const head = (f) => design(f).find((p) => p.role === 'bloom');
+const tulip = demo.flowers.find((f) => f.species === 'tulip');
+assert.ok(Math.abs(head({ ...tulip, mm: 80 }).scale / head(tulip).scale - 80 / tulip.mm) < 1e-9, 'scale follows bloom size');
+assert.ok(head(tulip).tiers.every((t) => t.flat ? t.tilt === 0 : t.tilt >= 48), 'petals lie flat or rise at least 48 degrees');
+
+// One flower changes alone, and identical pieces split into a separate row.
+const wider = read('wider petals on the left daisy', demo.flowers);
+assert.ok(wider.ok, wider.message);
+assert.equal(wider.flowers.filter((f) => f.width === 1.25).length, 1);
+assert.equal(qty(wider.flowers)['Daisy petal layers (double, 125% width, 60 mm bloom)'], 1, 'the leftmost daisy (60 mm, double) is widened, in a row of its own');
+assert.equal(qty(wider.flowers)['Daisy petal layers (single, 45 mm bloom)'], 1);
+assert.equal(demo.flowers.filter((f) => f.width === 1.25).length, 0, 'input must not change');
+const at = layout(demo.flowers), daisies = demo.flowers.filter((f) => f.species === 'daisy');
+const leftmost = daisies.sort((a, b) => at.get(a.id).x - at.get(b.id).x)[0];
+assert.equal(wider.flowers.find((f) => f.id === leftmost.id).width, 1.25, 'left means leftmost');
+
+// Selection targets one flower.
+const chosen = demo.flowers[1].id;
+assert.equal(read('make this flower peach', demo.flowers, chosen).flowers.find((f) => f.id === chosen).color, 'peach');
+assert.match(read('make this flower peach', demo.flowers).message, /Select a flower/);
+
+// Add and remove.
+assert.equal(read('add 2 red roses', demo.flowers).flowers.length, 5);
+assert.equal(read('remove the tulip', demo.flowers).flowers.length, 2);
+assert.equal(read('remove a daisy', demo.flowers).flowers.length, 2);
+assert.equal(read('start over', demo.flowers).flowers.length, 0);
+
+// Rejections name the problem and leave nothing half-applied.
+for (const [text, pattern] of [
+  ['0 daisies', /zero/], ['-3 daisies', /1 or more/], ['500 daisies', /too many/], ['41 tulips', /too many/],
+  ['three orchids', /design for orchids/], ['2 sparkly roses', /isn't an available color/], ['', /Type what/],
+  ['make the roses chartreuse', /isn't an available color/], ['qwerty', /didn't understand/],
+]) {
+  const r = read(text, demo.flowers);
+  assert.equal(r.ok, false, text);
+  assert.match(r.message, pattern, text);
+}
+assert.match(read('make the daisy 500 mm', [demo.flowers[0]]).message, /outside the 40 to 110 mm/);
+assert.match(read('make the daisy 39 mm', [demo.flowers[0]]).message, /outside/);
+assert.ok(read('make the daisy 110 mm', [demo.flowers[0]]).ok);
+assert.match(read('wider petals on the daisy', demo.flowers).message, /Which daisy/);
+assert.match(read('wider petals on the roses', demo.flowers).message, /aren't any roses/);
+let w = demo.flowers;
+for (let i = 0; i < 2; i++) w = read('wider petals on the tulip', w).flowers;
+assert.equal(w.find((f) => f.species === 'tulip').width, 1.5);
+assert.match(read('wider petals on the tulip', w).message, /already as wide/);
+
+// A new bouquet resets provenance; an edit doesn't.
+assert.equal(read('two daisies').fresh, true);
+assert.equal(read('start over', demo.flowers).fresh, true);
+assert.ok(!read('add a tulip', demo.flowers).fresh);
+assert.ok(!wider.fresh);
+// Variants of one part stay adjacent in the kit.
+const names = kit(wider.flowers).rows.map((r) => r.name);
+assert.equal(names.indexOf('Daisy petal layers') + 1, names.lastIndexOf('Daisy petal layers'));
+
+// The stem-by-stem build list uses exactly the kit's stem pieces and leaf rings, one entry per peg.
+for (const text of ['two daisies and one tulip', EXAMPLE]) {
+  const fl = read(text).flowers, list = builds(fl), steps = list.flatMap((b) => b.steps), q = qty(fl);
+  const stemRows = Object.entries(q).filter(([k]) => /stem pieces/i.test(k)).reduce((n, [, v]) => n + v, 0);
+  assert.equal(steps.filter((x) => /stem piece/.test(x)).length, stemRows, text);
+  assert.equal(steps.filter((x) => x === 'leaf ring').length, q['Leaf rings'], text);
+  assert.deepEqual(list.map((b) => b.peg), list.map((_, i) => i), `${text}: every peg once`);
+}
+
+console.log('ok model');
+
+// The larger rose preset adds six compact buds and selects the matching shared vase.
+const { pinkRoses, vaseFor, VASE, FULL_VASE } = await import('./model.js');
+const dozenRoses = pinkRoses(), eighteenRoses = pinkRoses(18);
+assert.equal(eighteenRoses.length, 18);
+assert.equal(new Set(eighteenRoses.map((f) => f.id)).size, 18);
+assert.deepEqual(eighteenRoses.slice(0, 12).map(({id,...f}) => f), dozenRoses.map(({id,...f}) => f));
+assert.ok(eighteenRoses.slice(12).every((f) => f.stage === 'bud' && f.mm <= 45 && f.width === 0.75));
+assert.equal(vaseFor(dozenRoses), VASE);
+assert.equal(vaseFor(eighteenRoses), FULL_VASE);
+assert.equal(vaseFor(pinkRoses(24)), (await import('./model.js')).WIDE_VASE, 'more than 18 roses take the wide-neck vase');
+assert.equal(vaseFor(pinkRoses(30)), (await import('./model.js')).JAR_VASE, 'more than 24 roses take the wide-mouthed jar');
+assert.deepEqual(pinkRoses(24).slice(0, 18).map(({ id, ...f }) => f), eighteenRoses.map(({ id, ...f }) => f));
+assert.equal(FULL_VASE.floor, VASE.floor);
+assert.equal(FULL_VASE.profile.at(-1)[1], VASE.profile.at(-1)[1]);
+
+// Three forms per stage: every stage of the pink-rose preset shows all three, each form really differs from the
+// classic and its shells keep the 48° print rule. (The printed-petal check above covers every form's petals.)
+const { FORMS, STAGES } = await import('./model.js');
+for (const stage of STAGES) assert.deepEqual(new Set(dozenRoses.filter((f) => f.stage === stage).map((f) => f.form)), new Set([0, 1, 2]), `${stage} roses show every form`);
+for (const species of ['rose', 'tulip', 'dahlia', 'daisy']) for (const stage of STAGES) for (const width of [0.75, 1.5]) for (const mm of [50, 110]) {
+  const classic = { species, stage, width, mm, form: 0 }, bloom = (f) => design(f).find((p) => p.role === 'bloom').tiers;
+  for (const form of [1, 2]) {
+    const f = { ...classic, form };
+    assert.notDeepEqual(bloom(f), bloom(classic), `${species} ${stage} ${FORMS[form]} differs`);
+    assert.ok(bloom(f).every((t) => t.flat || t.tilt >= 48), `${species} ${stage} ${FORMS[form]} prints`);
+  }
+}
+console.log('ok forms');

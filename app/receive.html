@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>A card for you · Petal</title>
+<meta name="description" content="A personal card and flowers.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Figtree:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="receive.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body data-phase="loading">
+<main id="experience" aria-label="A card and flowers">
+  <h1 class="sr">A card for you</h1>
+  <div id="gift-stage"></div>
+  <div class="vignette" aria-hidden="true"></div>
+  <button id="open-card" class="card-control" type="button" aria-label="Open card" disabled hidden></button>
+  <button id="skip" class="skip-control" type="button">Skip animation</button>
+  <section class="personal-note" id="personal-note" hidden aria-labelledby="note-heading">
+    <p id="note-heading" class="note-heading">Note</p><blockquote id="gift-note"></blockquote><p id="gift-signature"></p>
+    <div class="note-actions"><button id="keep" type="button">Save image</button><button id="replay" type="button">Replay</button></div>
+    <p class="keep-status" id="keep-status" role="status"></p>
+  </section>
+  <section id="gift-error" class="gift-error" hidden><h2>This card could not be opened.</h2><p id="gift-error-text"></p><a href="./">Back to Petal</a></section>
+  <p id="gift-status" class="sr" role="status" aria-live="polite"></p>
+</main>
+<header>
+  <a id="edit-card" href="export.html?delivery=digital" aria-label="Back to card editor" hidden>←</a>
+  <div class="quiet-controls"><button id="sound" type="button" aria-pressed="false" aria-label="Turn on sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 5-5 4H2v6h3l5 4zM15 8c3 2 3 6 0 8m3-11c5 4 5 10 0 14"/></svg><span class="sr">Sound off</span></button></div>
+</header>
+<script type="module" src="receive.js"></script>
+</body>
+</html>

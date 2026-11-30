@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Petal</title>
+<meta name="description" content="Describe a bouquet in plain words, see it in 3D, and take away a kit of parts to print and assemble.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Permanent+Marker&display=swap">
+<link rel="stylesheet" href="styles.css">
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+<header class="top">
+  <h1 class="logo">Petal</h1>
+  <p class="demo">Demo: scripted replies, AI not connected yet</p>
+  <button class="mode" id="loose-mode" type="button" aria-pressed="false">Loose vase · prototype</button>
+  <button class="mode" id="dome-mode" type="button" aria-pressed="false">Rounded crown</button>
+  <button class="mode" id="pink-roses" type="button">12 pink roses</button>
+  <button class="mode" id="full-roses" type="button" aria-pressed="false">18 pink roses</button>
+  <button class="mode" id="wide-roses" type="button" aria-pressed="false">24 pink roses</button>
+  <button class="mode" id="jar-roses" type="button" aria-pressed="false">30 pink roses</button>
+  <button class="primary" id="download" type="button">Export bouquet</button>
+</header>
+<div class="awning" aria-hidden="true"><div></div></div>
+
+<main class="stall">
+  <section class="stage" id="stage" aria-label="Your bouquet">
+    <canvas class="backdrop" aria-hidden="true"></canvas>
+    <div class="scene"></div>
+    <nav class="review-views" aria-label="Bouquet views">
+      <button type="button" data-view="front" aria-pressed="true">Front</button>
+      <button type="button" data-view="quarter" aria-pressed="false">Three-quarter</button>
+      <button type="button" data-view="side" aria-pressed="false">Side</button>
+      <button type="button" data-view="top" aria-pressed="false">Top</button>
+      <button type="button" id="earlier-crown" hidden>Compare earlier</button>
+      <button type="button" id="assembly" disabled>Replay build</button>
+    </nav>
+    <div class="bloom" id="bloom" role="progressbar" aria-label="Settling the bouquet" aria-valuemin="0" aria-valuemax="100" hidden>
+      <svg viewBox="-60 -60 120 120" aria-hidden="true"><g id="bloom-petals"></g><circle class="bloom-heart" r="11"></circle></svg>
+      <p><span id="bloom-phase">Placing the stems</span> <span class="bloom-pct" id="bloom-pct">0%</span></p>
+    </div>
+    <svg class="string" aria-hidden="true"><path id="string-case"></path><path id="string"></path><circle id="string-tie" r="7"></circle></svg>
+    <ul class="cards" id="cards" aria-label="Flowers in this bouquet"></ul>
+    <div class="empty" id="empty" hidden>
+      <p>The bucket's empty.</p>
+      <p class="hint">Tell Petal what to put in it.</p>
+    </div>
+    <p class="drag" id="drag">Drag to turn. Click or tap a bloom to change just that flower.</p>
+
+    <div class="ask">
+      <p class="reply" id="reply" role="status" hidden></p>
+      <div class="ideas" id="ideas"></div>
+      <form class="request" id="form">
+        <span class="target" id="target" hidden>
+          <span id="target-name"></span>
+          <button type="button" id="target-clear" aria-label="Stop changing just this flower">
+            <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          </button>
+        </span>
+        <label class="sr" for="say">Describe your bouquet or a change</label>
+        <input id="say" name="say" autocomplete="off" spellcheck="true" placeholder="Describe a bouquet or a change">
+        <button class="send" id="send" type="submit">Change it</button>
+      </form>
+    </div>
+  </section>
+
+  <aside class="sheet" aria-labelledby="kit-title">
+    <div class="sheet-head">
+      <h2 id="kit-title">Your kit</h2>
+      <div class="burst">
+        <svg viewBox="0 0 100 100" aria-hidden="true"><path id="burst-shape"></path></svg>
+        <div class="burst-text"><strong id="total">0</strong><span>pieces</span></div>
+      </div>
+    </div>
+    <div class="said" id="said"></div>
+    <div id="palette"></div>
+    <ul class="parts" id="parts"></ul>
+    <div class="status">
+      <h3>What's been tested</h3>
+      <p>These are the printed pieces, joints included. Each one is checked as a closed, printable shape before download. Nothing here has been printed yet.</p>
+      <p id="clash"></p>
+    </div>
+    <button class="undo" id="undo" type="button" disabled>Undo last change</button>
+  </aside>
+</main>
+<script type="module" src="main.js"></script>
+</body>
+</html>

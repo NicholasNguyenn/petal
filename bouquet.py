@@ -163,7 +163,11 @@ def mesh_stats(tris):
     n = len(v)
     a, b = f.ravel(), np.roll(f, -1, axis=1).ravel()
     d, r = a * n + b, b * n + a
-    closed = len(np.unique(d)) == len(d) and np.array_equal(np.sort(d), np.sort(r))
+    # Watertight and consistently oriented: every directed edge has its reverse. Two solids may touch along an
+    # edge (a pinch, which slicers handle), but no face may appear twice.
+    real = np.sort(f, axis=1)
+    real = real[(real[:, 0] != real[:, 1]) & (real[:, 1] != real[:, 2])]  # welding collapses slivers, e.g. at a lathe's axis
+    closed = np.array_equal(np.sort(d), np.sort(r)) and len(np.unique(real, axis=0)) == len(real)
     lab = np.arange(n)
     while True:  # min-label propagation with pointer jumping
         new = lab.copy()
@@ -173,7 +177,10 @@ def mesh_stats(tris):
             break
         lab = new
     pts = tris.reshape(-1, 3)
-    return {"closed": bool(closed), "bodies": len(np.unique(lab[f[:, 0]])),
+    # A sealed internal pocket is its own shell facing inward (negative volume); it isn't a loose piece.
+    comp = lab[f[:, 0]]
+    vols = [np.einsum("ij,ij->", s[:, 0], np.cross(s[:, 1], s[:, 2])) / 6 for s in (tris[comp == c] for c in np.unique(comp))]
+    return {"closed": bool(closed), "bodies": int(sum(v > 0 for v in vols)), "voids": int(sum(v < 0 for v in vols)),
             "volume_mm3": float(np.einsum("ij,ij->", tris[:, 0], np.cross(tris[:, 1], tris[:, 2])) / 6),
             "min": pts.min(0).round(3).tolist(), "max": pts.max(0).round(3).tolist(), "triangles": len(tris)}
 
