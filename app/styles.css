@@ -284,3 +284,6 @@ body:not(.rounded) .review-views button:not(#assembly) { display: none; }
 .flower-choice:last-child .stall-add{display:none}
 
 .stall-bunch img{display:block;width:100%;height:100%;object-fit:contain}.stall-loading{display:grid;place-items:center;height:100%;color:var(--ink-soft)}img.picked-flower{object-fit:fill;filter:drop-shadow(0 6px 5px #143b3020)}
+
+/* Show the flower design at picking size; lavender deserves the same space. */
+.guided-builder .stall-bunch{max-width:none;height:180px}.guided-builder .flower-choice:last-child{grid-column:auto;flex-direction:column}.guided-builder .flower-choice:last-child .stall-pick{flex:auto;flex-direction:column;justify-content:end;gap:0;width:100%;padding:0 6px 10px}.guided-builder .flower-choice:last-child .stall-bunch{width:100%;height:180px}.guided-builder .flower-choice:last-child .flower-count{width:100%;grid-template-columns:44px minmax(0,1fr) 44px;margin:0;border-top:1px solid #d9d7bd}.stall-pick{background:radial-gradient(ellipse at 50% 40%,#fffcf5,#f1e9de)}

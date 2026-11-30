@@ -101,3 +101,8 @@ Replace the quantity list with illustrated bunches in stall buckets. The entire 
 Replace the botanical illustrations with transparent renders made by the same buildFlower function, materials, modular stem and bucket used in the bouquet. Reuse the existing renderer for short offscreen captures and cache the results; do not allocate five additional WebGL contexts. The stall shows representative open flowers, while a pick renders the actual newly added flower, including its size/stage/color.
 
 Lift and fly a transparent render of that complete stem immediately while the arrangement worker runs. Once its solved pose is available, capture the exact flower from the live camera and finish at its precise screen bounds before revealing the live object. Use the vessel as a depth-only mask in that final capture so the seated lower stem cannot draw over the pot. This replaces the piece-by-piece pick animation; explicit Replay build stays available. Cancel/reveal transfers before snapshots, rebuilds and undo; clean up failed or removed picks and honor reduced motion. Alternative: move a separate stylized icon or leave the real flower visible during flight, which creates a duplicate and an obvious visual handoff.
+
+
+## 2026-11-30 — Make the flower design readable before picking
+
+Use one large bloom with a camera looking into its petals for each stall tile, instead of three tiny heads above long bare stems. Give lavender the same tile area. Keep the separate full-stem render and transfer unchanged. Alternative: enlarge the entire bunch, which still spends most of the picture on stems. Only catalogue presentation changes; flower geometry and saved bouquets stay intact.

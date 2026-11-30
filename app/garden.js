@@ -657,7 +657,12 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
     const flower=buildFlower(f,p,0),pot=pail.clone();pot.scale.setScalar(.62);const left=flower.clone(),right=flower.clone();left.position.set(-28,0,-15);left.rotation.y=-.12;right.position.set(28,0,-8);right.rotation.y=.12;display.add(left,right,flower,pot);
     const photoCamera=new THREE.OrthographicCamera(-147,147,165,-165,1,1500);photoCamera.position.set(180,360,500);photoCamera.lookAt(0,65,0);photoCamera.updateMatrixWorld();
     const size=renderer.getSize(new THREE.Vector2());renderer.setSize(320,360,false);
-    renderer.render(showroom,photoCamera);const bucket=renderer.domElement.toDataURL('image/png');pot.visible=false;left.visible=right.visible=false;
+    pot.visible=false;left.visible=right.visible=false;
+    // Catalogue: a single bloom, framed to show its petal design rather than bare stem.
+    const lavender=f.species==='lavender',half=lavender?40:47;
+    if(lavender){left.visible=right.visible=true;left.position.set(-12,0,-8);right.position.set(12,0,-3);left.rotation.y=-.04;right.rotation.y=.04;}
+    const detail=new THREE.OrthographicCamera(-half*8/9,half*8/9,half,-half,1,1500);detail.position.set(95,350,330);detail.lookAt(0,lavender?145:185,0);
+    renderer.render(showroom,detail);const bucket=renderer.domElement.toDataURL('image/png');left.visible=right.visible=false;
     renderer.render(showroom,photoCamera);const stem=renderer.domElement.toDataURL('image/png');renderer.setSize(size.x,size.y,false);
     flower.traverse(o=>{if(o.userData.disposable)o.geometry.dispose();});
     const result={bucket,stem};if(photos.size>=32)photos.clear();photos.set(photoKey,result);return result;
