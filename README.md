@@ -72,8 +72,15 @@ The automated browser environment permits HTTP/HTTPS and blocks local `file:` na
 The full 15-suite JavaScript run and 11 Python geometry checks passed, alongside 4 HTTP and 3 print-export regressions. Browser checks covered the core desktop workflows and 390 px layouts. A downloaded 3-flower test kit contained 18 distinct parts and 35 pieces; its manifest agreed with the 3-plate automatic-color plan (7 single-spool plates). The final gift artifact was inspected for exact poses, two syntactically valid inline scripts and absence of external resource tags. Direct attachment opening remains a manual check because the automation browser blocks file: URLs. Touch hardware and physical calibration were not tested.
 
 
-Print preparation shows actual checked STL parts on one build plate at a time, with a scrolling plate selector and an image download. Before choosing a printer, the labeled model uses a 256 × 256 mm reference bed. Upright parts retain their exported support-free orientation.
+Print preparation shows actual checked STL parts on one build plate at a time, in a spring carousel with neighbouring plate previews, arrow/keyboard/swipe navigation and an image download. Before choosing a printer, the labeled model uses a 256 × 256 mm reference bed. Upright parts retain their exported support-free orientation.
 
 Use **Get small calibration kit** before a full print. Test the keyed peg in coupon holes 3/4/5 and choose the best hand fit; this setting changes the exported production sockets. If the bouquet includes a vase, the kit also contains a 12 mm neck sleeve. Print that sleeve alone in spiral-vase mode with zero bottom/top layers and no infill, measure its smallest inner diameter, and enter it in preparation. Mesh checks do not establish physical fit or vase stability. The sleeve tests the opening; a few full stems and the complete weighted vase still need a real trial.
 
 The recipient's wrapping automatically clears the actual bouquet geometry, including foliage, and shares the bouquet's reveal transform to preserve that clearance during opening.
+
+
+## Completion check (2026-11-30)
+
+Preserved the market-stall branding, redesigned export sheet, printable guide and 3D plate carousel. Finished GPU cleanup during a continuous drag and reliable centered PNG capture even while the carousel is moving. Rebuilt the portable gift after the renderer snapshot adjustment.
+
+Focused plate placement, print planning, guide, paper-clearance and portable-gift/runtime tests pass; all 9 HTTP/export checks and the actual socket/coupon/round-and-fluted-neck calibration check pass. Browser verification covered all 11 reference plates for the 260-piece bouquet, Home/End/arrows/swiping, a PNG saved during navigation, the 390 px layout without horizontal page overflow, and the card reveal with fitted paper. The main 3D preview stayed active through the final check with no new app console errors. Real joint fit and full-vase stability still require the physical test kit.

@@ -60,3 +60,12 @@ Use replacement callbacks when inserting bundled scripts into HTML. A real downl
 - Fit digital wrapping around a conservative radial envelope of the actual gathered bouquet triangles, including leaf interiors through their height spans, with smooth broad transitions and 3 scene units of clearance for sway. Keep the loose asymmetric overlaps. Lower the paper shoulders below the lowest head mount. Synchronize the paper and flowers' reveal transform so their calibrated relation holds during the jet and elastic landing; the alternative was separately timed scaling that could drive stems through the paper. This only changes the recipient presentation, never the printable flower geometry or bouquet poses.
 
 - Full 30-flower verification exposed graphics pressure from cloning every printed copy while generating all plate thumbnails. Share each checked mesh’s vertex buffers across copies and use object transforms for XY packing instead. Create the viewer only when print preparation is open. Handle an interrupted graphics context by showing measured footprints; retain the plan and downloads. The alternative left an empty canvas after a graphics interruption. The full 19-pink-rose plate and all 11 reference thumbnails were rechecked after the fix.
+
+- Release GPU buffers when leaving each plate, including after thumbnail rendering. Three.js keeps the CPU geometry reusable after disposal; only the current plate needs live graphics buffers. This bounds the thumbnail cache’s graphics memory by a single plate instead of the whole bouquet kit.
+
+
+## 2026-11-30 — Keep the new carousel and finish its delivery checks
+
+Keep Claude's market-stall export design and spring carousel as the current presentation; this supersedes the initial thumbnail-strip design above. The centre plate and its visible neighbours share checked geometry. Prune off-screen groups during pointer movement as well as during spring animation, so a long uninterrupted drag does not keep every crossed plate on the GPU until release. Preserve the existing fit settings, actual STL orientation, reference model and footprint recovery.
+
+Save view captures only the selected plate, builds that plate before capture if navigation is still moving, and downloads through a temporary Blob URL. Restore the moving view immediately after capture. The alternative data-URL path had failed to produce a native download in the local browser during earlier checks. The saved PNG was inspected for the intended rose plate, centering and absence of neighbouring plates.

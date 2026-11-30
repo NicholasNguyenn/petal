@@ -144,7 +144,7 @@ export function createPlateViewer(host,colorHex) {
     const n=plan.plates.length,width=Math.max(1,view.clientWidth*.55);let p=drag.start-dx/width;
     if(p<0)p*=.3;else if(p>n-1)p=n-1+(p-(n-1))*.3;
     const t=(e.timeStamp-drag.lastT)/1000;if(t>0)drag.v=-(e.clientX-drag.lastX)/width/t;drag.lastX=e.clientX;drag.lastT=e.timeStamp;
-    pos=p;vel=0;ensureWindow();place();render();
+    pos=p;vel=0;ensureWindow();prune();place();render();
   });
   view.addEventListener('pointerup',e=>{
     if(!drag)return;const d=drag;drag=null;view.classList.remove('dragging');
@@ -154,9 +154,13 @@ export function createPlateViewer(host,colorHex) {
   view.addEventListener('pointercancel',()=>{if(!drag)return;drag=null;view.classList.remove('dragging');go(Math.round(pos));});
 
   save.onclick=()=>{
-    if(!renderer||!plan?.plates[selected])return;const shown=pos;pos=selected;place();for(const [i,g]of built)g.visible=i===selected;render();
-    const url=renderer.domElement.toDataURL('image/png');pos=shown;place();render();
-    const a=el('a');a.href=url;a.download=sampleMode?'petal-model-plate.png':`petal-plate-${selected+1}.png`;document.body.append(a);a.click();a.remove();
+    if(!renderer||!plan?.plates[selected])return;const shown=pos;pos=selected;ensureWindow();place();for(const [i,g]of built)g.visible=i===selected;render();
+    const filename=sampleMode?'petal-model-plate.png':`petal-plate-${selected+1}.png`;
+    renderer.domElement.toBlob(blob=>{
+      if(!blob)return;const url=URL.createObjectURL(blob),a=el('a');a.href=url;a.download=filename;
+      document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    },'image/png');
+    pos=shown;place();render();prune();
   };
   new ResizeObserver(()=>{if(!host.closest('[hidden]'))redraw();}).observe(view);
 
