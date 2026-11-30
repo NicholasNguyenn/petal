@@ -49,6 +49,10 @@ def test_mesh_stats():
     assert st["closed"] and st["bodies"] == 1 and abs(st["volume_mm3"] - 1) < 1e-9, st
     assert b.mesh_stats(np.concatenate([cube(), cube((3, 0, 0))]))["bodies"] == 2
     assert not b.mesh_stats(cube()[:-1])["closed"]
+    assert b.mesh_stats(np.concatenate([cube(), cube((1, 1, 0))]))["closed"], "solids touching along an edge are still sealed"
+    assert not b.mesh_stats(np.concatenate([cube(), cube()[:1]]))["closed"], "a doubled face"
+    hollow = b.mesh_stats(np.concatenate([cube(s=3), cube((1, 1, 1))[:, ::-1]]))  # inner cube wound inward = sealed pocket
+    assert hollow["bodies"] == 1 and hollow["voids"] == 1, hollow
 
 
 def test_kit_quantities():
@@ -115,6 +119,139 @@ def test_experiment_evaluate():
         bad = reply.replace('"leaf1",  "part": "leaf",   "attach": ["stem1.top"', '"leaf1", "part": "leaf", "attach": ["stem1.side"')
         ok, errors, _ = experiment.evaluate("aster", bad, Path(d) / "c")
         assert not ok and "missing port" in errors[0], errors
+
+
+def test_print_kit():
+    """The app's download path: kit rows in, a ZIP of checked STLs and a parts list out."""
+    import io
+    import zipfile
+    import serve
+    tulip = [{"n": 3, "r": 5, "h": 0, "tilt": 72, "phase": 0, "flat": False,
+              "petal": {"len": 46, "width": 31, "cup": 0.8, "curl": 0.09, "tip": -0.05, "pointed": True, "wave": 0, "thick": 2.4}}]
+    rows = [{"name": "Tulip heads", "color": "pink", "qty": 1, "geometry": {"piece": "head", "tiers": tulip, "scale": 1.2}},
+            {"name": "Stem segments", "color": "green", "qty": 2, "geometry": {"piece": "stem"}},
+            {"name": "Bent stem segments", "color": "green", "qty": 1, "geometry": {"piece": "bend", "angle": 30}}]
+    steps = [{"label": "Tulip 45 mm", "peg": 0, "lean": 0, "steps": ["30 mm stem piece", "leaf ring", "30 mm stem piece", "tulip head"]}]
+    z = zipfile.ZipFile(io.BytesIO(serve.build_zip({"request": "one tulip", "rows": rows, "builds": steps})))
+    assert "Peg 1 (leans 0°), Tulip 45 mm: 30 mm stem piece → leaf ring" in z.read("parts-list.md").decode()
+    m = json.loads(z.read("manifest.json"))
+    assert [r["name"] for r in m["rows"][:2]] == ["Fit coupon", "Test peg"], "every kit starts with the fit test"
+    assert [r["qty"] for r in m["rows"][2:]] == [1, 2, 1] and all(r["file"] in z.namelist() for r in m["rows"]), m
+    assert "parts-list.md" in z.namelist()
+    low = json.loads(json.dumps(rows))
+    low[0]["geometry"]["tiers"][0]["tilt"] = 30  # would hang over air
+    raises(serve.build_zip, {"rows": low}, match="at least 48")
+    raises(serve.build_zip, {"rows": [{"geometry": {"piece": "teapot"}}]}, match="unknown piece")
+    raises(serve.build_zip, {"rows": [{"geometry": {"piece": "bend", "angle": 45}}]}, match="angle")
+    raises(serve.build_zip, {"rows": [{**rows[0], "geometry": {**rows[0]["geometry"], "scale": float("nan")}}]}, match="scale")
+
+
+def test_loose_parts():
+    import io
+    import zipfile
+    import serve
+    vase = {"piece": "vase", "profile": [[45, 0], [49, 8], [49, 25], [18, 92], [18, 105]], "wall": 0.8, "floor": 4}
+    for geo in [vase, *[{"piece": "stem", "length": n, "solid": True} for n in (30, 60, 90, 120)],
+                *[{"piece": kind, "length": n, "bend": 0, "loose": True} for kind in ("thin_lavender", "thin_sprig") for n in (165, 240)],
+                {"piece": "thin_sprig", "length": 300, "bend": 0, "loose": True}, {"piece": "sprig_hub"}, {"piece": "sprig_fin"}]:
+        _, st, warnings = serve.build_piece(geo)
+        assert st["closed"] and st["bodies"] == 1 and st["min"][2] == 0 and st["overhang_mm2"] == 0, (geo, st)
+        assert not warnings, (geo, warnings)
+    order = {"mode": "loose", "rows": [{"name": "Vase", "qty": 1, "geometry": vase}], "builds": []}
+    z = zipfile.ZipFile(io.BytesIO(serve.build_zip(order)))
+    instructions = z.read("parts-list.md").decode()
+    assert "spiral-vase slicing" in instructions and "No leaf rings" in instructions
+    assert "Put some weight in the bucket" not in instructions
+    assert json.loads(z.read("manifest.json"))["mode"] == "loose"
+    raises(serve.defines, {**vase, "profile": [[45, 0], [18, 2]]}, match="slopes")
+    raises(serve.defines, {**vase, "floor": float("nan")}, match="floor")
+    raises(serve.build_zip, {**order, "mode": "unknown"}, match="mode")
+    # the rounded crowns' fluted urn: ribs bulge outward only and still print as one closed, support-free body
+    urn = {"piece": "vase", "profile": [[45, 0], [46.5, 5], [49, 8], [56, 30], [58, 46], [55, 62], [46, 84], [42.5, 94], [42, 99], [44, 105]],
+           "wall": 0.8, "floor": 4, "flutes": 24, "fluteDepth": 0.03}
+    _, st, warnings = serve.build_piece(urn)
+    assert st["closed"] and st["bodies"] == 1 and st["min"][2] == 0 and st["overhang_mm2"] == 0 and not warnings, (st, warnings)
+    assert abs(st["max"][0] - 58 * 1.03) < 0.5, st["max"]  # widest rib: the belly plus a full flute
+    raises(serve.defines, {**urn, "flutes": 5}, match="flutes")
+    # the shipped 12-rose vase: a baluster after the user's reference (flared foot, waist, high shoulder, short
+    # neck, flared mouth), 245 mm, glazed, no ribs; still one closed, support-free spiral-vase body within the 250 mm
+    # build height
+    tall = {"piece": "vase", "profile": [[50.82,0],[50.35,6],[48.17,12.64],[47.02,19.28],[46.22,25.92],[45.83,32.56],[46.22,39.19],[47.01,45.83],[48.12,52.47],[49.4,59.11],[50.71,65.75],[51.9,72.39],[52.96,79.03],[54.01,85.67],[55.04,92.31],[56.05,98.94],[57,105.58],[57.88,112.22],[58.72,118.86],[59.52,125.5],[60.26,132.14],[60.94,138.78],[61.53,145.42],[62.15,152.06],[62.73,158.69],[63.17,165.33],[63.41,171.97],[63.36,178.61],[62.9,185.25],[61.88,191.89],[59.81,198.53],[55.99,205.17],[51.59,211.81],[45.39,218.44],[42.03,225.08],[42.59,231.72],[45.67,238.36],[48.8,245]], "wall": 0.8, "floor": 4, "flutes": 0}
+    _, st, warnings = serve.build_piece(tall)
+    assert st["closed"] and st["bodies"] == 1 and st["overhang_mm2"] == 0 and not warnings and abs(st["max"][2] - 245) < 1e-6, (st, warnings)
+
+
+def test_slim_parts():
+    import serve
+    for length in (30, 60, 90, 120):
+        for solid in (False, True):
+            _, st, warnings = serve.build_piece({"piece": "slim_stem", "length": length, "solid": solid})
+            assert st["closed"] and st["bodies"] == 1 and st["min"][2] == 0 and not warnings, (length, solid, st, warnings)
+    for angle in (45, 70):
+        _, st, warnings = serve.build_piece({"piece": "head_connector", "angle": angle})
+        assert st["closed"] and st["bodies"] == 1 and st["min"][2] == 0 and not warnings, (angle, st, warnings)
+    _, st, warnings = serve.build_piece({"piece": "slim_foliage", "hub": 12, "leaves": [[38, 10, 20, 0], [34, 9, 28, 120], [30, 8, 34, 240]]})
+    assert st["closed"] and st["bodies"] == 1 and st["min"][2] == 0 and not warnings, (st, warnings)
+    for kind in ("thin_lavender", "thin_sprig"):
+        _, st, warnings = serve.build_piece({"piece": kind, "length": 270, "bend": 0, "loose": True})
+        assert st["closed"] and st["bodies"] == 1 and st["min"][2] == 0 and not warnings, (st, warnings)
+    for angle in (15, 30):
+        _, st, warnings = serve.build_piece({"piece": "bend", "angle": angle})
+        assert st["closed"] and st["bodies"] == 1 and st["min"][2] == 0 and not warnings, (angle, st, warnings)
+    for angle in (40, 72, 90):
+        raises(serve.defines, {"piece": "head_connector", "angle": angle}, match="45 to 70")
+    raises(serve.defines, {"piece": "slim_stem", "length": 150}, match="length")
+
+
+def test_slim_connector_fit():
+    """The inward stem groove clears the adapter key; the outward groove is blocked."""
+    overlap = {}
+    with tempfile.TemporaryDirectory() as d:
+        for turn in (180, 0):
+            scad = Path(d) / f"slim{turn}.scad"
+            scad.write_text(f"use <{(b.SCAD / 'parts.scad').as_posix()}>\n"
+                            f"intersection() {{ rotate({turn}) slim_stem(120, true);\n"
+                            "translate([0,0,120]) rotate(180) rotate([0,-70,0]) translate([15*tan(35),0,-5]) head_connector(); }\n")
+            try:
+                b.run_openscad(scad, Path(d) / f"slim{turn}.stl", {}, strict=False)
+                overlap[turn] = b.mesh_stats(b.load_stl(Path(d) / f"slim{turn}.stl"))["volume_mm3"]
+            except b.BuildError as e:
+                if "top level object is empty" not in str(e):
+                    raise
+                overlap[turn] = 0
+    assert overlap[180] < 1.5 and overlap[0] > overlap[180] + 2, overlap
+
+
+def test_sprig_fit():
+    """Assembled baby's breath: each fin's tab clears its hub slot, and no two fins touch (neighbours or opposite)."""
+    fin = "translate([0,0,SPRIG_HUB_H]) rotate([90,0,0]) translate([0,0,-1.1]) sprig_fin();"
+    pairs = {"hub": "sprig_hub();", "next": f"rotate(360 / SPRIG_FINS) {{ {fin} }}", "opposite": f"rotate(180) {{ {fin} }}", "itself": fin}
+    overlap = {}
+    with tempfile.TemporaryDirectory() as d:
+        for name, other in pairs.items():
+            scad = Path(d) / f"sprig_{name}.scad"
+            scad.write_text(f"include <{(b.SCAD / 'parts.scad').as_posix()}>\nintersection() {{ {fin} {other} }}\n")
+            try:
+                b.run_openscad(scad, Path(d) / f"sprig_{name}.stl", {"part": "none"}, strict=False)
+                overlap[name] = b.mesh_stats(b.load_stl(Path(d) / f"sprig_{name}.stl"))["volume_mm3"]
+            except b.BuildError as e:
+                if "top level object is empty" not in str(e):
+                    raise
+                overlap[name] = 0
+    assert overlap.pop("itself") > 100 and all(v == 0 for v in overlap.values()), overlap
+
+
+def test_keyed_joint():
+    """A stem seated on the one below only overlaps it at the crush ribs; turned 90°, its key rib blocks the peg."""
+    overlap = {}
+    with tempfile.TemporaryDirectory() as d:
+        for turn in (0, 90):
+            scad = Path(d) / f"k{turn}.scad"
+            scad.write_text(f"use <{(b.SCAD / 'parts.scad').as_posix()}>\n"
+                            f"intersection() {{ stem(); translate([0, 0, 30]) rotate({turn}) stem(); }}\n")
+            b.run_openscad(scad, Path(d) / f"k{turn}.stl", {}, strict=False)
+            overlap[turn] = b.mesh_stats(b.load_stl(Path(d) / f"k{turn}.stl"))["volume_mm3"]
+    assert overlap[0] < 1 and overlap[90] > 3, overlap
 
 
 if __name__ == "__main__":

@@ -1,0 +1,72 @@
+# Petal
+
+An account-free bouquet studio: describe flowers, refine them in 3D, then give an animated digital card or prepare a modular 3D-print kit. It is for people making a personal gift, without needing to know CAD.
+
+The core workflow is built: five flower types, selected-flower edits and undo, rose presets, regular or loose stems, assembly animation, saved designs, digital cards, and measured printer-aware STL export. Requests use deterministic built-in rules, **not an AI service**. There is no paid API, login, email service or order fulfillment.
+
+## Run locally
+
+Requirements: Python 3.10+ and NumPy. OpenSCAD is needed for measuring/exporting print parts; the editor and digital cards work without it.
+
+```sh
+python -m pip install -r requirements.txt
+python serve.py 8779
+```
+
+Open <http://127.0.0.1:8779>. To use the default port 8770, run `python serve.py` instead. The server listens only on this computer.
+
+For print export, install [OpenSCAD](https://openscad.org/downloads.html), put `openscad` on PATH, and restart Petal. Alternatively set the `OPENSCAD` environment variable to the executable. The optional ignored `tools/openscad/` folder is another supported installation location; no bundled tool is required. Printer assumptions in `profile.json` are geometry-check limits, not a calibrated physical printer profile.
+
+Three.js and the built gift runtime are included, so normal use needs no Node install or CDN connection. Optional Google Fonts fall back to installed fonts when offline. Use a modern browser with JavaScript and WebGL.
+
+## Make and keep a bouquet
+
+- Try “two daisies and one tulip”, “add a rose”, “make the daisies peach”, or “wider petals”. Select a bloom or its card dot to edit just that flower. The supported-request menu explains the bounds: rose, daisy, tulip, dahlia, lavender; up to 40 flowers; 40–110 mm blooms.
+- Choose bouquet opens rose presets, arrangement controls, Save bouquet and Open bouquet. Rose presets use the rounded crown. Undo restores the previous design, including its arrangement mode.
+- Edits autosave on this device. Save bouquet downloads a versioned JSON design that Open bouquet can restore on another device. Empty designs and invalid files have explicit handling. No design or message is uploaded.
+- Export bouquet keeps the exact editing draft for the return trip.
+
+## Give a digital card
+
+Choose Digital delivery, add optional names/message and choose kraft, cream or newspaper. Preview card opens the animated receiving experience; its back arrow returns to the editor. Blank messages leave the flowers centered.
+
+**Download gift file** produces `petal-gift.html`: a standalone card containing its renderer, styles, bouquet and already-arranged flower positions. Recipients open the attachment in a browser; it needs no running Petal server, account, network request or worker to arrange the flowers. Some mail/messaging apps restrict HTML attachments or only show a preview; the recipient should open the file in a full browser. Reduced motion, keyboard opening, replay and Save image are supported.
+
+Copy local preview link is deliberately labeled on localhost: it only works on this computer. If the contents of `app/` are publicly hosted, ordinary gift links work for recipients too; their data is in the URL fragment. Petal does not send messages itself. Static hosting supports the editor and gifts; checked STL export still requires the Python/OpenSCAD service.
+
+## Prepare a print
+
+Choose a printer or enter usable build dimensions, single-spool or automatic color printing, and the available color slots. Petal measures real checked mesh bounds before estimating plates. It separates the joint test and spiral-vase setup, reserves spacing and optional tower space, and blocks oversized parts. A loose bouquet can omit the vase if you use your own.
+
+Get checked STL files downloads a ZIP of unique STLs, `manifest.json`, `parts-list.md` with assembly instructions, and the numeric `print-plan.json`. Save plate guide downloads a readable HTML guide with layouts and quantities; use your browser’s Print command for paper/PDF. The guide is a planning estimate, not sliced files or G-code. Use your slicer for final packing, print time, material weight and printer-specific instructions.
+
+**Test-print the coupon and a few joints first.** Closed meshes and bed checks do not prove physical fit, friction or vase stability. Test your material and printer; add suitable ballast to a loose-stem vase. Filament brand/color links are examples, not promises of an exact color match.
+
+## Development and tests
+
+Node 22+ is only required for rebuilding browser assets and running JavaScript tests. Dependencies are pinned and need no account.
+
+```sh
+npm ci --prefix app
+npm run build --prefix app
+npm test --prefix app
+python -B test_web.py
+python -B test_print_export.py
+python -B test_bouquet.py
+```
+
+Run the build after changing recipient/flower code, so downloaded cards contain the latest version. It copies the existing Three.js 0.160.0 modules/license and builds the portable renderer/worker with esbuild 0.25.12. The server serves source modules directly during development; no frontend framework or bundler server is needed. The geometry suite invokes OpenSCAD and takes longer than the data/HTTP tests.
+
+Main files: `app/main.js` editor, `model.js` geometry and request rules, `settle.js`/`dome.js` arrangements, `export.js` delivery/printing, `receive.js` and `gift-scene.js` receiving experience, `gift-wrap.js` paper, `serve.py` checked STL API, and `scad/parts.scad` printed parts. `bouquet.py` also contains the older CLI and shared mesh checks.
+
+## Product status and next work
+
+This pass prioritizes complete local editing → saved design → digital gift or checked print export, mobile/accessibility basics, and recoverable errors. [DECISIONS.md](DECISIONS.md) records non-obvious tradeoffs. PLAN.md and the older handoffs preserve the original course proposal; their AI/hosting ambitions are historical, not a dependency of this version.
+
+Remaining external work, in priority order: calibrate and photograph a small physical print; test file attachments on more phone browsers and messaging apps; optionally deploy the static gift/editor pages for public links. A model-backed request reader is optional future work behind the existing bounded request interface. No fake sending, ordering, authentication or AI success state is implemented.
+
+The automated browser environment permits HTTP/HTTPS and blocks local `file:` navigation. Generated gift downloads and their bundled worker/data contracts were checked; opening a downloaded HTML attachment directly still needs a manual browser check in that environment.
+
+## Verification record (2026-11-29)
+
+The full15-suite JavaScript run and11 Python geometry checks passed, alongside4HTTP and3print-export regressions. Browser checks covered the core desktop workflows and390px layouts. A downloaded3-flower test kit contained18distinct parts and35pieces; its manifest agreed with the3plate automatic-color plan (7single-spool plates). The final gift artifact was inspected for exact poses, two syntactically valid inline scripts and absence of external resource tags. Direct attachment opening remains a manual check because the automation browser blocks file: URLs. Touch hardware and physical calibration were not tested.

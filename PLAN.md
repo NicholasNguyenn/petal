@@ -1,5 +1,8 @@
 # Petal: plan and status
 
+> Current local product status (2026-11-29): see README.md and DECISIONS.md. Editing, saved designs, standalone digital cards and printer-aware export work without a paid service. The original AI/course proposal below is historical context; it does not describe required runtime services.
+
+
 Petal is the CS 378AC final project: an AI-assisted bouquet-to-brick flower generator. A user enters flower types and quantities, previews a modular bouquet in 3D, and downloads STL parts with a quantity and assembly list. The approved scope is the project proposal (kept outside this repo because it has personal details). Early research notes are in [docs/handoff-2026-10-15.md](docs/handoff-2026-10-15.md), and agent work is recorded in [docs/agent-log.md](docs/agent-log.md).
 
 ## Scope from the proposal
@@ -21,22 +24,24 @@ Petal is the CS 378AC final project: an AI-assisted bouquet-to-brick flower gene
 - About six slides as a PDF: what was built, contributions, two decisions with evidence, a debugging story, and what remains.
 - Link diffs or commits for each decision. Keep cited checks, inputs, and results in the repo. Rehearse from a clean start.
 
-## Status, 2026-11-02
+## Status, 2026-11-05
 
 | Proposal item | State |
 |---|---|
-| Spec to STL kit, inventory, and assembly steps | Working for daisy only |
+| Look | Rebuilt: curved petals, Flower Market Stall interface (`app/`, `DESIGN.md`). The October flat-petal daisy and command line (`bouquet.py`) are superseded but kept |
+| Request page | Working: type, rotate, select one flower, change, undo, reject, download print files. Requests still go through the scripted reader. Design review: all fixes resolved except the phone card row |
+| Spec to STL kit, inventory, and assembly steps | Done in the app, for all five species: `python serve.py` renders each distinct piece with OpenSCAD (`scad/parts.scad`), checks it, and returns a ZIP of STLs, a parts list and a manifest. The kit includes the holder (a bucket and an insert with one peg per stem), fillers, and a stem-by-stem build list |
 | Geometry checks | Working; tests include deliberately broken parts |
-| "two daisies and one tulip" input | **Gap:** number words are rejected, and a test enforces it |
-| Second flower type | **Gap:** no tulip |
+| "two daisies and one tulip" input | Done in `app/model.js`: every piece, fillers and holder included, is checked against a hand calculation in `app/model.test.mjs` |
+| Second flower type | Done: tulip, plus rose, dahlia and lavender. Printable heads designed (print test 4), none printed |
 | LLM writes the flower head only | **Gap:** the contract has it write the whole flower, including sockets |
 | LLM generation | **Gap:** no design generated. The October smoke test got HTTP 429 (see Open decisions) |
-| Wider petals on one flower | **Gap:** no edit step, and all flowers of a type are identical |
-| Out-of-range size rejected | **Gap:** no size input |
-| Three.js preview and app workflow | **Gap:** command line and a static PNG only |
+| Wider petals on one flower | Done: the widened flower gets its own STL |
+| Out-of-range size rejected | Done in the app: 40 to 110 mm per bloom, 40 flowers max. The server also range-checks every petal number and rejects petals that would hang over air |
+| Three.js preview and app workflow | Done, local only. The preview draws the same petal data that gets printed. Hosting not started |
 | trimesh inspection | **Changed:** numpy checks instead (see Scope changes) |
 | Replay without the model service | **Gap** |
-| Slicer check, test print, assembled sample | **Not done.** Every design is unvalidated |
+| Slicer check, test print, assembled sample | Print test 1 sliced (stand-in profile), not yet printed. Every design is unvalidated |
 | README, slides | **Gap** |
 
 ## Work order
@@ -56,7 +61,7 @@ Petal is the CS 378AC final project: an AI-assisted bouquet-to-brick flower gene
 
 1. **Model access.** In October, `claude -p` returned HTTP 429 "individual spend limit" because the CLI is signed into an Enterprise seat rather than the Pro plan used by the desktop app. It hasn't been retried since, and the limit may have reset. Alternatives are an Anthropic API key, signing the CLI into the Pro account, or another provider. Keep the model swappable.
 2. **Printer and material details.** A personal printer is available; the model, nozzle, and filament still need to go in `profile.json`.
-3. **How the bouquet holds together.** Flowers are currently loose stems arranged only in the preview. Decide whether the demo needs a holder part, such as a collar or vase base.
+3. **How the bouquet holds together.** Decided 2026-11-05: a printed bucket, plus an insert that wedges just below its rim. Pegs lean out at most 25°. Only short outer stems bend (up to 30°), so the bouquet stays tall and narrow. Joints are keyed so bends face outward. See the agent log. Untested in print.
 4. **Revision method.** "Wider petals" could be an LLM code edit, or a parameter change as in the fallback.
 
 ## Scope changes
@@ -99,13 +104,15 @@ Geometry identity is a hash of scad source, connector source, params, part name,
 ## Known limits
 
 - OpenSCAD worker limits are a 120 s timeout and the source allowlist. Memory is not bounded.
-- There's no interference check, so preview flowers can overlap.
+- Heads are kept apart by a crowding pass that treats each head as a ball a little smaller than the bloom (tested: no overlaps in the sample bouquets). A stem passing through another flower's head isn't checked. Stems can't cross, and every stem clears the bucket rim (tested).
 - Socket walls on 9 mm stems are 1.85 mm, and printed upright the joint is across layer lines. Strength is untested.
 - Without an API key, `claude -p` isolation is best effort: tools off, no MCP, no user settings, empty working folder.
 
 ## Commands
 
 ```bash
+python serve.py            # the app with print-file export, http://127.0.0.1:8770
+node app/model.test.mjs
 python bouquet.py "3 red daisies, 2 white daisies" -o out
 python test_bouquet.py
 python experiment.py tulip --dry-run
