@@ -38,6 +38,8 @@ class ExportTests(unittest.TestCase):
         for bad in [0.2, 0.35, 0.6, True, '3']:
             with self.assertRaises(serve.Rejected): serve.kit_rows({**order, 'calibration': {'rib': bad}})
         vase = {'piece': 'vase', 'profile': [[45,0],[49,8],[49,25],[18,92],[18,105]], 'wall': .8, 'floor': 4, 'flutes': 16, 'fluteDepth': .025}
+        with zipfile.ZipFile(io.BytesIO(serve.build_zip({**order, 'rows': self.order['rows'] + [{'name':'Vase','color':'slate','qty':1,'geometry':vase}]}))) as archive:
+            self.assertIn('Add dry ballast',archive.read('parts-list.md').decode())
         cal = serve.calibration_order({**order, 'rows': self.order['rows'] + [{'name':'Vase','color':'slate','qty':1,'geometry':vase}]})
         neck = cal['rows'][-1]['geometry']
         self.assertEqual(neck, {**vase, 'piece':'vase_neck'})
