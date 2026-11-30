@@ -186,7 +186,7 @@ function renderIdeas() {
   const f = flowers.find((x) => x.id === selected);
   const box = $('ideas');
   box.replaceChildren();
-  for (const idea of IDEA_SETS(f)) {
+  for (const idea of IDEA_SETS(f).slice(0, f ? 4 : 3)) {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'idea';

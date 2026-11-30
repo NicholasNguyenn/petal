@@ -34,7 +34,7 @@
     <p id="save-state" role="status"></p>
     <details class="request-help"><summary>Supported requests</summary><p>Choose rose, daisy, tulip, dahlia or lavender. Try “two daisies and one tulip”, “make the roses peach”, “wider petals”, or “remove this flower”. Select a bloom to change just that flower. Up to 40 flowers, with 40–110 mm blooms. Requests use built-in rules, not an AI service.</p></details>
   </div></details>
-  <button class="primary" id="download" type="button" disabled>Export bouquet</button>
+  <button class="primary" id="download" type="button" disabled>Share or print</button>
 </header>
 <div class="awning" aria-hidden="true"><div></div></div>
 
@@ -42,14 +42,14 @@
   <section class="stage" id="stage" aria-label="Your bouquet">
     <canvas class="backdrop" aria-hidden="true"></canvas>
     <div class="scene"></div><p id="preview-loading" class="preview-loading" role="status">Loading preview…</p>
-    <nav class="review-views" aria-label="Bouquet views">
+    <details class="view-tools"><summary>Views &amp; build</summary><nav class="review-views" aria-label="Bouquet views">
       <button type="button" data-view="front" aria-pressed="true">Front</button>
       <button type="button" data-view="quarter" aria-pressed="false">Three-quarter</button>
       <button type="button" data-view="side" aria-pressed="false">Side</button>
       <button type="button" data-view="top" aria-pressed="false">Top</button>
       <button type="button" id="earlier-crown" hidden>Compare earlier</button>
       <button type="button" id="assembly" disabled>Replay build</button>
-    </nav>
+    </nav></details>
     <div class="bloom" id="bloom" role="progressbar" aria-label="Settling the bouquet" aria-valuemin="0" aria-valuemax="100" hidden>
       <svg viewBox="-60 -60 120 120" aria-hidden="true"><g id="bloom-petals"></g><circle class="bloom-heart" r="11"></circle></svg>
       <p><span id="bloom-phase">Placing the stems</span> <span class="bloom-pct" id="bloom-pct">0%</span></p>
@@ -80,21 +80,22 @@
   </section>
 
   <aside class="sheet" aria-labelledby="kit-title">
-    <div class="sheet-head">
-      <h2 id="kit-title">Your kit</h2>
-      <div class="burst">
+    <h2 id="kit-title">Your bouquet</h2>
+    <div class="said" id="said"></div>
+    <div id="palette"></div>
+    <details class="kit-details"><summary>Printed parts &amp; checks</summary><div class="technical-count">      <div class="burst">
         <svg viewBox="0 0 100 100" aria-hidden="true"><path id="burst-shape"></path></svg>
         <div class="burst-text"><strong id="total">0</strong><span>pieces</span></div>
       </div>
-    </div>
-    <div class="said" id="said"></div>
-    <div id="palette"></div>
+</div>
     <ul class="parts" id="parts"></ul>
     <div class="status">
       <h3>What's been tested</h3>
       <p>These are the printed pieces, joints included. Each one is checked as a closed, printable shape before download. Nothing here has been printed yet.</p>
-      <p id="clash" role="status"></p><button id="retry-preview" class="undo" type="button" hidden>Retry preview</button>
+      <p id="clash" role="status"></p>
     </div>
+    </details>
+    <button id="retry-preview" class="undo" type="button" hidden>Retry preview</button>
     <button class="undo" id="undo" type="button" disabled>Undo last change</button>
   </aside>
 </main>
