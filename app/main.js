@@ -2,6 +2,7 @@ import { createBuilderGuide } from './builder-guide.js';
 import { readRequest, start, pinkRoses, naturalRoses, EXAMPLE, COLORS, SPECIES } from './model.js';
 import { looseArrangement, looseKit, rememberLoose } from './settle.js';
 import { handTieArrangement } from './hand-tie.js';
+import { loadLayout, saveLayout } from './layout-cache.js';
 import { canRound } from './dome.js';
 
 import { DRAFT_KEY, normalizeBuilder, encodeBuilder, decodeBuilder, normalizePresentation, presentationKit } from './builder-state.js';
@@ -31,6 +32,7 @@ const collisions = f => arranged(f).collisions;
 const layout = f => arranged(f).at;
 let settlingWorker = null, drawVersion = 0, settleTimer=null;
 const previewCache = new Map();
+const deviceStore = (() => { try { return localStorage; } catch { return null; } })();
 
 const $ = (id) => document.getElementById(id);
 const stage = $('stage');
@@ -264,6 +266,7 @@ function draw({ refit = false, flag = true } = {}) {
     if (garden) { garden.setMode(loose); garden.setFlowers(flowers, layout(flowers), { refit, fillers: arranged(flowers).fillers, vase: arranged(flowers).vase, presentation, arrivals:pendingPicks }); pendingPicks.clear(); }
   };
   const previewKey=JSON.stringify([loose,rounded,flowers]);
+  if(!previewCache.has(previewKey)&&deviceStore){const saved=loadLayout(deviceStore,previewKey);if(saved)previewCache.set(previewKey,saved);}
   if(previewCache.has(previewKey)){rememberLoose(flowers,previewCache.get(previewKey));return ready();}
   $('download').disabled = true;
   $('clash').textContent=loose?'Settling the loose stems…':'Arranging the stems…';
@@ -278,7 +281,7 @@ function draw({ refit = false, flag = true } = {}) {
     settlingWorker.terminate(); settlingWorker = null; clearTimeout(settleTimer); bloom(null);
     if(data.error){failed(`Couldn’t arrange this bouquet: ${data.error}`);return;}
     if(previewCache.size>=8)previewCache.clear();
-    previewCache.set(previewKey,data.result);
+    previewCache.set(previewKey,data.result);if(deviceStore)saveLayout(deviceStore,previewKey,data.result);
     rememberLoose(flowers,data.result);ready();
   };
   settlingWorker.onerror=()=>failed('The preview could not load. Retry it or choose a smaller bouquet.');
