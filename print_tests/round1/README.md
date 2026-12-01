@@ -40,3 +40,25 @@ Photos of the top and underside go in this folder. They're the evidence for your
 python print_tests/round1/make.py
 python print_tests/round1/slice/slice.py
 ```
+
+## Results, 2026-11-03
+
+Printed by Nicholas on a Bambu printer, normal Bambu PLA settings, single green PLA. Photos are in `photos/`.
+
+| Piece | Printed? | Verdict |
+|---|---|---|
+| daisy_center | Yes, bumps crisp | Best result. The prediction that the bumps would blur was wrong. |
+| daisy_petal_standing | Yes, smooth | Prints well, but the shape reads as a paddle and the neck is very thin. |
+| tulip_ring | Yes | Recognizable as a tulip; stringing between parts. |
+| rose_ring | Yes | Reads as a pentagonal cup. Fused overlaps print as shallow ridges, and the rim is ragged. |
+| daisy_ring_flat | Yes | Clean but flat, cookie-cutter look. |
+| daisy_petal_lying | Yes | Plain flat petal; underside not photographed. |
+
+Nicholas's judgement: the petals are ugly.
+
+What this test shows:
+- Printing these shapes without supports works.
+- Fusing petals into one piece removes the overlapping depth that made the renders pretty.
+- The teardrop petal outline is too crude.
+- 2.4 mm petals look chunky.
+- Stringing comes from travel moves between tall parts. Printing parts separately or drying the filament should help; neither has been tested.

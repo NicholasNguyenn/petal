@@ -1,0 +1,37 @@
+[
+ {
+  "piece": "bud",
+  "exit": 0,
+  "prediction": "634",
+  "weight": "2.21",
+  "warnings": []
+ },
+ {
+  "piece": "fit_coupon",
+  "exit": 0,
+  "prediction": "388",
+  "weight": "2.44",
+  "warnings": []
+ },
+ {
+  "piece": "hub",
+  "exit": 0,
+  "prediction": "593",
+  "weight": "2.69",
+  "warnings": []
+ },
+ {
+  "piece": "middle_petal",
+  "exit": 0,
+  "prediction": "557",
+  "weight": "1.00",
+  "warnings": []
+ },
+ {
+  "piece": "outer_petal",
+  "exit": 0,
+  "prediction": "647",
+  "weight": "1.18",
+  "warnings": []
+ }
+]

@@ -1,0 +1,86 @@
+[
+ {
+  "piece": "base",
+  "exit": 0,
+  "prediction": "952",
+  "weight": "10.40",
+  "warnings": []
+ },
+ {
+  "piece": "daisy_center",
+  "exit": 0,
+  "prediction": "277",
+  "weight": "1.08",
+  "warnings": []
+ },
+ {
+  "piece": "daisy_petals",
+  "exit": 0,
+  "prediction": "804",
+  "weight": "4.70",
+  "warnings": []
+ },
+ {
+  "piece": "fit_coupon",
+  "exit": 0,
+  "prediction": "563",
+  "weight": "3.71",
+  "warnings": []
+ },
+ {
+  "piece": "leaf_ring",
+  "exit": 0,
+  "prediction": "164",
+  "weight": "1.03",
+  "warnings": []
+ },
+ {
+  "piece": "rose_bud",
+  "exit": 0,
+  "prediction": "388",
+  "weight": "1.20",
+  "warnings": []
+ },
+ {
+  "piece": "rose_inner",
+  "exit": 0,
+  "prediction": "605",
+  "weight": "2.32",
+  "warnings": []
+ },
+ {
+  "piece": "rose_outer",
+  "exit": 0,
+  "prediction": "952",
+  "weight": "3.50",
+  "warnings": []
+ },
+ {
+  "piece": "rose_sepals",
+  "exit": 0,
+  "prediction": "189",
+  "weight": "0.93",
+  "warnings": []
+ },
+ {
+  "piece": "stem_segment",
+  "exit": 0,
+  "prediction": "739",
+  "weight": "1.36",
+  "warnings": []
+ },
+ {
+  "piece": "test_peg",
+  "exit": 0,
+  "prediction": "205",
+  "weight": "0.53",
+  "warnings": []
+ },
+ {
+  "piece": "y_branch",
+  "exit": 0,
+  "prediction": "950",
+  "weight": "2.20",
+  "warnings": []
+ }
+]

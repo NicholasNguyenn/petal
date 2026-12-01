@@ -1,0 +1,23 @@
+[
+ {
+  "piece": "daisy_petals",
+  "exit": 0,
+  "prediction": "1455",
+  "weight": "8.57",
+  "warnings": []
+ },
+ {
+  "piece": "rose_head",
+  "exit": 0,
+  "prediction": "3264",
+  "weight": "15.24",
+  "warnings": []
+ },
+ {
+  "piece": "tulip_head",
+  "exit": 0,
+  "prediction": "2610",
+  "weight": "11.65",
+  "warnings": []
+ }
+]
