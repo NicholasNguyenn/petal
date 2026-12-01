@@ -225,6 +225,19 @@ function init() {
     if(!$('print-panel').hidden)getPlateViewer().show(plan,measured.rows,sample);
   }
   $('download-plan').addEventListener('click', () => { if (currentPlan && !currentPlan.blocked.length) saveFile(printGuide(currentPlan),'text/html','petal-plate-guide.html'); });
+  // The LEGO-style assembly guide: its 3D renders load only when asked for.
+  const assembly = node('button', 'Save assembly guide (PDF)', 'button outline'); assembly.type = 'button'; assembly.id = 'download-assembly'; $('download-plan').after(assembly);
+  assembly.addEventListener('click', async () => {
+    const status = $('download-status'); assembly.disabled = true; status.textContent = 'Preparing the assembly guide…';
+    try {
+      const flowers = read(sessionStorage, 'petal:builder')?.flowers;
+      if (!flowers?.length || !bundle.poses) throw new Error('Return to your bouquet and export it again to make its assembly guide.');
+      const { assemblyGuidePdf } = await import('./assembly-guide.js');
+      saveFile(await assemblyGuidePdf({ flowers, order, poses: bundle.poses }, text => { status.textContent = text; }), 'application/pdf', 'petal-assembly-guide.pdf');
+      status.textContent = 'Assembly guide saved as petal-assembly-guide.pdf.';
+    } catch (error) { status.textContent = error.message; }
+    finally { assembly.disabled = false; }
+  });
   $('download-kit').addEventListener('click', async () => {
     if (!currentPlan || currentPlan.blocked.length || building) return;
     building = true; update(); $('download-kit').disabled = true; $('download-status').textContent = 'Checking the meshes and preparing your kit…';

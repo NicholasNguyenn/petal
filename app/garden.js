@@ -864,4 +864,4 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
 }
 
 // The digital gift uses the same flower shapes in its own presentation scene.
-export { buildFlower, buildFiller };
+export { buildFlower, buildFiller, vase };
