@@ -1,0 +1,799 @@
+[
+  {
+    "slide": 0,
+    "notes": "Petal is a personal project inspired by the price of LEGO flower sets. Demonstrate choosing flowers and colors, opening the digital gift, then reviewing the print preparation route. Nicholas worked solo. The code reference is 7c38f99. The UI images show the local December 1 draft.\n\nEvidence:\nhttps://github.com/NicholasNguyenn/petal/blob/7c38f99/README.md\n\nScreenshot evidence committed at 9920969a585fc304e4e919ea3b743be35667d9f9. Application source is identical to 7c38f99 in this documentation-only commit. The screenshot UI includes pending local application work.",
+    "shapes": [
+      {
+        "name": "title",
+        "text": "Petal",
+        "position": {
+          "left": 64,
+          "top": 85,
+          "width": 500,
+          "height": 140
+        }
+      },
+      {
+        "name": "title",
+        "text": "A bouquet builder for\npersonal gifts",
+        "position": {
+          "left": 68,
+          "top": 248,
+          "width": 470,
+          "height": 104
+        }
+      },
+      {
+        "name": "purpose",
+        "text": "Choose flowers and colors, then send a card or prepare a 3D print kit.",
+        "position": {
+          "left": 68,
+          "top": 378,
+          "width": 445,
+          "height": 92
+        }
+      },
+      {
+        "name": "author",
+        "text": "Nicholas Nguyen",
+        "position": {
+          "left": 68,
+          "top": 567,
+          "width": 475,
+          "height": 38
+        }
+      },
+      {
+        "name": "identity",
+        "text": "nn8524  ",
+        "position": {
+          "left": 68,
+          "top": 609,
+          "width": 475,
+          "height": 28
+        }
+      },
+      {
+        "name": "repo",
+        "text": "github.com/NicholasNguyenn/petal",
+        "position": {
+          "left": 68,
+          "top": 650,
+          "width": 490,
+          "height": 28
+        },
+        "hyperlink": {
+          "uri": "https://github.com/NicholasNguyenn/petal",
+          "isExternal": true,
+          "action": ""
+        }
+      }
+    ],
+    "images": [
+      {
+        "alt": "Detail cropped from the actual opened peach-and-cream gift card",
+        "position": {
+          "left": 584,
+          "top": 0,
+          "width": 662,
+          "height": 720
+        },
+        "fit": "contain"
+      }
+    ]
+  },
+  {
+    "slide": 1,
+    "notes": "The starting commit 2c54c90 provides the CLI daisy generator, connector CAD and mesh checks. This project adds the browser builder, shared flower geometry and placement, checked print preparation and self-contained gift HTML. The same portable-gift regression cannot load the missing feature on start and passes on 7c38f99. Nicholas directed scope, reviewed the visual results and evaluated physical prints. Claude Code and Codex wrote most implementation and checks.\n\nEvidence:\nhttps://github.com/NicholasNguyenn/petal/blob/7c38f99/app/model.js\nhttps://github.com/NicholasNguyenn/petal/blob/7c38f99/app/settle.js\nhttps://github.com/NicholasNguyenn/petal/blob/7c38f99/app/portable-gift.js\nhttps://github.com/NicholasNguyenn/petal/blob/7c38f99/app/portable-gift.test.mjs\nhttps://github.com/NicholasNguyenn/petal/blob/7c38f99/app/package.json\n\nScreenshot evidence committed at 9920969a585fc304e4e919ea3b743be35667d9f9. Application source is identical to 7c38f99 in this documentation-only commit. The screenshot UI includes pending local application work.",
+    "shapes": [
+      {
+        "name": "title",
+        "text": "What I built",
+        "position": {
+          "left": 60,
+          "top": 48,
+          "width": 1160,
+          "height": 100
+        }
+      },
+      {
+        "name": "start-label",
+        "text": "Starting code",
+        "position": {
+          "left": 60,
+          "top": 164,
+          "width": 350,
+          "height": 30
+        }
+      },
+      {
+        "name": "title",
+        "text": "CLI daisy generator",
+        "position": {
+          "left": 60,
+          "top": 212,
+          "width": 370,
+          "height": 70
+        }
+      },
+      {
+        "name": "start-detail",
+        "text": "Daisy CAD, connectors\nand mesh checks.",
+        "position": {
+          "left": 60,
+          "top": 294,
+          "width": 370,
+          "height": 72
+        }
+      },
+      {
+        "name": "start-ref",
+        "text": "start: 2c54c90",
+        "position": {
+          "left": 60,
+          "top": 383,
+          "width": 370,
+          "height": 28
+        },
+        "hyperlink": {
+          "uri": "https://github.com/NicholasNguyenn/petal/tree/2c54c90",
+          "isExternal": true,
+          "action": ""
+        }
+      },
+      {
+        "name": "development-arrow",
+        "text": "",
+        "position": {
+          "left": 422,
+          "top": 238,
+          "width": 118,
+          "height": 0
+        }
+      },
+      {
+        "name": "added-label",
+        "text": "Added in this project",
+        "position": {
+          "left": 574,
+          "top": 164,
+          "width": 645,
+          "height": 30
+        }
+      },
+      {
+        "name": "title",
+        "text": "Browser bouquet studio",
+        "position": {
+          "left": 574,
+          "top": 212,
+          "width": 645,
+          "height": 70
+        }
+      },
+      {
+        "name": "components",
+        "text": "Shared flower recipes and placement power\nthe 3D preview, print kit and offline card.",
+        "position": {
+          "left": 574,
+          "top": 294,
+          "width": 645,
+          "height": 84
+        }
+      },
+      {
+        "name": "diff",
+        "text": "Project diff and screenshots: 37dc9d0 (UI draft)",
+        "position": {
+          "left": 574,
+          "top": 383,
+          "width": 645,
+          "height": 28
+        },
+        "hyperlink": {
+          "uri": "https://github.com/NicholasNguyenn/petal/compare/start...37dc9d092aba85e556675b30bcdd2b3df15b2633",
+          "isExternal": true,
+          "action": ""
+        }
+      },
+      {
+        "name": "baseline",
+        "text": "Same gift regression: missing module on start, passes on 7c38f99.",
+        "position": {
+          "left": 60,
+          "top": 443,
+          "width": 1160,
+          "height": 48
+        }
+      },
+      {
+        "name": "title",
+        "text": "Tech stack",
+        "position": {
+          "left": 60,
+          "top": 526,
+          "width": 710,
+          "height": 48
+        }
+      },
+      {
+        "name": "stack",
+        "text": "Browser   HTML/CSS, JavaScript, Three.js 0.160.0\nPrinting    Python, NumPy, OpenSCAD\nBuild        Node.js, esbuild 0.25.12",
+        "position": {
+          "left": 60,
+          "top": 587,
+          "width": 720,
+          "height": 104
+        },
+        "hyperlink": {
+          "uri": "https://github.com/NicholasNguyenn/petal/blob/9920969/README.md",
+          "isExternal": true,
+          "action": ""
+        }
+      },
+      {
+        "name": "title",
+        "text": "Contributions",
+        "position": {
+          "left": 840,
+          "top": 526,
+          "width": 380,
+          "height": 48
+        }
+      },
+      {
+        "name": "roles",
+        "text": "Nicholas: direction, visual review\nand physical print tests.\nClaude / Codex: implementation\nand automated checks.",
+        "position": {
+          "left": 840,
+          "top": 587,
+          "width": 380,
+          "height": 104
+        }
+      },
+      {
+        "name": "page",
+        "text": "2",
+        "position": {
+          "left": 1198,
+          "top": 672,
+          "width": 30,
+          "height": 28
+        }
+      }
+    ],
+    "images": []
+  },
+  {
+    "slide": 2,
+    "notes": "Alternative: generate new CAD for every request. Choice: bounded flower recipes that support shared preview and print geometry. Six round-one meshes sliced, but the real rose appeared as a pentagonal cup with shallow ridges rather than distinct petals. Nicholas supplied physical feedback and asked agents to revise the geometry. The right image is a current digital design, not a verified print of the new version. The LLM pilot was blocked by HTTP 429, so no comparative quality claim is made.\n\nEvidence:\nhttps://github.com/NicholasNguyenn/petal/blob/7c38f99/print_tests/round1/README.md\nhttps://github.com/NicholasNguyenn/petal/blob/7c38f99/print_tests/round1/photos/rose-ring-held.webp\nhttps://github.com/NicholasNguyenn/petal/blob/7c38f99/docs/flower-redesign-2026-11-30.md\n\nScreenshot evidence committed at 9920969a585fc304e4e919ea3b743be35667d9f9. Application source is identical to 7c38f99 in this documentation-only commit. The screenshot UI includes pending local application work.",
+    "shapes": [
+      {
+        "name": "title",
+        "text": "A valid mesh can still make a poor flower",
+        "position": {
+          "left": 60,
+          "top": 45,
+          "width": 1160,
+          "height": 90
+        }
+      },
+      {
+        "name": "choice",
+        "text": "I chose a designed flower library over generating new CAD per request.",
+        "position": {
+          "left": 60,
+          "top": 144,
+          "width": 1160,
+          "height": 45
+        }
+      },
+      {
+        "name": "check",
+        "text": "All six meshes sliced.",
+        "position": {
+          "left": 931,
+          "top": 223,
+          "width": 290,
+          "height": 74
+        }
+      },
+      {
+        "name": "result",
+        "text": "The real rose still looked like a five-sided cup.",
+        "position": {
+          "left": 931,
+          "top": 313,
+          "width": 290,
+          "height": 104
+        }
+      },
+      {
+        "name": "response",
+        "text": "I asked agents to revise petals in the shared preview and print recipe.",
+        "position": {
+          "left": 931,
+          "top": 449,
+          "width": 290,
+          "height": 132
+        }
+      },
+      {
+        "name": "physical-caption",
+        "text": "Round 1 print",
+        "position": {
+          "left": 60,
+          "top": 586,
+          "width": 340,
+          "height": 35
+        }
+      },
+      {
+        "name": "digital-caption",
+        "text": "Current digital design",
+        "position": {
+          "left": 430,
+          "top": 586,
+          "width": 455,
+          "height": 35
+        }
+      },
+      {
+        "name": "print-evidence",
+        "text": "Print results",
+        "position": {
+          "left": 60,
+          "top": 672,
+          "width": 300,
+          "height": 28
+        },
+        "hyperlink": {
+          "uri": "https://github.com/NicholasNguyenn/petal/blob/7c38f99/print_tests/round1/README.md",
+          "isExternal": true,
+          "action": ""
+        }
+      },
+      {
+        "name": "redesign-evidence",
+        "text": "Petal redesign: 21843f9",
+        "position": {
+          "left": 430,
+          "top": 672,
+          "width": 600,
+          "height": 28
+        },
+        "hyperlink": {
+          "uri": "https://github.com/NicholasNguyenn/petal/commit/21843f9",
+          "isExternal": true,
+          "action": ""
+        }
+      },
+      {
+        "name": "page",
+        "text": "3",
+        "position": {
+          "left": 1198,
+          "top": 672,
+          "width": 30,
+          "height": 28
+        }
+      }
+    ],
+    "images": [
+      {
+        "alt": "Actual round-one rose print, cropped to show the fused five-sided cup",
+        "position": {
+          "left": 60,
+          "top": 223,
+          "width": 340,
+          "height": 340
+        },
+        "fit": "contain"
+      },
+      {
+        "alt": "Actual current rose and dahlia preview, cropped to show the petals",
+        "position": {
+          "left": 430,
+          "top": 223,
+          "width": 455,
+          "height": 340
+        },
+        "fit": "contain"
+      }
+    ]
+  },
+  {
+    "slide": 3,
+    "notes": "Choice: move from a fixed pegged insert to loose stems gathered in a vase. The insert diagram renders the original insert() CAD with seven illustrative peg locations. Peg positions and lean angles are built into that part. Loose stems can lean and rotate, giving the arrangement solver more freedom to avoid contacts. Nicholas chose this direction and agents implemented the settling prototype. Five historical prototype fixtures settled below 1 mm actual overlap. This does not guarantee collision-free arbitrary bouquets: the historical 20-rose stress case still had 47 contacts. The vase image is an 18-rose ready-made UI screenshot, not one of those measured fixtures.\n\nEvidence:\nhttps://github.com/NicholasNguyenn/petal/blob/7c38f99/scad/parts.scad#L391\nhttps://github.com/NicholasNguyenn/petal/blob/7c38f99/docs/agent-log.md#L479\nhttps://github.com/NicholasNguyenn/petal/commit/608b3cb",
+    "shapes": [
+      {
+        "name": "title",
+        "text": "Loose stems instead of pegged inserts",
+        "position": {
+          "left": 60,
+          "top": 45,
+          "width": 1160,
+          "height": 82
+        }
+      },
+      {
+        "name": "before-label",
+        "text": "Before: fixed attachment points",
+        "position": {
+          "left": 60,
+          "top": 163,
+          "width": 540,
+          "height": 38
+        }
+      },
+      {
+        "name": "after-label",
+        "text": "Now: loose stems in a vase",
+        "position": {
+          "left": 785,
+          "top": 163,
+          "width": 435,
+          "height": 38
+        }
+      },
+      {
+        "name": "peg-label",
+        "text": "Stems plug\nonto pegs",
+        "position": {
+          "left": 77,
+          "top": 235,
+          "width": 185,
+          "height": 67
+        }
+      },
+      {
+        "name": "peg-callout",
+        "text": "",
+        "position": {
+          "left": 228,
+          "top": 288,
+          "width": 102,
+          "height": 68
+        }
+      },
+      {
+        "name": "loose-transition",
+        "text": "",
+        "position": {
+          "left": 641,
+          "top": 390,
+          "width": 90,
+          "height": 0
+        }
+      },
+      {
+        "name": "insert-caption",
+        "text": "Peg locations and angles are fixed in the insert.",
+        "position": {
+          "left": 60,
+          "top": 589,
+          "width": 550,
+          "height": 56
+        }
+      },
+      {
+        "name": "vase-caption",
+        "text": "Stems can lean, rotate and find a better fit.",
+        "position": {
+          "left": 785,
+          "top": 589,
+          "width": 435,
+          "height": 56
+        }
+      },
+      {
+        "name": "benefit",
+        "text": "More flexible placement. Fewer forced collisions.",
+        "position": {
+          "left": 60,
+          "top": 645,
+          "width": 1160,
+          "height": 42
+        }
+      },
+      {
+        "name": "cad-evidence",
+        "text": "Original insert CAD (illustrative peg layout)",
+        "position": {
+          "left": 60,
+          "top": 694,
+          "width": 550,
+          "height": 28
+        },
+        "hyperlink": {
+          "uri": "https://github.com/NicholasNguyenn/petal/blob/37dc9d0/docs/presentation/README.md",
+          "isExternal": true,
+          "action": ""
+        }
+      },
+      {
+        "name": "log",
+        "text": "Check: five prototype layouts below 1 mm overlap",
+        "position": {
+          "left": 655,
+          "top": 694,
+          "width": 550,
+          "height": 28
+        },
+        "hyperlink": {
+          "uri": "https://github.com/NicholasNguyenn/petal/blob/7c38f99/docs/agent-log.md#L479",
+          "isExternal": true,
+          "action": ""
+        }
+      }
+    ],
+    "images": [
+      {
+        "alt": "Diagram rendered from the original insert CAD, showing seven illustrative keyed pegs with fixed angles",
+        "position": {
+          "left": 60,
+          "top": 216,
+          "width": 540,
+          "height": 360
+        },
+        "fit": "cover"
+      },
+      {
+        "alt": "Actual loose-stem rose bouquet in a vase",
+        "position": {
+          "left": 817,
+          "top": 215,
+          "width": 350,
+          "height": 360
+        },
+        "fit": "contain"
+      }
+    ]
+  },
+  {
+    "slide": 4,
+    "notes": "The delivered HTML still contained src=\"receive.js\" despite a small template test passing. Inspecting the actual built file traced the issue to JavaScript replacement tokens: $& in a replacement string reinserts the entire matched tag. The agent changed insertion to a callback so it returns literal runtime text. Undoing the fix fails the planted-token regression; retaining it passes. The complete gift contains two inline scripts and no external resource tags.\n\nEvidence:\nhttps://github.com/NicholasNguyenn/petal/blob/7c38f99/app/portable-gift.js\nhttps://github.com/NicholasNguyenn/petal/blob/7c38f99/app/portable-gift.test.mjs\nhttps://github.com/NicholasNguyenn/petal/blob/7c38f99/app/portable-runtime.test.mjs\n\nScreenshot evidence committed at 9920969a585fc304e4e919ea3b743be35667d9f9. Application source is identical to 7c38f99 in this documentation-only commit. The screenshot UI includes pending local application work.",
+    "shapes": [
+      {
+        "name": "title",
+        "text": "An offline card still\nloaded an external script",
+        "position": {
+          "left": 60,
+          "top": 51,
+          "width": 1150,
+          "height": 140
+        }
+      },
+      {
+        "name": "symptom",
+        "text": "A tiny template test passed.\nThe downloaded gift still referenced receive.js.",
+        "position": {
+          "left": 60,
+          "top": 246,
+          "width": 490,
+          "height": 110
+        }
+      },
+      {
+        "name": "cause",
+        "text": "Minified code contained $&.\nString.replace treated it as the matched tag.",
+        "position": {
+          "left": 60,
+          "top": 396,
+          "width": 490,
+          "height": 105
+        }
+      },
+      {
+        "name": "fix",
+        "text": ".replace(tag, () => html)",
+        "position": {
+          "left": 60,
+          "top": 548,
+          "width": 520,
+          "height": 50
+        }
+      },
+      {
+        "name": "fix-caption",
+        "text": "The agent used a callback to insert the runtime literally.",
+        "position": {
+          "left": 60,
+          "top": 611,
+          "width": 510,
+          "height": 64
+        }
+      },
+      {
+        "name": "check",
+        "text": "Undo fix: fails\nKeep fix: passes",
+        "position": {
+          "left": 640,
+          "top": 425,
+          "width": 580,
+          "height": 104
+        }
+      },
+      {
+        "name": "artifact-check",
+        "text": "Full gift: 2 inline scripts.\nNo external resources.",
+        "position": {
+          "left": 640,
+          "top": 566,
+          "width": 580,
+          "height": 78
+        }
+      },
+      {
+        "name": "fix-evidence",
+        "text": "Fix 87f1b66 and gift regression tests",
+        "position": {
+          "left": 60,
+          "top": 686,
+          "width": 1120,
+          "height": 28
+        },
+        "hyperlink": {
+          "uri": "https://github.com/NicholasNguyenn/petal/commit/87f1b66",
+          "isExternal": true,
+          "action": ""
+        }
+      },
+      {
+        "name": "page",
+        "text": "5",
+        "position": {
+          "left": 1198,
+          "top": 672,
+          "width": 30,
+          "height": 28
+        }
+      }
+    ],
+    "images": [
+      {
+        "alt": "Actual terminal regression failure when the callback fix is undone",
+        "position": {
+          "left": 640,
+          "top": 246,
+          "width": 580,
+          "height": 125
+        },
+        "fit": "contain"
+      }
+    ]
+  },
+  {
+    "slide": 5,
+    "notes": "The request parser mishandles an exception: with two daisies and one tulip, asking to make every flower except the tulip pink returns Changed one tulip to pink. The expected change is to the daisies, leaving the tulip unchanged. A regression should compare expected edits for each flower. Mesh closure and low geometric overlap do not establish physical fit, strength, stability or appearance. Next physical check: assemble the calibration kit and three flowers.\n\nEvidence:\nhttps://github.com/NicholasNguyenn/petal/blob/7c38f99/README.md\nhttps://github.com/NicholasNguyenn/petal/blob/7c38f99/app/model.js\nhttps://github.com/NicholasNguyenn/petal/blob/7c38f99/test_bouquet.py\n\nScreenshot evidence committed at 9920969a585fc304e4e919ea3b743be35667d9f9. Application source is identical to 7c38f99 in this documentation-only commit. The screenshot UI includes pending local application work.",
+    "shapes": [
+      {
+        "name": "title",
+        "text": "What remains",
+        "position": {
+          "left": 60,
+          "top": 48,
+          "width": 1160,
+          "height": 100
+        }
+      },
+      {
+        "name": "input",
+        "text": "Input: two daisies and one tulip",
+        "position": {
+          "left": 60,
+          "top": 163,
+          "width": 540,
+          "height": 28
+        }
+      },
+      {
+        "name": "title",
+        "text": "“Make every flower\nexcept the tulip pink.”",
+        "position": {
+          "left": 60,
+          "top": 213,
+          "width": 560,
+          "height": 110
+        }
+      },
+      {
+        "name": "expected",
+        "text": "Expected: pink daisies,\nunchanged tulip.",
+        "position": {
+          "left": 60,
+          "top": 356,
+          "width": 540,
+          "height": 75
+        }
+      },
+      {
+        "name": "observed",
+        "text": "Observed reply",
+        "position": {
+          "left": 660,
+          "top": 163,
+          "width": 560,
+          "height": 28
+        }
+      },
+      {
+        "name": "title",
+        "text": "Request rules",
+        "position": {
+          "left": 60,
+          "top": 511,
+          "width": 540,
+          "height": 48
+        }
+      },
+      {
+        "name": "parser-next",
+        "text": "Add an “except” regression with\nexpected edits for every flower.",
+        "position": {
+          "left": 60,
+          "top": 573,
+          "width": 540,
+          "height": 80
+        }
+      },
+      {
+        "name": "title",
+        "text": "Physical assembly",
+        "position": {
+          "left": 660,
+          "top": 511,
+          "width": 560,
+          "height": 48
+        }
+      },
+      {
+        "name": "physical-next",
+        "text": "Print the calibration kit and three flowers.\nFit, strength and vase balance remain unverified.",
+        "position": {
+          "left": 660,
+          "top": 573,
+          "width": 560,
+          "height": 88
+        }
+      },
+      {
+        "name": "limits",
+        "text": "Request rules and physical-test limits",
+        "position": {
+          "left": 60,
+          "top": 682,
+          "width": 1120,
+          "height": 28
+        },
+        "hyperlink": {
+          "uri": "https://github.com/NicholasNguyenn/petal/blob/7c38f99/README.md",
+          "isExternal": true,
+          "action": ""
+        }
+      },
+      {
+        "name": "page",
+        "text": "6",
+        "position": {
+          "left": 1198,
+          "top": 672,
+          "width": 30,
+          "height": 28
+        }
+      }
+    ],
+    "images": [
+      {
+        "alt": "Actual reply says Changed one tulip to pink",
+        "position": {
+          "left": 660,
+          "top": 213,
+          "width": 560,
+          "height": 249
+        },
+        "fit": "contain"
+      }
+    ]
+  }
+]

@@ -1,0 +1,10 @@
+{"schema":"openai.presentation.layout/v5","unit":"px","slide":{"id":"sl/8yi7y8","index":0,"layout":{"id":"ly/nqhgr6xg","name":"Blank"},"backgroundColor":"rgba(16,14,24,1)","position":{"left":0,"top":0,"width":1280,"height":720}},
+"elements":[
+{"id":"im/cr2ho3i1","kind":"image","position":{"left":584,"top":0,"width":662,"height":720},"fit":"contain","alt":"Detail cropped from the actual opened peach-and-cream gift card"},
+{"id":"sh/0r21wjul","kind":"textbox","name":"title","position":{"left":64,"top":85,"width":500,"height":140},"text":"Petal","style":{"fontSize":108,"typeface":"Georgia","color":"#F6EBDD","alignment":"left"},"geometry":"rect","lineWidth":0},
+{"id":"sh/r29kzudo","kind":"textbox","name":"title","position":{"left":68,"top":248,"width":470,"height":104},"text":"A bouquet builder for\npersonal gifts","style":{"fontSize":35,"typeface":"Georgia","color":"#F6EBDD","alignment":"left"},"geometry":"rect","lineWidth":0},
+{"id":"sh/q10jq9cj","kind":"textbox","name":"purpose","position":{"left":68,"top":378,"width":445,"height":92},"text":"Choose flowers and colors, then send a card or prepare a 3D print kit.","style":{"fontSize":24,"typeface":"Arial","color":"#F6EBDD","alignment":"left"},"geometry":"rect","lineWidth":0},
+{"id":"sh/s3i1szu9","kind":"textbox","name":"author","position":{"left":68,"top":567,"width":475,"height":38},"text":"Nicholas Nguyen","style":{"fontSize":25,"typeface":"Arial","color":"#F6EBDD","bold":true,"alignment":"left"},"geometry":"rect","lineWidth":0},
+{"id":"sh/bydkbyt8","kind":"textbox","name":"identity","position":{"left":68,"top":609,"width":475,"height":28},"text":"nn8524  ","style":{"fontSize":18,"typeface":"Arial","color":"#C4B8BD","alignment":"left"},"geometry":"rect","lineWidth":0},
+{"id":"sh/ax432tcn","kind":"textbox","name":"repo","position":{"left":68,"top":650,"width":490,"height":28},"text":"github.com/NicholasNguyenn/petal","style":{"fontSize":18,"typeface":"Arial","color":"#C4B8BD","alignment":"left"},"geometry":"rect","lineWidth":0}
+]}

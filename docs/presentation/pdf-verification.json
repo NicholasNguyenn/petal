@@ -1,0 +1,38 @@
+{
+  "pdf": "Petal-Nicholas-Nguyen-nn8524.pdf",
+  "bytes": 4730444,
+  "pages": 6,
+  "links": 10,
+  "slides": [
+    {
+      "page": 1,
+      "title": "Petal",
+      "links": 1
+    },
+    {
+      "page": 2,
+      "title": "What I built",
+      "links": 3
+    },
+    {
+      "page": 3,
+      "title": "A valid mesh can still make a poor flower",
+      "links": 2
+    },
+    {
+      "page": 4,
+      "title": "Loose stems instead of pegged inserts",
+      "links": 2
+    },
+    {
+      "page": 5,
+      "title": "An offline card still\nloaded an external script",
+      "links": 1
+    },
+    {
+      "page": 6,
+      "title": "What remains",
+      "links": 1
+    }
+  ]
+}
