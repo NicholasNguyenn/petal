@@ -44,7 +44,7 @@
           "height": 28
         },
         "hyperlink": {
-          "uri": "https://github.com/NicholasNguyenn/petal/compare/start...37dc9d092aba85e556675b30bcdd2b3df15b2633",
+          "uri": "https://github.com/NicholasNguyenn/petal/compare/start...7ececdf07a76f03263fde858d7043a4de97955b4",
           "isExternal": true,
           "action": ""
         }
@@ -135,15 +135,29 @@
     "slide": 4,
     "links": [
       {
-        "name": "fix-evidence",
+        "name": "repro",
         "position": {
-          "left": 60,
-          "top": 686,
-          "width": 1120,
+          "left": 708,
+          "top": 646,
+          "width": 480,
           "height": 28
         },
         "hyperlink": {
-          "uri": "https://github.com/NicholasNguyenn/petal/commit/87f1b66",
+          "uri": "https://github.com/NicholasNguyenn/petal/blob/7ececdf07a76f03263fde858d7043a4de97955b4/docs/presentation/README.md#tall-vase-debugging-regression",
+          "isExternal": true,
+          "action": ""
+        }
+      },
+      {
+        "name": "regression",
+        "position": {
+          "left": 708,
+          "top": 682,
+          "width": 480,
+          "height": 28
+        },
+        "hyperlink": {
+          "uri": "https://github.com/NicholasNguyenn/petal/blob/37dc9d0/app/dome.test.mjs#L30",
           "isExternal": true,
           "action": ""
         }
@@ -154,15 +168,15 @@
     "slide": 5,
     "links": [
       {
-        "name": "limits",
+        "name": "proposal",
         "position": {
           "left": 60,
-          "top": 682,
-          "width": 1120,
+          "top": 686,
+          "width": 1140,
           "height": 28
         },
         "hyperlink": {
-          "uri": "https://github.com/NicholasNguyenn/petal/blob/7c38f99/README.md",
+          "uri": "https://github.com/NicholasNguyenn/petal/blob/7ececdf07a76f03263fde858d7043a4de97955b4/docs/presentation/future-direction.md",
           "isExternal": true,
           "action": ""
         }

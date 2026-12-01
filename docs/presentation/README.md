@@ -20,7 +20,7 @@ The other images come from the local UI draft described in `../screenshots/READM
 
 `Petal-Nicholas-Nguyen-nn8524.pdf` is the reviewed six-slide deck. The contribution slide includes the browser/printing/build stack and an editable starting-to-added arrow. The second design decision compares the original pegged insert with loose stems in a vase.
 
-The deck describes evidence commit `37dc9d092aba85e556675b30bcdd2b3df15b2633`. Application code in that commit is unchanged from `7c38f99`. UI screenshots show a local draft, including pending application work. The presentation commit is separate so the deck can name a stable evidence reference.
+The deck describes evidence commit `7ececdf07a76f03263fde858d7043a4de97955b4`. Application code in that commit is unchanged from `7c38f99`. UI screenshots show a local draft, including pending application work. The presentation commit is separate so the deck can name a stable evidence reference.
 
 The saved editable presentation is the Spaces deck shared in the chat. `slide-content.json` preserves text, notes and links; `slides/*.layout.json` preserves the native object layouts. The matching 2560 x 1440 slide PNGs preserve the reviewed visual appearance for PDF reproduction.
 

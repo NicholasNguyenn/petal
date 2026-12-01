@@ -1,8 +1,8 @@
 {
   "pdf": "Petal-Nicholas-Nguyen-nn8524.pdf",
-  "bytes": 4730444,
+  "bytes": 4705311,
   "pages": 6,
-  "links": 10,
+  "links": 11,
   "slides": [
     {
       "page": 1,
@@ -26,12 +26,12 @@
     },
     {
       "page": 5,
-      "title": "An offline card still\nloaded an external script",
-      "links": 1
+      "title": "An upper-wall collision\npassed as clear",
+      "links": 2
     },
     {
       "page": 6,
-      "title": "What remains",
+      "title": "What remains: custom flowers",
       "links": 1
     }
   ]

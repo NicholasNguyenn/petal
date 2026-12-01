@@ -183,7 +183,7 @@
       },
       {
         "name": "diff",
-        "text": "Project diff and screenshots: 37dc9d0 (UI draft)",
+        "text": "Project diff and evidence: 7ececdf (UI draft)",
         "position": {
           "left": 574,
           "top": 383,
@@ -191,7 +191,7 @@
           "height": 28
         },
         "hyperlink": {
-          "uri": "https://github.com/NicholasNguyenn/petal/compare/start...37dc9d092aba85e556675b30bcdd2b3df15b2633",
+          "uri": "https://github.com/NicholasNguyenn/petal/compare/start...7ececdf07a76f03263fde858d7043a4de97955b4",
           "isExternal": true,
           "action": ""
         }
@@ -552,248 +552,381 @@
   },
   {
     "slide": 4,
-    "notes": "The delivered HTML still contained src=\"receive.js\" despite a small template test passing. Inspecting the actual built file traced the issue to JavaScript replacement tokens: $& in a replacement string reinserts the entire matched tag. The agent changed insertion to a callback so it returns literal runtime text. Undoing the fix fails the planted-token regression; retaining it passes. The complete gift contains two inline scripts and no external resource tags.\n\nEvidence:\nhttps://github.com/NicholasNguyenn/petal/blob/7c38f99/app/portable-gift.js\nhttps://github.com/NicholasNguyenn/petal/blob/7c38f99/app/portable-gift.test.mjs\nhttps://github.com/NicholasNguyenn/petal/blob/7c38f99/app/portable-runtime.test.mjs\n\nScreenshot evidence committed at 9920969a585fc304e4e919ea3b743be35667d9f9. Application source is identical to 7c38f99 in this documentation-only commit. The screenshot UI includes pending local application work.",
+    "notes": "This bug affected the geometry guarantee: a stem could touch the upper vase wall without a reported contact. The November 17 log records a global 105 mm height being reused for taller vases. The agent changed contact, containment and push code to use the actual vase profile height. The isolated reproduction uses the exact committed dome regression probe at z=150 mm and the current 245 mm vase profile. Reintroducing just the documented old cutoff misses the upper contact and fails the regression. The fixed condition detects it and passes. Both conditions detect a lower control contact at z=70 mm. The plotted profile and probe come from that result. This demonstrates a collision-detector false negative, not a claim of an observed physical print failure.\n\nEvidence:\nhttps://github.com/NicholasNguyenn/petal/blob/37dc9d0/docs/agent-log.md#L1404\nhttps://github.com/NicholasNguyenn/petal/blob/37dc9d0/app/settle.js#L104\nhttps://github.com/NicholasNguyenn/petal/blob/37dc9d0/app/dome.test.mjs#L30",
     "shapes": [
       {
         "name": "title",
-        "text": "An offline card still\nloaded an external script",
+        "text": "An upper-wall collision\npassed as clear",
         "position": {
           "left": 60,
-          "top": 51,
-          "width": 1150,
-          "height": 140
+          "top": 47,
+          "width": 1160,
+          "height": 135
+        }
+      },
+      {
+        "name": "symptom-label",
+        "text": "Symptom",
+        "position": {
+          "left": 60,
+          "top": 229,
+          "width": 540,
+          "height": 32
         }
       },
       {
         "name": "symptom",
-        "text": "A tiny template test passed.\nThe downloaded gift still referenced receive.js.",
+        "text": "A stem touching the upper vase wall\nwas skipped by the collision checker.",
         "position": {
           "left": 60,
-          "top": 246,
-          "width": 490,
-          "height": 110
+          "top": 272,
+          "width": 540,
+          "height": 86
+        }
+      },
+      {
+        "name": "cause-label",
+        "text": "Cause",
+        "position": {
+          "left": 60,
+          "top": 393,
+          "width": 540,
+          "height": 30
         }
       },
       {
         "name": "cause",
-        "text": "Minified code contained $&.\nString.replace treated it as the matched tag.",
+        "text": "A shared 105 mm cutoff survived\nthe switch to taller vases.",
         "position": {
           "left": 60,
-          "top": 396,
-          "width": 490,
-          "height": 105
+          "top": 435,
+          "width": 540,
+          "height": 86
         }
       },
       {
         "name": "fix",
-        "text": ".replace(tag, () => html)",
+        "text": "Agent fix: use each vase’s own height.",
         "position": {
           "left": 60,
-          "top": 548,
-          "width": 520,
-          "height": 50
-        }
-      },
-      {
-        "name": "fix-caption",
-        "text": "The agent used a callback to insert the runtime literally.",
-        "position": {
-          "left": 60,
-          "top": 611,
-          "width": 510,
-          "height": 64
+          "top": 566,
+          "width": 550,
+          "height": 45
         }
       },
       {
         "name": "check",
-        "text": "Undo fix: fails\nKeep fix: passes",
-        "position": {
-          "left": 640,
-          "top": 425,
-          "width": 580,
-          "height": 104
-        }
-      },
-      {
-        "name": "artifact-check",
-        "text": "Full gift: 2 inline scripts.\nNo external resources.",
-        "position": {
-          "left": 640,
-          "top": 566,
-          "width": 580,
-          "height": 78
-        }
-      },
-      {
-        "name": "fix-evidence",
-        "text": "Fix 87f1b66 and gift regression tests",
+        "text": "Same probe: old logic misses it,\nfixed logic detects it.",
         "position": {
           "left": 60,
-          "top": 686,
-          "width": 1120,
-          "height": 28
-        },
-        "hyperlink": {
-          "uri": "https://github.com/NicholasNguyenn/petal/commit/87f1b66",
-          "isExternal": true,
-          "action": ""
-        }
-      },
-      {
-        "name": "page",
-        "text": "5",
-        "position": {
-          "left": 1198,
-          "top": 672,
-          "width": 30,
-          "height": 28
-        }
-      }
-    ],
-    "images": [
-      {
-        "alt": "Actual terminal regression failure when the callback fix is undone",
-        "position": {
-          "left": 640,
-          "top": 246,
-          "width": 580,
-          "height": 125
-        },
-        "fit": "contain"
-      }
-    ]
-  },
-  {
-    "slide": 5,
-    "notes": "The request parser mishandles an exception: with two daisies and one tulip, asking to make every flower except the tulip pink returns Changed one tulip to pink. The expected change is to the daisies, leaving the tulip unchanged. A regression should compare expected edits for each flower. Mesh closure and low geometric overlap do not establish physical fit, strength, stability or appearance. Next physical check: assemble the calibration kit and three flowers.\n\nEvidence:\nhttps://github.com/NicholasNguyenn/petal/blob/7c38f99/README.md\nhttps://github.com/NicholasNguyenn/petal/blob/7c38f99/app/model.js\nhttps://github.com/NicholasNguyenn/petal/blob/7c38f99/test_bouquet.py\n\nScreenshot evidence committed at 9920969a585fc304e4e919ea3b743be35667d9f9. Application source is identical to 7c38f99 in this documentation-only commit. The screenshot UI includes pending local application work.",
-    "shapes": [
-      {
-        "name": "title",
-        "text": "What remains",
-        "position": {
-          "left": 60,
-          "top": 48,
-          "width": 1160,
-          "height": 100
-        }
-      },
-      {
-        "name": "input",
-        "text": "Input: two daisies and one tulip",
-        "position": {
-          "left": 60,
-          "top": 163,
-          "width": 540,
-          "height": 28
-        }
-      },
-      {
-        "name": "title",
-        "text": "“Make every flower\nexcept the tulip pink.”",
-        "position": {
-          "left": 60,
-          "top": 213,
-          "width": 560,
-          "height": 110
-        }
-      },
-      {
-        "name": "expected",
-        "text": "Expected: pink daisies,\nunchanged tulip.",
-        "position": {
-          "left": 60,
-          "top": 356,
-          "width": 540,
+          "top": 623,
+          "width": 550,
           "height": 75
         }
       },
       {
-        "name": "observed",
-        "text": "Observed reply",
+        "name": "actual-vase-profile",
+        "text": "",
         "position": {
-          "left": 660,
-          "top": 163,
-          "width": 560,
-          "height": 28
+          "left": 780,
+          "top": 218,
+          "width": 270,
+          "height": 350
         }
       },
       {
-        "name": "title",
-        "text": "Request rules",
+        "name": "vase-label",
+        "text": "245 mm vase fixture",
         "position": {
-          "left": 60,
-          "top": 511,
-          "width": 540,
-          "height": 48
+          "left": 777,
+          "top": 174,
+          "width": 420,
+          "height": 33
         }
       },
       {
-        "name": "parser-next",
-        "text": "Add an “except” regression with\nexpected edits for every flower.",
+        "name": "old-cutoff",
+        "text": "",
         "position": {
-          "left": 60,
-          "top": 573,
-          "width": 540,
-          "height": 80
+          "left": 711,
+          "top": 418,
+          "width": 398,
+          "height": 0
         }
       },
       {
-        "name": "title",
-        "text": "Physical assembly",
+        "name": "cutoff-label",
+        "text": "105 mm\nold cutoff",
         "position": {
-          "left": 660,
-          "top": 511,
-          "width": 560,
-          "height": 48
+          "left": 666,
+          "top": 432,
+          "width": 140,
+          "height": 75
         }
       },
       {
-        "name": "physical-next",
-        "text": "Print the calibration kit and three flowers.\nFit, strength and vase balance remain unverified.",
+        "name": "contact-probe",
+        "text": "",
         "position": {
-          "left": 660,
-          "top": 573,
-          "width": 560,
-          "height": 88
+          "left": 1034.0600524934384,
+          "top": 353.7143307086614,
+          "width": 10,
+          "height": 0
         }
       },
       {
-        "name": "limits",
-        "text": "Request rules and physical-test limits",
+        "name": "contact-highlight",
+        "text": "",
         "position": {
-          "left": 60,
-          "top": 682,
-          "width": 1120,
+          "left": 1022.0600524934383,
+          "top": 336.7143307086614,
+          "width": 34,
+          "height": 34
+        }
+      },
+      {
+        "name": "probe-label",
+        "text": "Missed contact\nat 150 mm",
+        "position": {
+          "left": 1048,
+          "top": 266,
+          "width": 177,
+          "height": 78
+        }
+      },
+      {
+        "name": "diagram-caption",
+        "text": "Section of the actual regression fixture",
+        "position": {
+          "left": 708,
+          "top": 595,
+          "width": 520,
+          "height": 30
+        }
+      },
+      {
+        "name": "repro",
+        "text": "Reproduction and result",
+        "position": {
+          "left": 708,
+          "top": 646,
+          "width": 480,
           "height": 28
         },
         "hyperlink": {
-          "uri": "https://github.com/NicholasNguyenn/petal/blob/7c38f99/README.md",
+          "uri": "https://github.com/NicholasNguyenn/petal/blob/7ececdf07a76f03263fde858d7043a4de97955b4/docs/presentation/README.md#tall-vase-debugging-regression",
           "isExternal": true,
           "action": ""
         }
       },
       {
-        "name": "page",
-        "text": "6",
+        "name": "regression",
+        "text": "Original regression: dome.test.mjs",
         "position": {
-          "left": 1198,
-          "top": 672,
-          "width": 30,
+          "left": 708,
+          "top": 682,
+          "width": 480,
           "height": 28
+        },
+        "hyperlink": {
+          "uri": "https://github.com/NicholasNguyenn/petal/blob/37dc9d0/app/dome.test.mjs#L30",
+          "isExternal": true,
+          "action": ""
         }
       }
     ],
-    "images": [
+    "images": []
+  },
+  {
+    "slide": 5,
+    "notes": "Future direction, not an implemented feature. Revisit the original model-generated flower idea while keeping the current designed library as a dependable starting point. Run a local model behind a clear interface: parse English into explicit edits and propose a bounded declarative flower-head recipe. Application code would continue to own connectors and shared preview/print geometry. A custom draft stays private while the user previews it and geometry checks run. Human approval is separate from those automatic checks; a maintainer would review submissions before they enter the public versioned library. Published designs should preserve the recipe, model/prompt version, attribution and review result so other people can reproduce or remix them. Raw free-form CAD is an alternative, but requires a broader execution boundary and more validation. Start by measuring exact request edits on a labeled set, recipe validity and human acceptance of genuinely new designs. Neither better aesthetics nor acceptable speed on local hardware has been established. No model or public sharing service is running today.\n\nEvidence for current limitation and original ambition:\nhttps://github.com/NicholasNguyenn/petal/blob/37dc9d0/README.md#L76\nhttps://github.com/NicholasNguyenn/petal/blob/37dc9d0/PLAN.md\n\nPublishing is a proposed, opt-in step after human review. Private prototypes are not automatically shared.",
+    "shapes": [
       {
-        "alt": "Actual reply says Changed one tulip to pink",
+        "name": "title",
+        "text": "What remains: custom flowers",
+        "position": {
+          "left": 60,
+          "top": 48,
+          "width": 1160,
+          "height": 90
+        }
+      },
+      {
+        "name": "direction",
+        "text": "Revisit the original idea with a locally hosted LLM.",
+        "position": {
+          "left": 60,
+          "top": 157,
+          "width": 1160,
+          "height": 52
+        }
+      },
+      {
+        "name": "title",
+        "text": "Describe",
+        "position": {
+          "left": 60,
+          "top": 293,
+          "width": 252,
+          "height": 52
+        }
+      },
+      {
+        "name": "stage-0",
+        "text": "“A ruffled peony\nwith broad petals.”",
+        "position": {
+          "left": 60,
+          "top": 364,
+          "width": 252,
+          "height": 102
+        }
+      },
+      {
+        "name": "flow-0",
+        "text": "",
+        "position": {
+          "left": 318,
+          "top": 321,
+          "width": 30,
+          "height": 0
+        }
+      },
+      {
+        "name": "title",
+        "text": "Generate locally",
+        "position": {
+          "left": 360,
+          "top": 293,
+          "width": 252,
+          "height": 52
+        }
+      },
+      {
+        "name": "stage-1",
+        "text": "Parse the request.\nPropose a flower recipe.",
+        "position": {
+          "left": 360,
+          "top": 364,
+          "width": 252,
+          "height": 102
+        }
+      },
+      {
+        "name": "flow-1",
+        "text": "",
+        "position": {
+          "left": 618,
+          "top": 321,
+          "width": 30,
+          "height": 0
+        }
+      },
+      {
+        "name": "title",
+        "text": "Review",
         "position": {
           "left": 660,
-          "top": 213,
-          "width": 560,
-          "height": 249
+          "top": 293,
+          "width": 252,
+          "height": 52
+        }
+      },
+      {
+        "name": "stage-2",
+        "text": "Preview + geometry checks.\nA person approves it.",
+        "position": {
+          "left": 660,
+          "top": 364,
+          "width": 252,
+          "height": 102
+        }
+      },
+      {
+        "name": "flow-2",
+        "text": "",
+        "position": {
+          "left": 918,
+          "top": 321,
+          "width": 30,
+          "height": 0
+        }
+      },
+      {
+        "name": "title",
+        "text": "Share",
+        "position": {
+          "left": 960,
+          "top": 293,
+          "width": 252,
+          "height": 52
+        }
+      },
+      {
+        "name": "stage-3",
+        "text": "Approved designs join\nthe library for everyone.",
+        "position": {
+          "left": 960,
+          "top": 364,
+          "width": 252,
+          "height": 102
+        }
+      },
+      {
+        "name": "title",
+        "text": "Not built yet",
+        "position": {
+          "left": 60,
+          "top": 536,
+          "width": 540,
+          "height": 47
+        }
+      },
+      {
+        "name": "limit",
+        "text": "Today’s rules choose from five flowers.\nLocal generation quality and speed are untested.",
+        "position": {
+          "left": 60,
+          "top": 597,
+          "width": 555,
+          "height": 87
+        }
+      },
+      {
+        "name": "title",
+        "text": "First experiment",
+        "position": {
+          "left": 687,
+          "top": 536,
+          "width": 533,
+          "height": 47
+        }
+      },
+      {
+        "name": "experiment",
+        "text": "Measure request accuracy and review\ngenerated designs before enabling sharing.",
+        "position": {
+          "left": 687,
+          "top": 597,
+          "width": 533,
+          "height": 87
+        }
+      },
+      {
+        "name": "proposal",
+        "text": "Original proposal and current scope",
+        "position": {
+          "left": 60,
+          "top": 686,
+          "width": 1140,
+          "height": 28
         },
-        "fit": "contain"
+        "hyperlink": {
+          "uri": "https://github.com/NicholasNguyenn/petal/blob/7ececdf07a76f03263fde858d7043a4de97955b4/docs/presentation/future-direction.md",
+          "isExternal": true,
+          "action": ""
+        }
       }
-    ]
+    ],
+    "images": []
   }
 ]
