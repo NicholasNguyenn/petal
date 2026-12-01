@@ -1,0 +1,106 @@
+{
+  "reference_main": "7c38f99",
+  "screenshots": [
+    {
+      "file": "40-peach-and-cream-builder.png",
+      "caption": "Peach & cream ready-made: 18 roses, whole bouquet fitted in the builder.",
+      "width": 3200,
+      "height": 1800,
+      "bytes": 2140975
+    },
+    {
+      "file": "41-peach-and-cream-share.png",
+      "caption": "The same rose bouquet on the digital-card / 3D-print share page.",
+      "width": 3200,
+      "height": 1800,
+      "bytes": 595703
+    },
+    {
+      "file": "42-peach-and-cream-digital-wrap-choice.png",
+      "caption": "Rose card: paper choices and sample message.",
+      "width": 3200,
+      "height": 1800,
+      "bytes": 301082
+    },
+    {
+      "file": "43-peach-and-cream-digital-review.png",
+      "caption": "Rose card: final review before preview/download.",
+      "width": 3200,
+      "height": 1800,
+      "bytes": 295270
+    },
+    {
+      "file": "44-peach-and-cream-card-arrived.png",
+      "caption": "Rose card arrived, still closed.",
+      "width": 3200,
+      "height": 1800,
+      "bytes": 1206843
+    },
+    {
+      "file": "45-peach-and-cream-card-open.png",
+      "caption": "Opened rose card with fitted kraft paper and birthday message.",
+      "width": 3200,
+      "height": 1800,
+      "bytes": 1819865
+    },
+    {
+      "file": "46-garden-mix-with-dahlia.png",
+      "caption": "Unchanged Garden mix ready-made: 13 flowers in a vase.",
+      "width": 3200,
+      "height": 1800,
+      "bytes": 2013876
+    },
+    {
+      "file": "47-garden-mix-dahlia-close-up.png",
+      "caption": "Closer default view of Garden mix; dahlia is seen from the side/back.",
+      "width": 3200,
+      "height": 1800,
+      "bytes": 1956163
+    },
+    {
+      "file": "48-garden-mix-dahlia-facing-camera.png",
+      "caption": "Garden mix with its peach dahlia selected; selection UI is visible.",
+      "width": 3200,
+      "height": 1800,
+      "bytes": 2109051
+    },
+    {
+      "file": "49-roses-and-dahlia-in-vase.png",
+      "caption": "Garden mix reduced through flower counts to three roses and one dahlia.",
+      "width": 3200,
+      "height": 1800,
+      "bytes": 1848261
+    },
+    {
+      "file": "50-roses-and-dahlia-detail.png",
+      "caption": "Four-flower version with the dahlia selected, showing the editing controls.",
+      "width": 3200,
+      "height": 1800,
+      "bytes": 1873792
+    },
+    {
+      "file": "51-garden-mix-dahlia-clean.png",
+      "caption": "Clean Garden mix view, turned toward the dahlia, with selection UI closed.",
+      "width": 3200,
+      "height": 1800,
+      "bytes": 2037175
+    },
+    {
+      "file": "52-five-roses-three-dahlias-in-vase.png",
+      "caption": "Five red roses and three peach dahlias, derived from Garden mix through the flower count controls.",
+      "width": 3200,
+      "height": 1800,
+      "bytes": 2003305
+    },
+    {
+      "file": "53-five-roses-three-dahlias-detail.png",
+      "caption": "Closer clean view of the five-rose/three-dahlia bouquet.",
+      "width": 3200,
+      "height": 1800,
+      "bytes": 1990582
+    }
+  ],
+  "app_files_modified_by_capture": false,
+  "committed": false,
+  "pushed": false
+}
