@@ -69,6 +69,15 @@ Remaining external work, in priority order: calibrate and photograph a small phy
 
 The automated browser environment permits HTTP/HTTPS and blocks local `file:` navigation. Generated gift downloads and their bundled worker/data contracts were checked; opening a downloaded HTML attachment directly still needs a manual browser check in that environment.
 
+## Scope changes from the course proposal
+
+The approved scope is summarized in [PLAN.md](PLAN.md). What changed, and why:
+
+- **No LLM generates flowers.** The proposal had a model write OpenSCAD for each requested flower. Petal instead uses a library of five designed flowers, each in three stages (open, half-open, bud) with bounded sizes and petal widths, and reads requests with built-in rules. Looks were the top priority and could only be judged by printing: print test 1 passed every mesh and slicer check and still looked bad ([print_tests/round1](print_tests/round1/README.md)). Printability then had to be solved for each species ([flower verification](docs/flower-redesign-2026-11-30.md)). The October model test produced no design at all (HTTP 429, [agent log](docs/agent-log.md)). Because no model runs, the planned replay fixture isn't needed. A model-backed request reader could later sit behind the same request interface.
+- **Five flower types instead of two:** rose, daisy, tulip, dahlia and lavender.
+- **A digital card was added** alongside the print kit, so a bouquet can be given without a printer.
+- **No printed, assembled bouquet yet.** The proposal's demo included one. Individual test pieces were printed ([photos](print_tests/round1/photos/)), but joint fit, stem strength and vase stability for a full bouquet remain untested.
+
 ## Verification record (2026-11-29)
 
 The full 15-suite JavaScript run and 11 Python geometry checks passed, alongside 4 HTTP and 3 print-export regressions. Browser checks covered the core desktop workflows and 390 px layouts. A downloaded 3-flower test kit contained 18 distinct parts and 35 pieces; its manifest agreed with the 3-plate automatic-color plan (7 single-spool plates). The final gift artifact was inspected for exact poses, two syntactically valid inline scripts and absence of external resource tags. Direct attachment opening remains a manual check because the automation browser blocks file: URLs. Touch hardware and physical calibration were not tested.
