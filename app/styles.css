@@ -204,6 +204,18 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .bloom-heart { fill: var(--marigold); stroke: var(--ink); stroke-width: 2; }
 .bloom p { margin: 0; padding: 6px 12px; border-radius: 999px; background: var(--paper); color: var(--ink); font: 700 15px/1.2 Figtree, system-ui, sans-serif; box-shadow: 0 2px 0 var(--ink); }
 .bloom-pct { font-variant-numeric: tabular-nums; color: var(--ink-soft); }
+/* In the builder the loader is a paper tag in the stage's lower left, level with the zoom buttons, so the stems it
+   is settling stay in view and can be watched gliding into place when it finishes. */
+body.guided-builder .bloom { inset: auto auto 16px 16px; display: flex; align-items: center; gap: 8px; padding: 4px 14px 4px 4px; border: var(--rule) solid var(--paper-edge); border-radius: 99px; background: var(--paper); box-shadow: 0 3px 2px rgb(4 28 22 / .25), 0 12px 22px -8px rgb(4 28 22 / .55); animation: rise .3s var(--ease) both; }
+body.guided-builder .bloom svg { width: 34px; height: 34px; }
+body.guided-builder .bloom p { padding: 0; background: none; box-shadow: none; }
+/* A note about the last change, on paper over the stage, with its own Undo. */
+.stage-note { position: absolute; left: 16px; bottom: 64px; z-index: 4; display: flex; align-items: center; gap: 12px; max-width: min(440px, calc(100% - 88px)); padding: 8px 8px 8px 14px; border: var(--rule) solid var(--paper-edge); border-radius: 12px; background: var(--paper); color: var(--ink); font: 500 14px/1.35 Figtree, system-ui, sans-serif; box-shadow: 0 3px 2px rgb(4 28 22 / .25), 0 12px 22px -8px rgb(4 28 22 / .55); animation: rise .3s var(--ease) both; }
+.stage-note[hidden] { display: none; }
+.stage-note p { margin: 0; }
+.stage-note button { flex: none; min-height: 36px; padding: 0 14px; border: var(--rule) solid var(--awning); border-radius: 8px; background: var(--awning); color: var(--on-green); font: 700 14px/1 Figtree, system-ui, sans-serif; cursor: pointer; }
+.stage-note button:hover { background: var(--awning-deep); }
+.stage-note button:focus-visible { outline: 2px solid var(--marigold); outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before { animation-duration: .01ms !important; transition-duration: .01ms !important; }

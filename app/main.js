@@ -7,6 +7,7 @@ import { canRound, roundedArrangement } from './dome.js';
 import { READY_MADE, readyMade, shapeOf, storedLayout } from './ready-made.js';
 
 import { DRAFT_KEY, normalizeBuilder, encodeBuilder, decodeBuilder, normalizePresentation, presentationKit, styledVase } from './builder-state.js';
+import { designedShape } from './vase-shapes.js';
 
 // Explicit preset URLs start a new design; ordinary visits and reloads restore local work.
 const params=new URLSearchParams(location.search);
@@ -367,10 +368,35 @@ function reply(message, kind = '') {
   el.style.animation = '';
 }
 
+// A stage note tied to the last change, with its own Undo; it goes with the next change or after a while.
+function stageNote(text) {
+  let note = $('stage-note');
+  if (!note) {
+    note = document.createElement('div'); note.id = 'stage-note'; note.className = 'stage-note'; note.setAttribute('role', 'status');
+    note.append(document.createElement('p'), Object.assign(document.createElement('button'), { type: 'button', textContent: 'Undo' }));
+    note.querySelector('button').onclick = () => { note.hidden = true; $('undo').click(); };
+    stage.appendChild(note);
+  }
+  clearTimeout(stageNote.timer);
+  note.hidden = !text;
+  if (text) note.querySelector('p').textContent = text;
+  // The note's time starts once the changed bouquet is on show, not while it settles.
+  stageNote.arm = text ? () => { stageNote.arm = null; stageNote.timer = setTimeout(() => { note.hidden = true; }, 9000); } : null;
+}
+
 function apply(next, message, text, fresh, mode={}) {
   const refit = next.length !== flowers.length;
+  // Only the rose sets fill the tall vase. When a change leaves one, the bouquet moves to the short vase but keeps
+  // the glaze, shape and sides on show, rather than the short vase's own defaults.
+  let keep = null;
+  if (loose && rounded && canRound(flowers) && !canRound(next) && mode.rounded === undefined && mode.vase === undefined) {
+    const base = designedVase(), shown = styledVase(base, vaseStyle);
+    keep = { glaze: shown.color || 'cream', shape: vaseStyle.shape || designedShape(base), ribbed: shown.flutes > 0 };
+  }
   history.push({ flowers, said, changes, loose, rounded, earlier, presentation, vaseStyle });
   presentation=normalizePresentation(mode.presentation??presentation);vaseStyle=mode.vase??vaseStyle;rounded=mode.rounded??rounded;earlier=mode.earlier??earlier;
+  if (keep) vaseStyle = { ...vaseStyle, ...keep };
+  stageNote(keep ? `Tall vases hold rose sets of 12, 18, 24 or 30, so this bouquet moved to the short vase in the same ${keep.glaze} ${keep.shape}.` : '');
   flowers = next;
   if (fresh) { said = text; changes = []; } else changes = [...changes, text];
   if (!flowers.some((f) => f.id === selected)) selected = null;
@@ -418,7 +444,7 @@ function draw({ refit = false, flag = true } = {}) {
   settlingWorker?.terminate(); settlingWorker = null; clearTimeout(settleTimer); bloom(null);
   const ready = () => {
     if (version !== drawVersion) return;
-    $('retry-preview').hidden=true;stage.setAttribute('aria-busy','false');layoutReady=true;
+    $('retry-preview').hidden=true;stage.setAttribute('aria-busy','false');layoutReady=true;stageNote.arm?.();
     renderKit({ flag }); select(selected);builderGuide?.refresh();
     if (garden) { garden.setMode(loose); garden.setFlowers(flowers, layout(flowers), { refit, fillers: arranged(flowers).fillers, vase: arranged(flowers).vase, presentation, arrivals:pendingPicks }); pendingPicks.clear(); }
   };
@@ -541,6 +567,7 @@ else {
   stage.addEventListener('pointerdown', seen, { once: true }); setTimeout(seen, 9000);
 }
 $('undo').addEventListener('click', () => {
+  stageNote('');
   const last = history.pop();
   if (!last) return;
   flowers = last.flowers;

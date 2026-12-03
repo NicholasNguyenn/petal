@@ -524,6 +524,27 @@ function paintGreenhouse() {
   g.fillStyle = 'rgba(120,145,118,.35)';
   for (let x = 0; x <= w; x += pane) g.fillRect(x + 6, 0, 3, h * 0.86);   // each bar's shaded side
   c.filter = 'blur(3px)'; c.globalAlpha = 0.72; c.drawImage(bars, 0, 0); c.globalAlpha = 1; c.filter = 'none';
+  // The stall's stock on the sill, inside the glass: zinc buckets of cut flowers in the bouquet's palette, out of
+  // focus but plainly colour, so the stage reads as a flower stall rather than empty glass. Each bucket's blooms are
+  // drawn once and repeated at the strip's ends, so the wrap has no seam.
+  const stock = document.createElement('canvas'), t = stock.getContext('2d');
+  stock.width = w; stock.height = h;
+  const tones = ['#ff7ba2', '#ffd83d', '#fff4e4', '#f59a7a', '#e9a3c4', '#c9a8e3', '#ffb3c6', '#ffe9a8'];
+  for (let x = 50; x < w - 60; x += 150 + rnd() * 60) {
+    const bw = 64 + rnd() * 28, top = h * (0.72 + rnd() * 0.04), base = h * 0.865, mound = h * (0.07 + rnd() * 0.05);
+    const tone = tones[Math.floor(rnd() * tones.length)], accent = tones[Math.floor(rnd() * tones.length)];
+    const dots = Array.from({ length: 30 }, () => [(rnd() - 0.5) * bw * 1.15, -rnd() * mound, 9 + rnd() * 11, rnd() < 0.72 ? tone : rnd() < 0.5 ? accent : '#7fa477']);
+    for (const dx of [0, -w, w]) {
+      const cx = x + dx;
+      for (const [ox, oy, r, fill] of dots) { t.globalAlpha = 1; t.fillStyle = fill; t.beginPath(); t.arc(cx + ox, top + oy, r, 0, TAU); t.fill(); }
+      const zinc = t.createLinearGradient(cx - bw / 2, 0, cx + bw / 2, 0);
+      zinc.addColorStop(0, '#8f9b98'); zinc.addColorStop(0.42, '#dfe5e2'); zinc.addColorStop(1, '#86918f');
+      t.globalAlpha = 1; t.fillStyle = zinc;
+      t.beginPath(); t.moveTo(cx - bw / 2, top); t.lineTo(cx + bw / 2, top); t.lineTo(cx + bw * 0.4, base); t.lineTo(cx - bw * 0.4, base); t.closePath(); t.fill();
+      t.fillStyle = 'rgba(255,255,255,.55)'; t.fillRect(cx - bw / 2, top - 2, bw, 5);   // the rolled rim catching the light
+    }
+  }
+  c.filter = 'blur(4px) saturate(1.15)'; c.drawImage(stock, 0, 0); c.filter = 'none';
   // The stone sill along the foot of the glass, which meets the floor.
   const sill = c.createLinearGradient(0, h * 0.86, 0, h);
   sill.addColorStop(0, '#aebda7'); sill.addColorStop(0.25, '#a7b79f'); sill.addColorStop(1, '#a1b298');   // shaded under the glass, into the floor's edge
@@ -589,7 +610,7 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
   const scene = new THREE.Scene();
   // Greenhouse air: everything further than the bouquet's far side fades toward pale sage, so the floor runs into
   // the glazing without a hard edge. It starts past the flowers (HAZE_NEAR beyond the target) and follows the zoom.
-  const HAZE_NEAR = 220, HAZE_FAR = 1000;
+  const HAZE_NEAR = 360, HAZE_FAR = 1500;   // light enough that the buckets on the sill keep their colour
   scene.fog = new THREE.Fog('#e2eadc', 800, 2000);
   const world = stallWorld();
   scene.add(world);
@@ -628,6 +649,12 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
   controls.autoRotateSpeed = 0.5;
   let orbitTo = null, lift = 0, liftTo = 0, zoomTo = 1, topInset = 0, bottomInset = 0, shift = 0, shiftTo = 0;
   renderer.domElement.addEventListener('pointerdown', () => { controls.autoRotate = false; orbitTo = null; });
+  // A loose bouquet left alone turns slowly, like one on a stall's turntable; touching, zooming, choosing a flower
+  // or changing the bouquet stops it until the stage has been still for a while again.
+  let idleSince = performance.now();
+  const wake = () => { idleSince = performance.now(); if (loose) controls.autoRotate = false; };
+  renderer.domElement.addEventListener('pointerdown', wake);
+  renderer.domElement.addEventListener('wheel', wake, { passive: true });
   // On touch screens a vertical swipe scrolls to the kit; a sideways one turns the bouquet.
   if (matchMedia('(pointer: coarse)').matches) renderer.domElement.style.touchAction = 'pan-y';
 
@@ -679,14 +706,14 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
       if (a.twist) a.object.rotateZ(p.turn * a.twist);
     }
   }
-  motion.addEventListener('change', () => { if (motion.matches) finishAssembly(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) finishAssembly(); });
+  motion.addEventListener('change', () => { if (motion.matches) { finishAssembly(); landStems(); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { finishAssembly(); landStems(); } });
   const offset = new THREE.Vector3(), orbit = new THREE.Spherical();
   const Z = new THREE.Vector3(0, 0, 1), want = new THREE.Quaternion(), toCamera = new THREE.Vector3(), target = new THREE.Vector3();
   let frameTo = 330, frameTop = 110, signature = new Map(), fill = null, dollyTo = null;
   const frameFor = () => {
     const portrait = stage.clientWidth / Math.max(stage.clientHeight, 1) < 1;
-    const d = (frameTo + 520) * (portrait ? 1.5 : 1);
+    const d = (frameTo + 450) * (portrait ? 1.5 : 1);
     controls.minDistance = d * 0.45;
     controls.maxDistance = d * 1.5;
     return d;
@@ -756,6 +783,63 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
     root.remove(g);
   }
 
+  // Loose stems move instead of jumping. A changed stem is rebuilt at its new pose, then drawn from where the old
+  // one stood and eased home: a turn that carries the old stem's line onto the new one, pivoting on the head while
+  // the head slides across. A new stem is lowered into the vase along its own line as its head opens, and a
+  // removed one lets go, lifts out and fades. Poses are in the root's frame, where every stem group sits at the
+  // identity, so a glide is just that group's transform easing back to the identity. Reduced motion swaps outright.
+  const glides = new Map(), leaving = new Set(), poses = new Map();
+  let fillPoses = [], wasLoose = false;
+  const IDENTITY = new THREE.Quaternion(), tmpV = new THREE.Vector3();
+  const tipOf = (p) => new THREE.Vector3(p.x, p.y, p.z), footOf = (p) => new THREE.Vector3(p.socket.x, p.socket.y, p.socket.z);
+  // Where the stem drawn for pose p stands now, glide included.
+  const standing = (g, p) => { g.updateMatrix(); return { tip: tipOf(p).applyMatrix4(g.matrix), foot: footOf(p).applyMatrix4(g.matrix) }; };
+  function poseAt(g, m, k) {
+    g.quaternion.copy(m.from).slerp(IDENTITY, k);
+    g.position.copy(m.a).lerp(m.b, k).sub(tmpV.copy(m.b).applyQuaternion(g.quaternion));
+    if (m.head) m.head.scale.setScalar((0.6 + 0.4 * k) * m.to);
+  }
+  function glide(g, was, p, delay) {
+    const tip = tipOf(p), line = tip.clone().sub(footOf(p)).normalize(), wasLine = was.tip.clone().sub(was.foot).normalize();
+    if (was.tip.distanceTo(tip) < 0.5 && line.angleTo(wasLine) < 0.003) return;
+    const m = { from: new THREE.Quaternion().setFromUnitVectors(line, wasLine), a: was.tip, b: tip, t: -delay / 0.55, length: 0.55 };
+    glides.set(g, m); poseAt(g, m, 0);
+  }
+  function lower(g, p, delay) {
+    const tip = tipOf(p), line = tip.clone().sub(footOf(p)).normalize(), head = g.userData.head;
+    const m = { from: new THREE.Quaternion(), a: tip.clone().addScaledVector(line, 150), b: tip, t: -delay / 0.7, length: 0.7, head, to: head?.scale.x };
+    glides.set(g, m); poseAt(g, m, 0); g.visible = false;
+  }
+  function leave(g, p) {
+    if (marked === g) mark(null);
+    const up = tipOf(p).sub(footOf(p)).normalize().applyQuaternion(g.quaternion);
+    g.traverse((o) => { if (o.isMesh) { o.material = Array.isArray(o.material) ? o.material.map((m) => m.clone()) : o.material.clone(); for (const m of [o.material].flat()) m.transparent = true; } });
+    leaving.add({ g, from: g.position.clone(), up, t: 0 });
+  }
+  function moveStems(dt) {
+    for (const [g, m] of glides) {
+      m.t += dt / m.length;
+      if (m.t < 0) continue;
+      g.visible = true;
+      poseAt(g, m, ease(m.t));
+      if (m.t >= 1) { g.position.set(0, 0, 0); g.quaternion.identity(); glides.delete(g); }
+    }
+    for (const l of leaving) {
+      l.t += dt / 0.42;
+      const k = Math.min(l.t, 1);
+      l.g.position.copy(l.from).addScaledVector(l.up, 120 * k * k);   // lets go, then rises away
+      l.g.traverse((o) => { if (!o.isMesh) return; for (const m of [o.material].flat()) m.opacity = 1 - k; if (k > 0.5) o.castShadow = false; });
+      if (l.t >= 1) { l.g.traverse((o) => { if (o.isMesh) for (const m of [o.material].flat()) m.dispose(); }); discard(l.g); leaving.delete(l); }
+    }
+  }
+  // Hidden pages and reduced motion jump to the end.
+  function landStems() {
+    for (const [g, m] of glides) { g.visible = true; poseAt(g, m, 1); g.position.set(0, 0, 0); g.quaternion.identity(); }
+    glides.clear();
+    for (const l of leaving) { l.g.traverse((o) => { if (o.isMesh) for (const m of [o.material].flat()) m.dispose(); }); discard(l.g); }
+    leaving.clear();
+  }
+
   const photos=new Map();
   function previewFlower(f){
     const photoKey=JSON.stringify({...f,id:0});if(photos.has(photoKey))return photos.get(photoKey);
@@ -814,36 +898,54 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
   function setFlowers(flowers, at, { refit = false, fillers = [], vase: requestedVase, presentation = 'vase', arrivals = new Map() } = {}) {
     const key = JSON.stringify([loose, flowers, [...at], fillers, requestedVase, presentation]);
     if (assemblyKey === key) { if (refit) place(); return; }
-    finishAssembly();assemblyKey = key;
+    finishAssembly();assemblyKey = key;wake();
     const spec = requestedVase || vaseFor(flowers);
     if (spec !== vaseSpec) {
       root.remove(looseVase); looseVase.traverse((o) => { if (o.userData.disposable) o.geometry.dispose(); });
       vaseSpec = spec; looseVase = vase(spec); looseVase.visible = loose; root.add(looseVase);
     }
     showVase=presentation!=='bouquet';pail.visible=!loose&&flowers.length>0;looseVase.visible=loose&&showVase&&flowers.length>0;root.position.y=loose?FLOOR-(showVase?0:vaseSpec.floor):0;stage.dataset.presentation=showVase?'vase':'bouquet';
-    const seen = new Set();
+    // Loose stems move between two loose layouts of a bouquet already on show, unless the whole assembly replays.
+    const replay = !arrivals.size && !document.body.classList.contains('guided-builder');
+    const moving = loose && wasLoose && live.size > 0 && !motion.matches && !replay;
+    wasLoose = loose;
+    const seen = new Set(), entering = [];
     flowers.forEach((f, i) => {
       const p = at.get(f.id), sig = JSON.stringify([f.species, f.color, f.width, f.mm, f.stage, f.form, p.x, p.y, p.z, p.collarLeaf, p.collarLeafZ, p.kink, p.bend, p.top, p.bendAt, p.domeRoute, p.socket, p.dir, p.out, p.head]);
       seen.add(f.id);
       if (signature.get(f.id) === sig) return;
-      const old = live.get(f.id), oldWidth = old?.userData.width;
-      if (old) discard(old);
+      const old = live.get(f.id), oldWidth = old?.userData.width, before = poses.get(f.id);
+      const was = old && moving && before?.socket && p.socket ? standing(old, before) : null;
+      if (old) { glides.delete(old); discard(old); }
       const g = buildFlower(f, p, i);
       g.userData.width = f.width;
       root.add(g);
       live.set(f.id, g);
       signature.set(f.id, sig);
+      poses.set(f.id, p);
+      if (was) glide(g, was, p, Math.min(i, 12) * 0.012);
+      else if (!old && moving && !arrivals.has(f.id) && p.socket) entering.push([g, p]);
       if (!loose && !old && !STILL && g.userData.head) grow.set(f.id, { t: -i * 0.012, head: g.userData.head, to: g.userData.head.scale.x });
       if (!loose && old && !STILL && oldWidth && oldWidth !== f.width) bend.set(f.id, { t: 0, head: g.userData.head, from: oldWidth / f.width });
     });
-    for (const [id, g] of live) {
-      if (!seen.has(id)) { discard(g); live.delete(id); signature.delete(id); }
+    // A few new or removed stems are shown going in or out; a whole new bouquet simply appears.
+    entering.forEach(([g, p], k) => { if (entering.length <= 8) lower(g, p, k * 0.08); });
+    const gone = [...live].filter(([id]) => !seen.has(id));
+    for (const [id, g] of gone) {
+      const before = poses.get(id);
+      live.delete(id); signature.delete(id); poses.delete(id); glides.delete(g);
+      if (moving && gone.length <= 8 && before?.socket) leave(g, before); else discard(g);
     }
-    // Fillers aren't selectable; they're rebuilt with the bouquet.
-    if (fill) discard(fill);
+    // Fillers aren't selectable; they're rebuilt with the bouquet, and one still near its old spot glides there.
+    const stood = fill ? fill.children.map((c, i) => (moving && fillPoses[i]?.socket ? standing(c, fillPoses[i]) : null)) : [];
+    if (fill) { for (const c of fill.children) glides.delete(c); discard(fill); }
     fill = new THREE.Group();
-    if (!loose) arrange(flowers).fillers.forEach((p, i) => fill.add(buildFiller(p, i)));
-    else fillers.forEach((p, i) => fill.add(buildFiller(p, i)));
+    fillPoses = !loose ? arrange(flowers).fillers : fillers;
+    fillPoses.forEach((p, i) => {
+      const c = buildFiller(p, i), was = stood[i];
+      fill.add(c);
+      if (was && p.socket && was.tip.distanceTo(tipOf(p)) < 90) glide(c, was, p, 0);
+    });
     root.add(fill);
     if(loose&&!showVase&&flowers.length)root.position.y=FLOOR-Math.min(...[...at.values(),...fillers].map(p=>p.socket.z))+4;
     const reach = Math.max(120, ...[...at.values()].map((p) => Math.hypot(p.x, p.y, p.z)));
@@ -866,6 +968,7 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
     });
   }
   function select(id) {
+    wake();
     if (chosen !== null) turning.add(chosen);
     chosen = id;
     mark(id);
@@ -883,12 +986,13 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
   const screenOf = (id, cam = camera) => {
     const g = live.get(id);
     if (!g) return null;
-    tmp.copy(g.userData.head ? g.userData.head.position : g.userData.anchor);
+    g.updateMatrix();   // a stem mid-glide is offset from its pose
+    tmp.copy(g.userData.head ? g.userData.head.position : g.userData.anchor).applyMatrix4(g.matrix);
     root.localToWorld(tmp).project(cam);
     const x = ((tmp.x + 1) / 2) * stage.clientWidth, y = ((1 - tmp.y) / 2) * stage.clientHeight;
     const head = g.userData.head;
     if (!head) return { x, y, r: 0 };
-    tmp.copy(head.position).addScaledVector(new THREE.Vector3(0, 0, 1), 34 * (grow.get(id)?.to ?? head.scale.x));
+    tmp.copy(head.position).addScaledVector(new THREE.Vector3(0, 0, 1), 34 * (grow.get(id)?.to ?? head.scale.x)).applyMatrix4(g.matrix);
     root.localToWorld(tmp).project(cam);
     return { x, y, r: Math.hypot(((tmp.x + 1) / 2) * stage.clientWidth - x, ((1 - tmp.y) / 2) * stage.clientHeight - y) };
   };
@@ -911,6 +1015,8 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
   const ease = (t) => 1 - Math.pow(1 - Math.min(Math.max(t, 0), 1), 4);
   renderer.setAnimationLoop(() => {
     const dt = clock.getDelta();
+    moveStems(dt);
+    if (loose && !STILL && chosen === null && reviewView === 'front' && !controls.autoRotate && orbitTo === null && performance.now() - idleSince > 9000) controls.autoRotate = true;
     for (const [id, a] of grow) {
       a.t += dt / 0.9;
       a.head.scale.setScalar((0.6 + 0.4 * ease(a.t)) * a.to);
@@ -968,7 +1074,7 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
 
   const setInsets = (top, bottom) => { if (Math.abs(top - topInset) + Math.abs(bottom - bottomInset) > 0.5) { topInset = top; bottomInset = bottom; fitFrame(); } };
   // Zoom buttons: step the camera's distance by a factor, within the same limits as the wheel.
-  const zoom = factor => { controls.autoRotate = false; dollyTo = THREE.MathUtils.clamp((dollyTo ?? camera.position.distanceTo(controls.target)) * factor, controls.minDistance, controls.maxDistance); };
+  const zoom = factor => { wake(); controls.autoRotate = false; dollyTo = THREE.MathUtils.clamp((dollyTo ?? camera.position.distanceTo(controls.target)) * factor, controls.minDistance, controls.maxDistance); };
   // Slide the bouquet left by px (the open specimen card covers the stage's right side).
   const setShift = px => { shiftTo = px; };
   return { previewFlower, previewBouquet, pickFlower, zoom, setShift, setFlowers, setMode, screenOf, select, setInsets, setView, replayAssembly, finishAssembly, reset: place,

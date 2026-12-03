@@ -68,6 +68,11 @@ $('retry-gift').addEventListener('click',()=>location.reload());
 $('open-card').addEventListener('click', () => controller?.open());
 $('open-card').addEventListener('focus', () => controller?.peek($('open-card').matches(':focus-visible')));
 $('open-card').addEventListener('blur', () => controller?.peek(false));
+if (new URLSearchParams(location.search).has('embed')) document.body.dataset.embed = 'true';
+// A downloaded gift file opens from disk, where links back to Petal lead nowhere: the tag stays as a signature.
+if (portable) { document.getElementById('make-back')?.remove(); document.querySelector('.petal-tag')?.removeAttribute('href'); }
+// With reduced motion the card opens straight to the bouquet and note, as the Skip control does.
+if (matchMedia('(prefers-reduced-motion: reduce)').matches) queuedSkip = true;
 $('skip').addEventListener('click', () => { if (controller && ready) controller.open(true); else queuedSkip = true; });
 $('replay').addEventListener('click', e => { $('keep-status').textContent = ''; focusOnArrival = e.detail === 0; controller?.replay(); });
 
@@ -119,7 +124,7 @@ async function init() {
   document.body.dataset.hasMessage = String(gift.message.trim().length > 0);
   $('gift-note').textContent = gift.message;
   $('gift-signature').textContent = gift.from ? `— ${gift.from}` : '';
-  $('note-heading').textContent = gift.to ? `FOR ${gift.to.toUpperCase()}` : 'Note';
+  $('note-heading').textContent = gift.to ? `For ${gift.to}` : 'Note';
   $('note-heading').classList.toggle('sr', !gift.to);
   document.title = gift.to ? `For ${gift.to} · Petal` : 'A card for you · Petal';
   try {

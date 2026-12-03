@@ -243,3 +243,8 @@ details p { color: var(--ink-soft); line-height: 1.5; margin-top: 8px; }
 @media(prefers-reduced-motion:reduce){.flow-step:not([hidden]){animation:none}}
 
 .guided-view[data-step=colors] .color-list{display:flex;flex-wrap:wrap;gap:7px}.guided-view[data-step=colors] .color-list li{display:flex;gap:7px;padding:7px 9px;border:1px solid var(--paper-edge);border-radius:4px}.guided-view[data-step=colors] .color-list small,.guided-view[data-step=colors] .color-list .qty{display:none}.guided-view[data-step=colors] .color-list strong{font-size:13px}.guided-view[data-step=colors] .swatch{width:16px;height:16px}
+
+/* The real gift page plays inline on the wrapping and review steps: a night window hung over the stall like a card. */
+#reveal-preview { display: block; width: min(100%, 640px); aspect-ratio: 4 / 3; border: 1px solid var(--paper-edge, #eadfc6); border-radius: 12px; background: #09080f; box-shadow: 0 3px 2px rgb(4 28 22 / .25), 0 18px 30px -10px rgb(4 28 22 / .6); }
+#reveal-preview[hidden] { display: none; }
+@media (max-width: 760px) { #reveal-preview { width: 100%; aspect-ratio: 3 / 4; } }

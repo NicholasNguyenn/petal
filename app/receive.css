@@ -1,5 +1,6 @@
 /* Fonts ship with Petal (app/fonts, licenses beside them) so pages render offline. */
 @font-face { font-family:'Figtree'; font-style:normal; font-weight:400 800; font-display:swap; src:url(fonts/figtree-latin.woff2) format('woff2'); }
+@font-face { font-family:'Permanent Marker'; font-style:normal; font-weight:400; font-display:swap; src:url(fonts/permanent-marker-latin.woff2) format('woff2'); }
 :root { color-scheme:dark; --ivory:#f7ecdc; --gold:#ddbd88; --muted:#b8a9b5; font-family:Figtree,system-ui,sans-serif; color:var(--ivory); background:#09080f; }
 * { box-sizing:border-box; }
 [hidden] { display:none!important; }
@@ -17,7 +18,8 @@ button:focus-visible,a:focus-visible { outline:2px solid var(--gold); outline-of
 .skip-control:focus-visible { width:auto; height:auto; min-height:44px; padding:10px 15px; margin:0; clip-path:none; background:#17121e; color:var(--ivory); }
 header { position:fixed; z-index:5; top:0; left:0; width:100%; padding:22px 28px; display:flex; align-items:center; pointer-events:none; }
 header a,header button { pointer-events:auto; }
-#edit-card { display:grid; place-items:center; width:36px; height:36px; color:var(--muted); text-decoration:none; font-size:21px; }
+#edit-card { display:inline-flex; align-items:center; gap:4px; min-height:40px; margin-right:16px; padding:0 14px 0 8px; border:1px solid #f7ecdc40; border-radius:8px; color:#efe2dc; text-decoration:none; font-size:14px; font-weight:600; }
+#edit-card svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; }
 .quiet-controls { display:none; margin-left:auto; }
 body[data-phase="open"] .quiet-controls { display:flex; }
 .quiet-controls button { display:grid; place-items:center; width:40px; height:40px; padding:10px; color:#c9bdc9; background:none; border:0; }
@@ -25,13 +27,13 @@ body[data-phase="open"] .quiet-controls { display:flex; }
 #sound[aria-pressed="false"] svg { opacity:.5; }
 .personal-note { position:absolute; z-index:3; right:6.5%; top:47%; width:min(30vw,365px); transform:translateY(-35%); padding:25px 12px 28px; opacity:0; transition:opacity 1.3s,transform 1.3s; text-align:center; }
 body[data-note="true"] .personal-note { opacity:1; transform:translateY(-28%); }
-.note-heading { font-size:12px; color:#b9a5ad; letter-spacing:.16em; margin:0 0 22px; overflow-wrap:anywhere; }
+.note-heading { font-size:17px; font-weight:600; color:#ead9dc; letter-spacing:0; text-transform:none; margin:0 0 18px; overflow-wrap:anywhere; }
 .note-heading.sr { margin:0; }
 blockquote { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; font:500 clamp(22px,2.15vw,31px)/1.32 'Cormorant Garamond',Georgia,serif; color:#f3e5dd; max-height:320px; overflow:auto; scrollbar-width:thin; scrollbar-color:#b28b7980 transparent; }
 blockquote:empty,#gift-signature:empty { display:none; }
 #gift-signature { color:#d9b2b9; font:italic 23px 'Cormorant Garamond',Georgia,serif; margin:23px 0 0; overflow-wrap:anywhere; }
 .note-actions { display:flex; align-items:center; justify-content:center; gap:25px; flex-wrap:wrap; margin-top:30px; }
-.note-actions button { border:0; border-bottom:1px solid #a184784a; padding:7px 0; background:none; color:#c6aeb2; font-size:13px; min-height:44px; }
+.note-actions button { border:0; border-bottom:1px solid #f7ecdc59; padding:7px 0; background:none; color:#eadbd6; font-size:15px; font-weight:600; min-height:44px; }
 #keep { color:#e4c7a2; }
 .keep-status { color:#a796a5; font-size:12px; min-height:18px; line-height:1.5; margin:10px 0 0; }
 .sr { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; }
@@ -62,3 +64,14 @@ body[data-has-message="false"]:not([data-phase="fallback"]) #gift-signature { fo
 body[data-has-message="false"]:not([data-phase="fallback"]) .note-actions { flex-basis:100%; margin-top:12px; }
 body[data-has-message="false"]:not([data-phase="fallback"]) .keep-status { position:absolute; top:100%; left:0; right:0; margin:3px 0 0; }
 .keep-status:empty { display:none; }
+
+/* Petal's hang tag signs the night stage: the builder logo's marigold card stock, linking back to make a bouquet. */
+.petal-tag { position:relative; display:inline-flex; align-items:center; min-height:34px; padding:4px 14px 4px 24px; background:#ffd83d; color:#17211d; clip-path:polygon(13px 0,100% 0,100% 100%,13px 100%,0 50%); font-family:'Permanent Marker', 'Segoe Print', cursive; font-size:18px; font-weight:400; line-height:1; text-decoration:none; rotate:-4deg; }
+.petal-tag::before { content:''; position:absolute; left:11px; top:50%; width:6px; height:6px; margin-top:-3px; border-radius:50%; background:#17211d; }
+.petal-tag:focus-visible { outline-offset:4px; }
+/* The ending invites a reply in kind: the same card stock as the tag, the one bright control on the page. */
+.make-back { display:inline-flex; align-items:center; justify-content:center; min-height:44px; margin-top:18px; padding:0 22px; border-radius:99px; background:#ffd83d; color:#17211d; font-weight:700; font-size:15px; text-decoration:none; }
+.make-back:hover { background:#ffe36e; }
+body[data-has-message="false"]:not([data-phase="fallback"]) .make-back { margin-top:10px; }
+/* Inside the share page's preview the page chrome and the reply invitation belong to the sender's own page. */
+body[data-embed="true"] header, body[data-embed="true"] .make-back { display:none; }

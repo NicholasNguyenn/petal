@@ -133,6 +133,24 @@ function init() {
     catch (error) { if (error.name !== 'AbortError') $('gift-status').textContent = error.message; }
   });
   const rememberCard = () => { try { localStorage.setItem('petal:card-draft', JSON.stringify({ to: $('gift-to').value, from: $('gift-from').value, message: $('gift-message').value, wrap: selectedWrap() })); } catch { /* The link itself carries the note. */ } };
+  // On the wrapping and review steps the card stage plays the real gift page in a frame, so the sender sees what
+  // the recipient will: the envelope, the pop-up card and the chosen paper. It reloads when the paper changes.
+  const reveal = Object.assign(document.createElement('iframe'), { id: 'reveal-preview', title: 'Your card as it will open' });
+  reveal.hidden = true; document.querySelector('#digital-panel .view-stage').append(reveal);
+  let revealKey = '', revealTimer = 0;
+  async function syncReveal() {
+    const step = new URLSearchParams(location.search).get('step'), on = !$('digital-panel').hidden && ['wrapping', 'review'].includes(step);
+    document.querySelector('#digital-panel .gift-preview').hidden = on; reveal.hidden = !on;
+    if (!on) return;
+    try {
+      const url = new URL('receive.html', location.href); url.hash = (await giftLink()).hash; url.searchParams.set('preview', '1'); url.searchParams.set('embed', '1');
+      if (url.href !== revealKey) { revealKey = url.href; reveal.src = url.href; }
+    } catch { reveal.hidden = true; document.querySelector('#digital-panel .gift-preview').hidden = false; }
+  }
+  const queueReveal = () => { clearTimeout(revealTimer); revealTimer = setTimeout(syncReveal, 250); };
+  new MutationObserver(queueReveal).observe($('digital-panel'), { attributes: true, subtree: true, attributeFilter: ['hidden'] });
+  for (const input of document.querySelectorAll('input[name="gift-wrap"]')) input.addEventListener('change', queueReveal);
+  addEventListener('popstate', queueReveal);
   $('preview-surprise').addEventListener('click', async () => {
     $('preview-surprise').disabled = true;
     try { const url = await giftLink(); rememberCard(); url.searchParams.set('preview', '1'); location.assign(url); }

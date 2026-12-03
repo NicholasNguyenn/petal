@@ -21,13 +21,15 @@
   <section class="personal-note" id="personal-note" hidden aria-labelledby="note-heading">
     <p id="note-heading" class="note-heading">Note</p><blockquote id="gift-note"></blockquote><p id="gift-signature"></p>
     <div class="note-actions"><button id="retry-gift" type="button" hidden>Retry flowers</button><button id="keep" type="button">Save image</button><button id="replay" type="button">Replay</button></div>
+    <a class="make-back" id="make-back" href="./">Make one back</a>
     <p class="keep-status" id="keep-status" role="status"></p>
   </section>
   <section id="gift-error" class="gift-error" hidden><h2>This card could not be opened.</h2><p id="gift-error-text"></p><a href="./">Back to Petal</a></section>
   <p id="gift-status" class="sr" role="status" aria-live="polite"></p>
 </main>
 <header>
-  <a id="edit-card" href="export.html?delivery=digital" aria-label="Back to card editor" hidden>←</a>
+  <a id="edit-card" href="export.html?delivery=digital" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Edit card</a>
+  <a class="petal-tag" href="./" aria-label="Petal: make a bouquet"><span>Petal</span></a>
   <div class="quiet-controls"><button id="sound" type="button" aria-pressed="false" aria-label="Turn on sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 5-5 4H2v6h3l5 4zM15 8c3 2 3 6 0 8m3-11c5 4 5 10 0 14"/></svg><span class="sr">Sound off</span></button></div>
 </header>
 <noscript><p style="position:fixed;inset:30% 10% auto;text-align:center;z-index:20">Petal needs JavaScript to display and edit a bouquet. Enable it, then reload.</p></noscript>
