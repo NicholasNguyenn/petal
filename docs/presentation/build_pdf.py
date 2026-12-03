@@ -58,7 +58,7 @@ c.save()
 r=PdfReader(str(PDF))
 assert len(r.pages)==6
 text='\n'.join(p.extract_text() for p in r.pages)
-for expected in ['Nicholas Nguyen','nn8524','Tech stack','7ececdf','Loose stems instead of pegged inserts','An upper-wall collision','custom flowers']:
+for expected in ['Nicholas Nguyen','nn8524','Tech stack','73faa78','Loose stems instead of pegged inserts','An upper-wall collision','custom flowers','97.4','eight designed flowers','Parsing experiment','Maintainer approval']:
     assert expected in text,expected
 assert sum(len(p.get('/Annots',[])) for p in r.pages)==sum(len(p['links']) for p in links)
 result={'pdf':PDF.name,'bytes':PDF.stat().st_size,'pages':len(r.pages),'links':sum(len(p.get('/Annots',[])) for p in r.pages),'slides':page_stats}

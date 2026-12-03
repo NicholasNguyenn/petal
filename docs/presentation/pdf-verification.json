@@ -1,6 +1,6 @@
 {
   "pdf": "Petal-Nicholas-Nguyen-nn8524.pdf",
-  "bytes": 4705311,
+  "bytes": 4720624,
   "pages": 6,
   "links": 11,
   "slides": [
@@ -12,7 +12,7 @@
     {
       "page": 2,
       "title": "What I built",
-      "links": 3
+      "links": 4
     },
     {
       "page": 3,
@@ -32,7 +32,7 @@
     {
       "page": 6,
       "title": "What remains: custom flowers",
-      "links": 1
+      "links": 0
     }
   ]
 }

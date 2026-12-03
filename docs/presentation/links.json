@@ -25,7 +25,7 @@
         "name": "start-ref",
         "position": {
           "left": 60,
-          "top": 383,
+          "top": 393,
           "width": 370,
           "height": 28
         },
@@ -39,12 +39,26 @@
         "name": "diff",
         "position": {
           "left": 574,
-          "top": 383,
+          "top": 393,
           "width": 645,
           "height": 28
         },
         "hyperlink": {
-          "uri": "https://github.com/NicholasNguyenn/petal/compare/start...7ececdf07a76f03263fde858d7043a4de97955b4",
+          "uri": "https://github.com/NicholasNguyenn/petal/compare/start...73faa783a77faab90e5c50a9a122ee71417e7f04",
+          "isExternal": true,
+          "action": ""
+        }
+      },
+      {
+        "name": "baseline",
+        "position": {
+          "left": 60,
+          "top": 443,
+          "width": 1160,
+          "height": 48
+        },
+        "hyperlink": {
+          "uri": "https://github.com/NicholasNguyenn/petal/blob/73faa783a77faab90e5c50a9a122ee71417e7f04/docs/presentation/latest-patch-evidence.json",
           "isExternal": true,
           "action": ""
         }
@@ -105,7 +119,7 @@
         "name": "cad-evidence",
         "position": {
           "left": 60,
-          "top": 694,
+          "top": 678,
           "width": 550,
           "height": 28
         },
@@ -119,7 +133,7 @@
         "name": "log",
         "position": {
           "left": 655,
-          "top": 694,
+          "top": 678,
           "width": 550,
           "height": 28
         },
@@ -166,21 +180,6 @@
   },
   {
     "slide": 5,
-    "links": [
-      {
-        "name": "proposal",
-        "position": {
-          "left": 60,
-          "top": 686,
-          "width": 1140,
-          "height": 28
-        },
-        "hyperlink": {
-          "uri": "https://github.com/NicholasNguyenn/petal/blob/7ececdf07a76f03263fde858d7043a4de97955b4/docs/presentation/future-direction.md",
-          "isExternal": true,
-          "action": ""
-        }
-      }
-    ]
+    "links": []
   }
 ]
