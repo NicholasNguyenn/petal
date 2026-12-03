@@ -1,0 +1,34 @@
+{
+  "source_commit": "78d9950b6ff07b5ae10640c6f6c2c7fb8f6e0ab5",
+  "method": "Tests and a single edited-bouquet case run from an isolated Git archive. The legacy comparison re-settles the same edited flowers without carrying their pose; it is not a whole historical-app benchmark. No speed claim is inferred.",
+  "checks": {
+    "floral.test.mjs": {
+      "exit_code": 0,
+      "stdout": "Floral profiles: print constants, tapered whorls, curved-stem collision containment and supported daisy cupping pass.\nActual preview mesh matches the printed floret taper and bed-backed daisy rays.",
+      "stderr": ""
+    },
+    "gift.test.mjs": {
+      "exit_code": 0,
+      "stdout": "Gift data and reveal: Unicode/self-contained links (562 chars), bounded input, decompression limit, exact endpoints and opening order pass.\nok gift link carries the arrangement (683 chars)",
+      "stderr": ""
+    }
+  },
+  "pose_case": {
+    "species": [
+      "rose",
+      "dahlia",
+      "tulip",
+      "daisy",
+      "lavender",
+      "ranunculus",
+      "anemone",
+      "cosmos"
+    ],
+    "flowers": 5,
+    "edit": "Remove the first rose from a six-flower mixed bouquet",
+    "legacy_resettle_max_displacement_mm": 97.40733098355159,
+    "carried_pose_max_displacement_mm": 0.0015492779336444202,
+    "tolerance_mm": 0.01,
+    "link_characters": 612
+  }
+}

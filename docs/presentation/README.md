@@ -20,7 +20,7 @@ The other images come from the local UI draft described in `../screenshots/READM
 
 `Petal-Nicholas-Nguyen-nn8524.pdf` is the reviewed six-slide deck. The contribution slide includes the browser/printing/build stack and an editable starting-to-added arrow. The second design decision compares the original pegged insert with loose stems in a vase.
 
-The deck describes evidence commit `7ececdf07a76f03263fde858d7043a4de97955b4`. Application code in that commit is unchanged from `7c38f99`. UI screenshots show a local draft, including pending application work. The presentation commit is separate so the deck can name a stable evidence reference.
+The December 3 revision follows committed application snapshot `78d9950b6ff07b5ae10640c6f6c2c7fb8f6e0ab5`. The screenshots retain their documented December 1 provenance and show flower geometry, not a capture of every latest UI change. The presentation commit is separate from its evidence commit so sources can use stable references. Uncommitted application changes remain outside this review.
 
 The saved editable presentation is the Spaces deck shared in the chat. `slide-content.json` preserves text, notes and links; `slides/*.layout.json` preserves the native object layouts. The matching 2560 x 1440 slide PNGs preserve the reviewed visual appearance for PDF reproduction.
 
@@ -46,3 +46,18 @@ python docs/presentation/reproduce_vase_bug.py
 The script archives committed application source into a temporary folder, reintroduces only the documented global cutoff, and leaves the working app unchanged. `vase-bug-evidence.json` records the actual profile and probe used in the diagram. The lower control contact is detected by both versions. The old condition misses the upper contact and exits 1; the per-vase condition detects it and exits 0. This is a regression reproduction, not a claimed physical print failure.
 
 The closing slide explores a proposed local model and human-reviewed library workflow in `future-direction.md`. Model generation and public sharing are not currently implemented.
+
+## December 3 critique and patch check
+
+The older deck understated the contribution, retained a stale five-flower count, and implied that loose stems themselves established fewer collisions. This revision names the eight-species library, connects editing to recipient pose preservation, qualifies the loose-stem benefit as freedom to resolve clashes, and makes the local-model evaluation and maintainer approval explicit. The debugging figure is an isolated reintroduction of the documented cutoff, not an entire historical-app replay.
+
+Reproduce the committed patch checks with the project dependencies installed:
+
+```console
+npm --prefix app ci
+python docs/presentation/verify_latest_patch.py
+```
+
+The script archives committed `app/` and `scad/`, copies only the matching installed Three.js dependency, and leaves the working app untouched. Both floral and gift tests passed. In one six-flower bouquet followed by a rose removal, re-settling the remaining flowers moved one position by 97.4073 mm. Encoding/decoding the stored arrangement limited maximum position error to 0.0015493 mm, below the 0.01 mm check. This is one case illustrating the pose contract, not a whole-version comparison or a speed benchmark. Warm-start results may depend on edit history.
+
+The reported warm-start timing improvements in DECISIONS.md are not promoted to slide claims because this review does not include their reproducible benchmark fixture. The slide's narrower measurement is recorded in `latest-patch-evidence.json`.

@@ -9,3 +9,6 @@ This is a proposal, not a feature Petal currently implements. It revisits the or
 5. Approved entries become versioned library designs that everyone can access and remix. Retain the recipe, author/attribution, parent design, model/prompt version, validation result and human review decision.
 
 The first experiment should use a fixed labeled request set to compare exact parsing edits with today's rules. Evaluate genuinely new flower recipes separately for validity and human acceptance. Record failed outputs and latency on the intended local hardware. Better aesthetics, reliable instruction following and acceptable local speed have not yet been demonstrated. No specific model, account service or public hosting provider is assumed by this proposal.
+
+
+December 3 review: the committed SPECIES table now contains eight designs. The proposed model remains future work. Evaluate parsing by comparing exact expected edits on a labeled set, with exceptions and invalid requests included. Evaluate generation separately through recipe validity and reviewer acceptance. The creator's private preview does not itself authorize public publication; a maintainer approves shared entries.
