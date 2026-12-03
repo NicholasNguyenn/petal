@@ -296,6 +296,16 @@ console.log(JSON.stringify(cases));
         assert not warnings and st['overhang_mm2']<=10, (case['label'],warnings)
 
 
+def test_openscad_memory_cap():
+    """A child that tries to take more than the cap fails instead of growing without bound."""
+    import subprocess as sp, sys as _sys
+    grab = [_sys.executable, "-c", "b = bytearray(600 * 2**20); print(len(b))"]
+    r, oom = b.capped_run(grab, 60, memory_mb=200)
+    assert r.returncode != 0 and oom, (r.returncode, r.stdout[-200:], r.stderr[-200:])
+    r, oom = b.capped_run([_sys.executable, "-c", "print(len(bytearray(20 * 2**20)))"], 60, memory_mb=200)
+    assert r.returncode == 0 and not oom and r.stdout.strip() == str(20 * 2**20), (r.returncode, r.stderr[-200:])
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

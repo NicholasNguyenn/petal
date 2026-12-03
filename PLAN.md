@@ -24,7 +24,7 @@ Petal is the CS 378AC final project: an AI-assisted bouquet-to-brick flower gene
 - About six slides as a PDF: what was built, contributions, two decisions with evidence, a debugging story, and what remains.
 - Link diffs or commits for each decision. Keep cited checks, inputs, and results in the repo. Rehearse from a clean start.
 
-## Status, 2026-11-05
+## Status, 2026-11-05 (rows updated 2026-12-03)
 
 | Proposal item | State |
 |---|---|
@@ -35,14 +35,14 @@ Petal is the CS 378AC final project: an AI-assisted bouquet-to-brick flower gene
 | "two daisies and one tulip" input | Done in `app/model.js`: every piece, fillers and holder included, is checked against a hand calculation in `app/model.test.mjs` |
 | Second flower type | Done: tulip, plus rose, dahlia and lavender. Printable heads designed (print test 4), none printed |
 | LLM writes the flower head only | **Gap:** the contract has it write the whole flower, including sockets |
-| LLM generation | **Gap:** no design generated. The October smoke test got HTTP 429 (see Open decisions) |
+| LLM generation | **Gap:** no design generated. The October smoke test got HTTP 429 (see Open decisions). A local-model route is proposed in `docs/presentation/future-direction.md` |
 | Wider petals on one flower | Done: the widened flower gets its own STL |
 | Out-of-range size rejected | Done in the app: 40 to 110 mm per bloom, 40 flowers max. The server also range-checks every petal number and rejects petals that would hang over air |
 | Three.js preview and app workflow | Done, local only. The preview draws the same petal data that gets printed. Hosting not started |
 | trimesh inspection | **Changed:** numpy checks instead (see Scope changes) |
 | Replay without the model service | **Gap** |
-| Slicer check, test print, assembled sample | Print test 1 sliced (stand-in profile), not yet printed. Every design is unvalidated |
-| README, slides | **Gap** |
+| Slicer check, test print, assembled sample | Print test 1 printed 2026-11-03, with photos and verdicts (`print_tests/round1/`). Tests 2 to 4 are designed, and their notes say none has been printed. No bouquet assembled yet |
+| README, slides | Done: `README.md`, and the final slides in `docs/presentation/` |
 
 ## Work order
 
@@ -103,8 +103,8 @@ Geometry identity is a hash of scad source, connector source, params, part name,
 
 ## Known limits
 
-- OpenSCAD worker limits are a 120 s timeout and the source allowlist. Memory is not bounded.
-- Heads are kept apart by a crowding pass that treats each head as a ball a little smaller than the bloom (tested: no overlaps in the sample bouquets). A stem passing through another flower's head isn't checked. Stems can't cross, and every stem clears the bucket rim (tested).
+- OpenSCAD worker limits are a 120 s timeout, a 2 GB memory cap per render (`PETAL_OPENSCAD_MEMORY_MB`, tested) and the source allowlist.
+- Collisions use one capsule model for every part of every flower: heads, stems, leaves and fillers (`app/model.js`). A stem passing through another flower's head counts as a clash, and every stem clears the vase or bucket rim (tested).
 - Socket walls on 9 mm stems are 1.85 mm, and printed upright the joint is across layer lines. Strength is untested.
 - Without an API key, `claude -p` isolation is best effort: tools off, no MCP, no user settings, empty working folder.
 

@@ -33,16 +33,17 @@
         <button type="button" data-view="top" aria-pressed="false">Top</button>
         <button type="button" id="earlier-crown" hidden>Compare earlier</button>
       </nav>
-      <div class="file-options"><button id="save-bouquet" type="button">Save bouquet</button><button id="open-bouquet" type="button">Open bouquet</button><button id="start-over" type="button">New mixed bouquet</button></div>
+      <div class="file-options"><button id="save-bouquet" type="button">Save bouquet</button><button id="open-bouquet" type="button">Open bouquet</button><button id="start-over" type="button">New mixed bouquet</button><button id="open-help" type="button">Help and keys</button></div>
       <input id="bouquet-file" type="file" accept=".json,application/json" hidden>
       <p id="save-state" role="status"></p>
     </div></details>
-    <details class="ready-tools" id="ready-tools"><summary aria-label="Ready-made bouquets" title="Ready-made bouquets"><svg class="ready-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="8" r="2"/><path d="M10 6c-1.4-2.6 1.4-4.2 2.6-2.2 2.6-1.2 3.8 1.8 1.6 3 1.6 2.4-.8 4.4-2.6 3.2M10 6c1.4-2.6-1.4-4.2-2.6-2.2C4.8 2.6 3.6 5.6 5.8 6.8c-1.6 2.4.8 4.4 2.6 3.2M10 10v7.5M10 14c1.6-.2 3-1.2 3.4-2.8M10 15.5c-1.4-.3-2.6-1.2-3-2.6"/></svg><svg class="chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg></summary><div class="ready-paper">
+    <details class="ready-tools" id="ready-tools"><summary aria-label="Ready-made bouquets" title="Ready-made bouquets"><svg class="ready-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="8" r="2"/><path d="M10 6c-1.4-2.6 1.4-4.2 2.6-2.2 2.6-1.2 3.8 1.8 1.6 3 1.6 2.4-.8 4.4-2.6 3.2M10 6c1.4-2.6-1.4-4.2-2.6-2.2C4.8 2.6 3.6 5.6 5.8 6.8c-1.6 2.4.8 4.4 2.6 3.2M10 10v7.5M10 14c1.6-.2 3-1.2 3.4-2.8M10 15.5c-1.4-.3-2.6-1.2-3-2.6"/></svg><span class="tool-label">Ready-made</span><svg class="chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg></summary><div class="ready-paper">
       <div class="ready-made" id="ready-made" role="group" aria-label="Ready-made bouquets"></div>
     </div></details>
     <button type="button" id="assembly" class="replay" aria-label="Replay the build" title="Replay build" disabled>
       <svg class="icon-replay" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 3.5v4h4"/></svg>
       <svg class="icon-skip" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l7 6-7 6zM17 6v12"/></svg>
+      <span class="tool-label" id="assembly-label">Replay</span>
     </button>
   </div>
   <button class="primary" id="download" type="button" disabled>Share or print</button>
@@ -123,5 +124,25 @@
 </main>
 <noscript><p class="no-script">Petal needs JavaScript to edit and display flowers. Enable it, then reload this page.</p></noscript>
 <script type="module" src="main.js"></script>
+<section class="help-card" id="help-card" role="dialog" aria-labelledby="help-title" hidden>
+  <h2 id="help-title">How Petal works</h2>
+  <ul class="help-steps">
+    <li><b>Add flowers</b> with a bucket's + button<span class="fine-pointer">, or drag a bunch onto the stage</span>.</li>
+    <li><b>Change one flower</b> by clicking it in the bouquet. Its tag sets colour, size and bloom, or removes it.</li>
+    <li><b>Look around.</b> Drag to turn; scroll or pinch to zoom.</li>
+  </ul>
+  <div class="help-keys">
+    <h3>Keys</h3>
+    <dl>
+      <div><dt><kbd class="mod-key">Ctrl</kbd> <kbd>Z</kbd></dt><dd>Undo</dd></div>
+      <div><dt><kbd>Delete</kbd></dt><dd>Remove the chosen flower</dd></div>
+      <div><dt><kbd>&larr;</kbd> <kbd>&rarr;</kbd></dt><dd>Turn the bouquet</dd></div>
+      <div><dt><kbd>+</kbd> <kbd>&minus;</kbd></dt><dd>Zoom in or out</dd></div>
+      <div><dt><kbd>Esc</kbd></dt><dd>Close, or let go of a flower</dd></div>
+      <div><dt><kbd>?</kbd></dt><dd>Open this card</dd></div>
+    </dl>
+  </div>
+  <button type="button" class="help-done" id="help-done">Got it</button>
+</section>
 </body>
 </html>

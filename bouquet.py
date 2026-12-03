@@ -102,6 +102,62 @@ def openscad_exe():
     return exe
 
 
+# One render may use at most this much memory (MB); set PETAL_OPENSCAD_MEMORY_MB to change it.
+OPENSCAD_MEMORY_MB = int(os.environ.get("PETAL_OPENSCAD_MEMORY_MB", "2048"))
+
+
+def capped_run(cmd, timeout, memory_mb=None, env=None):
+    """subprocess.run(cmd) with the child's memory capped: a job object on Windows, RLIMIT_AS elsewhere.
+    Returns (CompletedProcess, out_of_memory)."""
+    cap = (memory_mb or OPENSCAD_MEMORY_MB) * 1024 * 1024
+    kw = dict(stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace", env=env)
+    job = k32 = info = None
+    if os.name == "nt":
+        import ctypes
+        from ctypes import wintypes
+        class Basic(ctypes.Structure):
+            _fields_ = [("PerProcessUserTimeLimit", ctypes.c_int64), ("PerJobUserTimeLimit", ctypes.c_int64), ("LimitFlags", wintypes.DWORD),
+                        ("MinimumWorkingSetSize", ctypes.c_size_t), ("MaximumWorkingSetSize", ctypes.c_size_t), ("ActiveProcessLimit", wintypes.DWORD),
+                        ("Affinity", ctypes.c_size_t), ("PriorityClass", wintypes.DWORD), ("SchedulingClass", wintypes.DWORD)]
+        class Extended(ctypes.Structure):
+            _fields_ = [("Basic", Basic), ("Io", ctypes.c_ulonglong * 6), ("ProcessMemoryLimit", ctypes.c_size_t), ("JobMemoryLimit", ctypes.c_size_t),
+                        ("PeakProcessMemoryUsed", ctypes.c_size_t), ("PeakJobMemoryUsed", ctypes.c_size_t)]
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.CreateJobObjectW.restype = wintypes.HANDLE
+        k32.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+        k32.QueryInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD, ctypes.c_void_p]
+        k32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+        k32.CloseHandle.argtypes = [wintypes.HANDLE]
+        job = k32.CreateJobObjectW(None, None)
+        info = Extended()
+        info.Basic.LimitFlags = 0x100 | 0x2000  # JOB_OBJECT_LIMIT_PROCESS_MEMORY | JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        info.ProcessMemoryLimit = cap
+        if not job or not k32.SetInformationJobObject(job, 9, ctypes.byref(info), ctypes.sizeof(info)):
+            job = None  # no cap rather than no render
+    elif os.name == "posix":
+        import resource
+        kw["preexec_fn"] = lambda: resource.setrlimit(resource.RLIMIT_AS, (cap, cap))
+    p = subprocess.Popen(cmd, **kw)
+    try:
+        if job:
+            k32.AssignProcessToJobObject(job, int(p._handle))
+        try:
+            out, err = p.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            p.kill()
+            p.communicate()
+            raise
+        oom = False
+        if p.returncode:
+            if job and k32.QueryInformationJobObject(job, 9, ctypes.byref(info), ctypes.sizeof(info), None):
+                oom = info.PeakProcessMemoryUsed >= cap * 0.9
+            oom = oom or any(t in (out + err) for t in ("bad_alloc", "MemoryError", "out of memory"))
+        return subprocess.CompletedProcess(cmd, p.returncode, out, err), oom
+    finally:
+        if job:
+            k32.CloseHandle(job)
+
+
 def run_openscad(scad, out, defines, strict=True, extra=(), timeout=120):
     """Render scad -> out. Returns PORT/CONNECTOR echoes. Strict mode fails on any WARNING."""
     out = Path(out)
@@ -111,10 +167,11 @@ def run_openscad(scad, out, defines, strict=True, extra=(), timeout=120):
         cmd += ["-D", f"{k}={json.dumps(v)}"]
     cmd.append(str(scad))
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                           timeout=timeout, env={**os.environ, "OPENSCADPATH": str(SCAD)})
+        r, oom = capped_run(cmd, timeout, env={**os.environ, "OPENSCADPATH": str(SCAD)})
     except subprocess.TimeoutExpired:
         raise BuildError(f"{Path(scad).name} part={defines.get('part')}: timed out after {timeout}s")
+    if oom:
+        raise BuildError(f"{Path(scad).name} part={defines.get('part')}: ran out of memory (limit {OPENSCAD_MEMORY_MB} MB)")
     lines = (r.stdout + r.stderr).splitlines()
     bad = [l for l in lines if l.startswith(("ERROR", "WARNING"))] if strict else []
     if r.returncode or bad or not out.exists():

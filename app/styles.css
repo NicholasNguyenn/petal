@@ -212,6 +212,8 @@ body.guided-builder .bloom p { padding: 0; background: none; box-shadow: none; }
 /* A note about the last change, on paper over the stage, with its own Undo. */
 .stage-note { position: absolute; left: 16px; bottom: 64px; z-index: 4; display: flex; align-items: center; gap: 12px; max-width: min(440px, calc(100% - 88px)); padding: 8px 8px 8px 14px; border: var(--rule) solid var(--paper-edge); border-radius: 12px; background: var(--paper); color: var(--ink); font: 500 14px/1.35 Figtree, system-ui, sans-serif; box-shadow: 0 3px 2px rgb(4 28 22 / .25), 0 12px 22px -8px rgb(4 28 22 / .55); animation: rise .3s var(--ease) both; }
 .stage-note[hidden] { display: none; }
+/* Phones: the note is about the vase, so it sits under the awning and leaves the vase in view. */
+@media (max-width: 780px) { .stage-note { top: 36px; bottom: auto; left: 8px; right: 8px; max-width: none; padding: 6px 6px 6px 12px; font-size: 13px; } }
 .stage-note p { margin: 0; }
 .stage-note button { flex: none; min-height: 36px; padding: 0 14px; border: var(--rule) solid var(--awning); border-radius: 8px; background: var(--awning); color: var(--on-green); font: 700 14px/1 Figtree, system-ui, sans-serif; cursor: pointer; }
 .stage-note button:hover { background: var(--awning-deep); }
@@ -261,7 +263,10 @@ body.rounded .demo { display: none; }
 .ready-tools>summary { padding-left:12px; padding-right:10px; }
 .chevron { width:12px; height:12px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; transition:rotate .2s var(--ease); }
 .ready-tools[open] .chevron { rotate:180deg; }
-.replay { width:44px; display:grid; place-items:center; padding:0; cursor:pointer; }
+.replay { min-width:44px; display:flex; align-items:center; justify-content:center; gap:6px; padding:0 12px 0 10px; cursor:pointer; font:600 14px/1 Figtree, system-ui, sans-serif; }
+.tool-label { font:600 14px/1 Figtree, system-ui, sans-serif; white-space:nowrap; }
+/* Narrow phones keep the icons; the names stay as accessible labels and tooltips. */
+@media (max-width: 520px) { .tool-label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); } .replay { padding:0; width:44px; } }
 .replay svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
 .replay .icon-skip path { fill:currentColor; stroke-width:1.5; }
 .replay .icon-skip,.replay[data-active="true"] .icon-replay { display:none; }
@@ -484,3 +489,41 @@ body.rounded .demo { display: none; }
   .zoom-tools button + button { border-top:0; border-left:1px solid #cfe3d740; }
   .zoom-tools svg { width:14px; height:14px; }
 }
+
+/* Dragging a bunch from its bucket: the bunch follows the pointer, and the stage shows where it lands. */
+.stall-ghost { position:fixed; left:0; top:0; z-index:60; width:88px; height:112px; margin:-64px 0 0 -44px; pointer-events:none; rotate:-6deg; filter:drop-shadow(0 6px 8px rgb(4 28 22 / .35)); }
+.stall-ghost img, .stall-ghost svg { width:100%; height:100%; object-fit:contain; }
+body.dragging-bunch, body.dragging-bunch * { cursor:grabbing !important; user-select:none; }
+.stage.drop-ready::after { content:""; position:absolute; inset:8px; z-index:3; border:2px dashed var(--marigold); border-radius:14px; pointer-events:none; }
+
+/* The help card: a paper card over the stage's upper left (the sheet's foot on phones); not modal. */
+.help-card { position:fixed; z-index:40; left:16px; top:128px; width:min(352px, calc(100vw - 32px)); padding:18px 18px 16px; border:var(--rule) solid var(--paper-edge); border-radius:12px; background:var(--paper); color:var(--ink); font:400 15px/1.45 Figtree, system-ui, sans-serif; box-shadow:0 3px 2px rgb(4 28 22 / .25), 0 12px 22px -8px rgb(4 28 22 / .55); animation:rise .3s var(--ease) both; }
+.help-card[hidden] { display:none; }
+.help-card h2 { margin:0 0 10px; font:700 19px/1.2 Figtree, system-ui, sans-serif; text-wrap:balance; }
+.help-steps { display:grid; gap:8px; margin:0; padding:0; list-style:none; }
+.help-steps b { font-weight:700; }
+.help-keys { margin-top:14px; padding-top:12px; border-top:var(--rule) solid var(--paper-edge); }
+.help-keys h3 { margin:0 0 8px; font:700 14px/1.2 Figtree, system-ui, sans-serif; }
+.help-keys dl { display:grid; grid-template-columns:auto 1fr; align-items:center; gap:6px 12px; margin:0; font-size:14px; }
+.help-keys dl > div { display:contents; }
+.help-keys dt { white-space:nowrap; }
+.help-keys dd { margin:0; }
+.help-card kbd { display:inline-block; min-width:24px; padding:2px 6px; border:var(--rule) solid var(--paper-edge); border-radius:5px; box-shadow:0 1px 1px rgb(4 28 22 / .18); background:#fffdf7; color:var(--ink); font:600 12px/1.3 Figtree, system-ui, sans-serif; text-align:center; }
+.help-done { margin-top:14px; min-height:40px; padding:0 18px; border:0; border-radius:8px; background:var(--awning); color:var(--on-green); font:700 14px/1 Figtree, system-ui, sans-serif; cursor:pointer; }
+.help-done:hover { background:var(--awning-deep); }
+.help-done:focus-visible { outline:2px solid var(--marigold); outline-offset:2px; }
+@media (max-width:780px) { .help-card { left:8px; right:8px; top:auto; bottom:8px; width:auto; max-height:calc(100dvh - 96px); overflow:auto; } }
+@media (hover:none) and (pointer:coarse) { .help-keys, .fine-pointer { display:none; } }
+@media (prefers-reduced-motion:reduce) { .help-card { animation:none; } }
+
+/* Flower card: petal width and bloom fold under one line that shows their current values. */
+.tag-controls { grid-template-columns:52px minmax(0,1fr); }
+.tag-more { grid-column:1 / -1; }
+.tag-more > summary { display:flex; align-items:baseline; gap:8px; min-height:32px; padding:4px 0; list-style:none; cursor:pointer; font-size:13px; font-weight:700; color:var(--ink); }
+.tag-more > summary::-webkit-details-marker { display:none; }
+.tag-more > summary::before { content:""; flex:none; width:7px; height:7px; margin:0 2px 1px 1px; border-right:1.5px solid currentColor; border-bottom:1.5px solid currentColor; rotate:-45deg; transition:rotate .2s var(--ease); align-self:center; }
+.tag-more[open] > summary::before { rotate:45deg; }
+.tag-more-now { font-weight:500; color:var(--ink-soft); }
+.tag-more[open] .tag-more-now { display:none; }
+.tag-more-rows { display:grid; grid-template-columns:52px minmax(0,1fr); align-items:center; gap:8px 12px; padding:4px 0 2px; }
+.tag-more > summary:focus-visible { outline:2px solid var(--awning); outline-offset:2px; border-radius:4px; }

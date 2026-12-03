@@ -70,7 +70,7 @@ $('open-card').addEventListener('focus', () => controller?.peek($('open-card').m
 $('open-card').addEventListener('blur', () => controller?.peek(false));
 if (new URLSearchParams(location.search).has('embed')) document.body.dataset.embed = 'true';
 // A downloaded gift file opens from disk, where links back to Petal lead nowhere: the tag stays as a signature.
-if (portable) { document.getElementById('make-back')?.remove(); document.querySelector('.petal-tag')?.removeAttribute('href'); }
+if (portable) { document.getElementById('made-with').textContent = 'Made with Petal, a bouquet builder for cards and 3D prints.'; document.getElementById('make-back')?.remove(); document.querySelector('.petal-tag')?.removeAttribute('href'); }
 // With reduced motion the card opens straight to the bouquet and note, as the Skip control does.
 if (matchMedia('(prefers-reduced-motion: reduce)').matches) queuedSkip = true;
 $('skip').addEventListener('click', () => { if (controller && ready) controller.open(true); else queuedSkip = true; });

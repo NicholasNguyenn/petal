@@ -233,3 +233,46 @@ The other four fixes from the same design review.
 - **Real reveal in the share preview.** On the Wrapping and Preview steps, the drawn mock-up is replaced by a frame of the actual gift page (`receive.html?preview=1&embed=1`). It plays the gift link with the chosen paper and reloads 250 ms after the paper or note changes. Embed mode hides the gift page's header and "Make one back".
 - **Signed gift page.** The night reveal stays. The header gets Petal's marigold hang tag in Permanent Marker, which links back to the builder. "Edit card" gets a chevron, replacing the bare arrow. The note heading reads "For Name" in sentence case (it was uppercase tracking). The action buttons are 15 px, up from small caps. A 44 px "Make one back" button under them starts a bouquet in reply. A portable gift file drops both links, since it has no builder to go back to. With reduced motion, the envelope opens straight to the bouquet.
 - **Checked** in the browser. A slate baluster stayed slate baluster after a rose set broke, and Undo restored it. The share preview showed the real reveal and reloaded when switched to newspaper. The gift page showed the tag, the chevron and "Make one back" after opening. All 26 JS test files and the Python tests pass on the rebuilt gift runtime.
+
+## 2026-12-03 — Labels, keys, drag to add, a help card and a memory cap
+
+These clear the to-do items in `TODO.md` that didn't need a printer or a decision from Nicholas.
+
+- **Visible names.** "Ready-made" and "Replay" show as text next to their icons, and the replay label reads "Skip" while a build plays. Under 520 px the icons stand alone again, and the names stay as accessible labels, so the top bar doesn't wrap.
+- **Keys.** Ctrl+Z (⌘Z on Mac) undoes everywhere except a text box, which keeps its own undo. Delete or Backspace removes the chosen flower. The arrow keys turn the bouquet 15° (`garden.turn`). + and − zoom like the buttons, and ? opens the help card. The arrows, Delete and +/− only act when focus isn't on something that already uses those keys.
+- **Drag to add.** Dragging a bunch from its bucket onto the stage adds one flower, the same as a click. A dashed marigold outline shows where it lands. It's mouse and pen only, because on touch the buckets have to scroll the sheet; a tap still adds. Dragging a flower out to remove it was left out. Delete and the card's Remove button cover that.
+- **Help card.** A paper card on the stage (at the sheet's foot on phones) says how to add, change and look around, and lists the keys. It isn't modal. It opens on a first visit in place of the one-line "Drag to turn" hint, and closing it counts as seeing that hint. Tools › Help and keys or ? opens it again, and Esc closes it.
+- **Flower card.** Petal width and bloom stage fold under one line that shows their current values ("Open, 100% petals"). The fold stays open for every flower once opened. The plate keeps the printed kit's names so they match the parts list. Clicking a piece adds a plain sentence, for example "Sepal star: the green star that cups the bloom from below".
+- **Phones.** The vase note sits under the awning on phones, so the vase it's describing stays in view. The stage was already pinned while the steps scroll.
+- **Gift page.** One line under "Make one back" says what Petal is. Embed mode hides it.
+- **OpenSCAD memory.** Each render is capped at 2 GB (`PETAL_OPENSCAD_MEMORY_MB`): a job object on Windows, RLIMIT_AS on other systems. A render that hits the cap fails with "ran out of memory" rather than slowing the machine. If the cap can't be set, the render still runs, without one. `test_openscad_memory_cap` checks that a child over the cap fails and one under it runs.
+- **Already true.** The collision check already covered stems passing through other heads, since every flower's body includes its stem capsules. And the share page's two detector findings were already recorded as intentional in `.impeccable/config.json`. `PLAN.md` now says so.
+- **Checked** in the browser at 1280 × 800 and 375 × 812, using your saved bouquet:
+  - the help card on a first visit, and Esc closing it;
+  - the arrows turning, + zooming and Ctrl+Z undoing;
+  - Delete removing a rose;
+  - dragging a daisy adding exactly one;
+  - the folded flower card and plain piece text;
+  - the gift line, reduced motion and "For Ana".
+
+  Your draft, the card draft and the hint setting were put back afterwards.
+
+## 2026-12-03 — Stems give way when the pointer touches them, and heads bump
+
+- **What it does.** Moving the mouse across a flower nudges it. The stem is carried a short way along with the pointer, bumps the heads beside it, then wobbles back upright. A bumped neighbour starts swaying too, so a push passes along the bunch. Leaves in the filler move and bump the same way.
+- **Only a real touch.** The first version reacted within about a head's width of a stem, so flowers moved while the mouse was still well clear of them. Now the pointer's path since the last frame is hit-tested against the flowers' own shapes, about every 10 px and at most 5 times a frame. The vase counts as in front of the stems it hides. A pointer resting on a flower doesn't push it: a lean-away on hover would make a petal edge under a still pointer flicker in and out of touch.
+- **How it moves** (`app/sway.js`, driven by `garden.js` each frame). Each stem turns stiffly about its foot in the vase, so nothing bends or comes apart. The turn is a small rotation on a damped spring (about 1.2 to 1.9 swings a second, longer stems slower), capped at 0.08 rad (about 4.6°). A touch near the top pushes harder than one low on the stem. Neighbours have slightly different springs, so they don't move in step.
+- **Bumps.** The printed parts' capsule model in `model.js` is too detailed to check 60 times a second, so live bumps use one ball per crown (a head, or a filler's leaves), fitted round the crown's own points. Two crowns may never come closer than they stood at rest, or than their balls touching if they stood further apart. An overlap is split between the two stems, each turned just enough to move its crown half the way out, and a closing speed bounces back softly (restitution 0.2). Three passes a frame let a push travel through a cluster. Only stems within 160 mm of a swaying one are checked, and each crown is measured once, the first time it's needed.
+- **Limits.** A ball is rough for flat flowers, so a daisy stops a little short of a neighbour's petals above or below it. Lavender and baby's breath have no ball and don't bump, and stems below the heads don't collide.
+- **When it's off.** It's off for touch (a swipe there scrolls or turns), while dragging the view, during an assembly or a stem's glide, on hidden pages and with reduced motion. A head that is growing, reshaping or turned to face you stays out of the bumps. Stems are set back upright before an assembly replays and before the share picture is taken. Hovering doesn't wake the idle turn.
+- **Checked.**
+  - `app/sway.test.mjs` covers four cases:
+    - Two heads touching at rest never get closer while one swings into the other (the closest they come stays above 49.5 mm of the 50 mm they stood).
+    - The bumped one wakes and moves.
+    - Heads standing apart close only until their balls touch.
+    - A swing away doesn't bump, but the spring's swing back does. A head 200 mm off is never touched. A carried stem stays within SWAY_MAX, and both stems settle upright.
+  - In headless Chromium on the GPU, with a real mouse over a 30-rose ready-made at 1280 × 800:
+    - A sweep about 30 px above the top roses changes nothing.
+    - A sweep through the heads moves the bunch and settles back to rest within 4 s, with no page errors.
+    - With the bumps on, the frame rate held at 61 to 62 fps across two sweeps. A CPU profile puts hit-testing at about 11% of the time, with the bump maths too small to show.
+    - With reduced motion, nothing moved.

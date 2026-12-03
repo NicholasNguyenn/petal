@@ -7,6 +7,7 @@ import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 import { COLORS, SPECIES, HOLDER, VASE, vaseFor, SLIM, LAYER, FILLER, THIN, SPRIG, LAVENDER, lavenderFlorets, DAISY_CENTER, KINK, arrange, design, centerSize, petalPoint, petalCup, stemPieces, slimPieces, connectorPoint, connectorOffset, stemPlan, vaseFlutes, fluted, GLAZES } from './model.js';
 
 import { landing, stemTiming, pieceTiming } from './assembly.js';
+import { swayState, stepSway, turnFor, bumpCrowns } from './sway.js';
 
 // Tag physical printed units, rather than each mesh used to draw them, with the name and size the specimen
 // plate shows for them (the same wording as the printed parts list).
@@ -670,7 +671,7 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
     assembly = null; stage.dataset.assembling = 'false'; onAssembly(false);
   }
   function replayAssembly(arrivals=null) {
-    finishAssembly();
+    finishAssembly(); calmStems();
     if ((!loose && !arrivals) || motion.matches || !live.size) return;
     grow.clear(); bend.clear();
     const parts = [], stems = arrivals?[...live].filter(([id])=>arrivals.has(id)).map(([,g])=>g):[...live.values(), ...(fill?.children || [])];
@@ -812,6 +813,7 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
   }
   function leave(g, p) {
     if (marked === g) mark(null);
+    sways.delete(g);   // it lets go from wherever it leans
     const up = tipOf(p).sub(footOf(p)).normalize().applyQuaternion(g.quaternion);
     g.traverse((o) => { if (o.isMesh) { o.material = Array.isArray(o.material) ? o.material.map((m) => m.clone()) : o.material.clone(); for (const m of [o.material].flat()) m.transparent = true; } });
     leaving.add({ g, from: g.position.clone(), up, t: 0 });
@@ -838,6 +840,143 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
     glides.clear();
     for (const l of leaving) { l.g.traverse((o) => { if (o.isMesh) for (const m of [o.material].flat()) m.dispose(); }); discard(l.g); }
     leaving.clear();
+  }
+
+  // Stems the pointer touches give way a little and spring back, like stems standing in a vase: a flower the pointer
+  // moves across is carried a short way along with it, bumps the heads beside it and wobbles home. Only a real touch
+  // counts: the pointer's path since the last frame is hit-tested against the flowers' own shapes, with the vase in
+  // front of the stems it hides. A stem turns rigidly about its foot by at most SWAY_MAX (sway.js), as a small
+  // rotation vector (axis × angle, in the root's frame) on a damped spring. Mouse and pen only, and never while
+  // dragging the view, during an assembly or a glide, or with reduced motion.
+  const sways = new Map(), brush = { x: 0, y: 0, vx: 0, vy: 0, t: 0, on: false, px: null, py: null };
+  const swayRight = new THREE.Vector3(), swayUp = new THREE.Vector3(), swayTurn = new THREE.Quaternion(), swayAxis = new THREE.Vector3();
+  const swayA = new THREE.Vector3(), swayPush = new THREE.Vector3(), swayFollow = new THREE.Vector3();
+  const swayRay = new THREE.Raycaster(), swayAt = new THREE.Vector2();
+  renderer.domElement.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch' || e.buttons) { brush.on = false; return; }
+    const box = renderer.domElement.getBoundingClientRect(), x = e.clientX - box.left, y = e.clientY - box.top;
+    const dt = (e.timeStamp - brush.t) / 1000;
+    if (brush.on && dt > 0.002 && dt < 0.1) {
+      brush.vx += ((x - brush.x) / dt - brush.vx) * 0.5; brush.vy += ((y - brush.y) / dt - brush.vy) * 0.5;
+      const speed = Math.hypot(brush.vx, brush.vy);
+      if (speed > 2400) { brush.vx *= 2400 / speed; brush.vy *= 2400 / speed; }
+    } else brush.vx = brush.vy = 0;
+    Object.assign(brush, { x, y, t: e.timeStamp, on: true });
+  });
+  renderer.domElement.addEventListener('pointerleave', () => { brush.on = false; });
+  renderer.domElement.addEventListener('pointerdown', () => { brush.on = false; });
+  const rest = (g) => { if (!glides.has(g)) { g.position.set(0, 0, 0); g.quaternion.identity(); } };
+  function calmStems() { for (const g of sways.keys()) rest(g); sways.clear(); }
+  // The flowers the pointer's path since the last frame crosses, each with the point it touched (in the root's
+  // frame). The path is tested about every 10 px, at most 5 times a frame.
+  function touchedStems() {
+    const touched = new Map(), canvas = renderer.domElement;
+    if (!brush.on || Math.hypot(brush.vx, brush.vy) < 30) return touched;
+    const vessel = loose ? (showVase ? looseVase : null) : pail;
+    const targets = [...live.values(), ...(fill?.children || [])].filter((g) => g.visible && !glides.has(g));
+    if (vessel?.visible) targets.push(vessel);
+    const x0 = brush.px ?? brush.x, y0 = brush.py ?? brush.y;
+    const steps = Math.min(5, Math.max(1, Math.ceil(Math.hypot(brush.x - x0, brush.y - y0) / 10)));
+    for (let k = 1; k <= steps; k++) {
+      const x = x0 + ((brush.x - x0) * k) / steps, y = y0 + ((brush.y - y0) * k) / steps;
+      swayAt.set((x / canvas.clientWidth) * 2 - 1, 1 - (y / canvas.clientHeight) * 2);
+      swayRay.setFromCamera(swayAt, camera);
+      const hit = swayRay.intersectObjects(targets, true)[0];
+      let g = hit?.object;
+      while (g && g.parent !== root && g.parent !== fill) g = g.parent;
+      if (g && g !== vessel && !touched.has(g)) touched.set(g, root.worldToLocal(hit.point.clone()));
+    }
+    return touched;
+  }
+  // Give a stem its spring (sway.js) the first time it's touched or bumped.
+  function wakeStem(st) {
+    const s = swayState(footOf(st.p), tipOf(st.p), st.i);
+    if (s) sways.set(st.g, s);
+    return s;
+  }
+  // A stem's crown (a flower's head, or a filler's leaves) as one ball round its points, in the root's frame with
+  // the stem upright, for the bumps in sway.js. Lavender and sprigs have none: a ball is a poor fit for a spike.
+  // Kept on the group, which is rebuilt whenever its flower changes.
+  function crownOf(g) {
+    if ('crown' in g.userData) return g.userData.crown;
+    const top = g.userData.head || (g.children.length === 2 && g.children[1].userData.printed ? g.children[1] : null);
+    let crown = null;
+    if (top) {
+      g.updateMatrixWorld(true);
+      const toG = new THREE.Matrix4().copy(g.matrixWorld).invert(), m = new THREE.Matrix4(), pts = [];
+      top.traverse((o) => {
+        const pos = o.isMesh && o.geometry?.attributes.position;
+        if (!pos) return;
+        m.multiplyMatrices(toG, o.matrixWorld);
+        for (let k = 0, step = Math.max(1, Math.floor(pos.count / 60)); k < pos.count; k += step) pts.push(new THREE.Vector3().fromBufferAttribute(pos, k).applyMatrix4(m));
+      });
+      if (pts.length) {
+        const c = new THREE.Box3().setFromPoints(pts).getCenter(new THREE.Vector3());
+        let r2 = 0;
+        for (const q of pts) r2 = Math.max(r2, q.distanceToSquared(c));
+        crown = { c, r: Math.sqrt(r2) };
+      }
+    }
+    g.userData.crown = crown;
+    return crown;
+  }
+  function swayStems(dt) {
+    if (motion.matches || assembly || document.hidden) { if (sways.size) calmStems(); return; }
+    const fade = Math.exp(-dt * 9);
+    brush.vx *= fade; brush.vy *= fade;
+    if (!brush.on && !sways.size) { brush.px = brush.py = null; return; }
+    const touched = touchedStems();
+    brush.px = brush.on ? brush.x : null; brush.py = brush.on ? brush.y : null;
+    if (!touched.size && !sways.size) return;
+    dt = Math.min(dt, 0.05);
+    // The screen's axes in the root's frame, and about how many mm one pixel spans at the bouquet.
+    swayTurn.copy(root.quaternion).invert();
+    swayRight.set(1, 0, 0).applyQuaternion(camera.quaternion).applyQuaternion(swayTurn);
+    swayUp.set(0, 1, 0).applyQuaternion(camera.quaternion).applyQuaternion(swayTurn);
+    const mmPerPx = (2 * camera.position.distanceTo(controls.target) * Math.tan(deg(camera.fov / 2))) / (Math.max(renderer.domElement.clientHeight, 1) * camera.zoom);
+    // Every stem that can sway now. A head that is growing, reshaping or turned to face you stays out of the bumps.
+    const stems = [];
+    let n = 0;
+    for (const [id, g] of live) {
+      const p = poses.get(id);
+      if (p?.socket && g.visible && !glides.has(g)) stems.push({ g, p, i: n, still: grow.has(id) || bend.has(id) || turning.has(id) });
+      n++;
+    }
+    fill?.children.forEach((c, i) => { const p = fillPoses[i]; if (p?.socket && c.visible && !glides.has(c)) stems.push({ g: c, p, i: i + 0.5, still: false }); });
+    // Springs, and the pointer carrying along what it touches, harder the higher up it touches.
+    for (const st of stems) {
+      const at = touched.get(st.g);
+      const s = sways.get(st.g) || (at ? wakeStem(st) : null);
+      if (!s) continue;
+      s.held = Boolean(at);
+      if (!at) { stepSway(s, dt); continue; }
+      const near = 0.3 + 0.7 * THREE.MathUtils.clamp(swayA.copy(at).sub(s.foot).dot(s.lever) / s.L2, 0, 1);
+      swayPush.copy(swayRight).multiplyScalar(brush.vx * mmPerPx).addScaledVector(swayUp, -brush.vy * mmPerPx);
+      stepSway(s, dt, turnFor(swayFollow, s.lever, swayPush), 10 * near);
+    }
+    // Heads bump their neighbours instead of passing through them. Only stems near a swaying one take part; a
+    // bumped stem brings its own neighbours in from the next frame.
+    if (sways.size) {
+      const moving = stems.filter((st) => sways.has(st.g)).map((st) => tipOf(st.p)), balls = [];
+      for (const st of stems) {
+        if (st.still || (!sways.has(st.g) && !moving.some((t) => t.distanceToSquared(tipOf(st.p)) < 160 * 160))) continue;
+        const crown = crownOf(st.g);
+        if (crown) balls.push({ st, crown, s: sways.get(st.g) || null });
+      }
+      bumpCrowns(balls, (ball) => wakeStem(ball.st));
+    }
+    // Pose each swaying stem; one back at rest and left alone goes to sleep.
+    const seen = new Set();
+    for (const st of stems) {
+      const s = sways.get(st.g);
+      if (!s) continue;
+      seen.add(st.g);
+      const angle = s.turn.length();
+      if (!s.held && angle < 2e-4 && s.spin.lengthSq() < 1e-6) { rest(st.g); sways.delete(st.g); continue; }
+      st.g.quaternion.setFromAxisAngle(swayAxis.copy(s.turn).divideScalar(angle || 1), angle);
+      st.g.position.copy(s.foot).sub(swayA.copy(s.foot).applyQuaternion(st.g.quaternion));
+    }
+    for (const g of sways.keys()) if (!seen.has(g)) { rest(g); sways.delete(g); }
   }
 
   const photos=new Map();
@@ -1066,6 +1205,7 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
     }
     if (assembly) updateAssembly((performance.now() - assembly.start) * 1.25 / 1000);
     controls.update();
+    swayStems(dt);
     const reach = camera.position.distanceTo(controls.target);
     scene.fog.near = reach + HAZE_NEAR; scene.fog.far = reach + HAZE_FAR;
     renderer.render(scene, camera);
@@ -1075,15 +1215,17 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
   const setInsets = (top, bottom) => { if (Math.abs(top - topInset) + Math.abs(bottom - bottomInset) > 0.5) { topInset = top; bottomInset = bottom; fitFrame(); } };
   // Zoom buttons: step the camera's distance by a factor, within the same limits as the wheel.
   const zoom = factor => { wake(); controls.autoRotate = false; dollyTo = THREE.MathUtils.clamp((dollyTo ?? camera.position.distanceTo(controls.target)) * factor, controls.minDistance, controls.maxDistance); };
+  // Arrow keys: turn the view about the bouquet's upright axis by deg, like a short drag.
+  const turn = deg => { wake(); controls.autoRotate = false; orbitTo = null; const off = camera.position.clone().sub(controls.target).applyAxisAngle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(deg)); camera.position.copy(controls.target).add(off); controls.update(); };
   // Slide the bouquet left by px (the open specimen card covers the stage's right side).
   const setShift = px => { shiftTo = px; };
-  return { previewFlower, previewBouquet, pickFlower, zoom, setShift, setFlowers, setMode, screenOf, select, setInsets, setView, replayAssembly, finishAssembly, reset: place,
+  return { previewFlower, previewBouquet, pickFlower, zoom, turn, setShift, setFlowers, setMode, screenOf, select, setInsets, setView, replayAssembly, finishAssembly, reset: place,
     // The exported picture also lies on cream paper (the card preview), so its ground shadow is lightened
     // to a soft paper-weight shadow for the capture, then restored for the stage.
     snapshot: () => {
       // The picture is the bouquet alone on a clear background, so the stall's floor and wall stay out of it.
       const inStall = world.visible;
-      finishAssembly(); world.visible = false; groundShadow.material.opacity = 0.3; renderer.render(scene, camera);
+      finishAssembly(); calmStems(); world.visible = false; groundShadow.material.opacity = 0.3; renderer.render(scene, camera);
       const url = renderer.domElement.toDataURL('image/png');
       world.visible = inStall; groundShadow.material.opacity = 1; renderer.render(scene, camera); return url;
     } };

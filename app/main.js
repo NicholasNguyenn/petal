@@ -226,6 +226,7 @@ function changeSelected(text) {
 }
 const svgIcon = (d) => `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${d}"/></svg>`;
 const makeEl = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
+let tagMoreOpen = false;
 function renderTagControls(f) {
   const box = $('tag-controls');
   box.replaceChildren();
@@ -249,7 +250,12 @@ function renderTagControls(f) {
     s.append(down, out, up); return s;
   };
   row('Size', stepper(`${f.mm} mm`, 'make this flower smaller', 'make this flower bigger', 'Smaller bloom', 'Bigger bloom', f.mm <= LIMITS.minMm, f.mm >= LIMITS.maxMm));
-  row('Petals', stepper(`${Math.round(f.width * 100)}%`, 'narrower petals on this flower', 'wider petals on this flower', 'Narrower petals', 'Wider petals',
+  // Petal width and bloom stage fold away (open once opened, for every flower) so colour and size lead.
+  const more = makeEl('details', 'tag-more'), rows = makeEl('div', 'tag-more-rows'), now = makeEl('span', 'tag-more-now', `${STAGE_NAME[f.species][f.stage].replace(/^./, (c) => c.toUpperCase())}, ${Math.round(f.width * 100)}% petals`);
+  more.open = tagMoreOpen; more.addEventListener('toggle', () => { tagMoreOpen = more.open; });
+  const summary = makeEl('summary', '', 'Petals and bloom'); summary.append(now); more.append(summary, rows);
+  const inner = (label, control) => { rows.append(makeEl('span', 'tag-label', label), control); };
+  inner('Petals', stepper(`${Math.round(f.width * 100)}%`, 'narrower petals on this flower', 'wider petals on this flower', 'Narrower petals', 'Wider petals',
     f.width <= LIMITS.minWidth, f.width >= (f.species === 'tulip' ? 1 : LIMITS.maxWidth)));
   const stages = makeEl('div', 'tag-stages');
   for (const s of [...STAGES].reverse()) {
@@ -258,7 +264,8 @@ function renderTagControls(f) {
     b.addEventListener('click', () => { if (f.stage !== s) apply(flowers.map((x) => (x.id === f.id ? { ...x, stage: s } : x)), `Made this ${f.species} ${name}.`, `${name} ${f.species}`, false); });
     stages.append(b);
   }
-  row('Bloom', stages);
+  inner('Bloom', stages);
+  box.append(more);
   if (rounded) box.append(makeEl('p', 'tag-note', 'Size, petal and bloom changes rebuild this crown as a natural bouquet.'));
   box.append(remover(f));
 }
@@ -277,10 +284,20 @@ $('tag-close').addEventListener('click', () => select(null));
 // tag, now on the stage's right, doesn't cover it.
 let makePlate = null, plate = null, plateKey = '', plateParts = [], labelsPlaced = false, layoutReady = false;
 const wideStage = matchMedia('(min-width: 781px)');
+// The plate keeps the printed kit's names; clicking a piece also says what it does, in plain words.
+function plainPiece(name) {
+  const said = [[/head$/i, 'the bloom itself'], [/center$/i, 'the middle of the flower, set on top of the petals'],
+    [/^sepal/i, 'the green star that cups the bloom from below'], [/connector/i, 'a joint that links two stem pieces at an angle, so the stem can lean'],
+    [/extension/i, 'a straight piece that makes the stem longer'], [/^bent/i, 'a stem piece with a bend in it'],
+    [/^bottom stem/i, 'the lowest stem piece, the end that stands in the vase'], [/leaf/i, 'a leaf that fits onto the stem'],
+    [/stem$/i, 'the stem, printed flat and stood up']];
+  return said.find(([re]) => re.test(name))?.[1] || '';
+}
 function pickPiece(i) {
   [...$('plate-labels').querySelectorAll('button')].forEach((b, k) => b.setAttribute('aria-pressed', String(k === i)));
   const part = plateParts[i];
-  $('plate-detail').textContent = part ? `${i + 1}. ${part.name}${part.detail ? `: ${part.detail}` : ''}.` : '';
+  const plain = part && plainPiece(part.name);
+  $('plate-detail').textContent = part ? `${i + 1}. ${part.name}${plain ? `: ${plain}` : ''}${part.detail ? ` (${part.detail})` : ''}.` : '';
 }
 function showPlate(f) {
   const on = !!(f && makePlate && wideStage.matches);
@@ -554,18 +571,49 @@ const menus = [$('bouquet-tools'), $('ready-tools')];
 for (const m of menus) m.addEventListener('toggle', () => { if (m.open) for (const o of menus) if (o !== m) o.open = false; });
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
+  if (!help.hidden) { showHelp(false); return; }
   const open = menus.find((m) => m.open);
   if (open) { open.open = false; open.querySelector('summary').focus(); }
   else if (selected !== null) select(null);
 });
 document.addEventListener('pointerdown', (e) => { for (const m of menus) if (m.open && !m.contains(e.target)) m.open = false; });
+// Keyboard shortcuts. Ctrl+Z undoes anywhere but a text box (which keeps its own undo). Delete, the arrows and
+// + / - act only when nothing that uses those keys has focus. ? opens the help card that lists them.
+const typing = (el) => el?.closest?.('input, textarea, select, [contenteditable=""], [contenteditable="true"]');
+const keyed = (el) => typing(el) || el?.closest?.('[role="tablist"], [role="radiogroup"], [role="slider"], [role="menu"]');
+document.addEventListener('keydown', (e) => {
+  if (e.defaultPrevented || e.altKey) return;
+  const k = e.key;
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && k.toLowerCase() === 'z') {
+    if (typing(e.target)) return;
+    e.preventDefault(); if (!$('undo').disabled) $('undo').click(); return;
+  }
+  if (e.ctrlKey || e.metaKey || keyed(e.target)) return;
+  if (k === '?' || (k === '/' && e.shiftKey)) { e.preventDefault(); showHelp(true); return; }
+  if ((k === 'Delete' || k === 'Backspace') && selected !== null) { e.preventDefault(); changeSelected('remove this flower'); return; }
+  if (!garden) return;
+  if (k === 'ArrowLeft' || k === 'ArrowRight') { e.preventDefault(); garden.turn(k === 'ArrowLeft' ? -15 : 15); }
+  else if (k === '+' || k === '=') { e.preventDefault(); garden.zoom(1 / 1.2); }
+  else if (k === '-' || k === '_') { e.preventDefault(); garden.zoom(1.2); }
+});
 // "Drag to turn" is said once: it fades after the first turn or tap on the stage (or nine seconds), for good.
 const hint = $('drag');
-if (deviceStore?.getItem('petal:hint-seen')) hint.classList.add('faded');   // a class, since draw() sets .hidden
-else {
-  const seen = () => { hint.classList.add('faded'); try { deviceStore?.setItem('petal:hint-seen', '1'); } catch { /* storage blocked: it shows again next visit */ } };
-  stage.addEventListener('pointerdown', seen, { once: true }); setTimeout(seen, 9000);
+// A first visit opens the help card in its place; closing the card marks both as seen.
+hint.classList.add('faded');   // a class, since draw() sets .hidden
+const help = $('help-card');
+let helpReturn = null;
+function showHelp(on, focus = true) {
+  if (on === !help.hidden) { if (on && focus) $('help-done').focus({ preventScroll: true }); return; }
+  help.hidden = !on;
+  if (on) { if (focus) { helpReturn = document.activeElement; $('help-done').focus({ preventScroll: true }); } return; }
+  try { deviceStore?.setItem('petal:hint-seen', '1'); } catch { /* storage blocked: it opens again next visit */ }
+  if (helpReturn?.isConnected) helpReturn.focus({ preventScroll: true });
+  helpReturn = null;
 }
+if (/Mac|iPhone|iPad/.test(navigator.platform)) for (const k of help.querySelectorAll('.mod-key')) k.textContent = '⌘';
+$('help-done').addEventListener('click', () => showHelp(false));
+$('open-help').addEventListener('click', () => { $('bouquet-tools').open = false; helpReturn = $('bouquet-tools').querySelector('summary'); showHelp(true); });
+if (!deviceStore?.getItem('petal:hint-seen')) showHelp(true, false);
 $('undo').addEventListener('click', () => {
   stageNote('');
   const last = history.pop();
@@ -639,6 +687,41 @@ for (let i = 0; i < 24; i++) {
 $('burst-shape').setAttribute('d', `M${burst.join('L')}Z`);
 
 builderGuide=createBuilderGuide({snapshot:()=>({flowers,loose,rounded,earlier,presentation,vaseStyle,baseVase:designedVase()}),restored:!!exportDraft,onPick:(added,button)=>added.forEach(f=>pendingPicks.set(f.id,garden?.pickFlower(f,button)||null)),commit:(next,caption,mode)=>{selected=null;apply(next,caption,caption,false,mode);}});
+// Drag a bunch from its bucket onto the stage to add one, as a click on the bucket does. Mouse and pen only:
+// on touch the buckets scroll the sheet, and a tap still adds.
+{
+  let drag = null;
+  document.addEventListener('dragstart', (e) => { if (e.target.closest?.('.stall-pick')) e.preventDefault(); });
+  document.addEventListener('pointerdown', (e) => {
+    const pick = e.target.closest?.('.stall-pick');
+    if (pick && !pick.disabled && e.button === 0 && e.pointerType !== 'touch') drag = { pick, id: e.pointerId, x: e.clientX, y: e.clientY, ghost: null };
+  });
+  document.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.ghost) {
+      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 8) return;
+      drag.ghost = drag.pick.querySelector('.stall-bunch').cloneNode(true);
+      drag.ghost.className = 'stall-ghost'; drag.ghost.setAttribute('aria-hidden', 'true');
+      document.body.append(drag.ghost); document.body.classList.add('dragging-bunch');
+    }
+    drag.ghost.style.translate = `${e.clientX}px ${e.clientY}px`;
+    const r = stage.getBoundingClientRect();
+    stage.classList.toggle('drop-ready', e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom);
+  });
+  const drop = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const { pick, ghost } = drag; drag = null;
+    if (!ghost) return;   // a plain click: the bucket's own handler adds the flower
+    ghost.remove(); document.body.classList.remove('dragging-bunch');
+    const over = e.type === 'pointerup' && stage.classList.contains('drop-ready'); stage.classList.remove('drop-ready');
+    if (over) pick.click();
+    // The click that ends a drag is not a second pick.
+    const swallow = (c) => { c.stopPropagation(); c.preventDefault(); };
+    window.addEventListener('click', swallow, { capture: true, once: true });
+    setTimeout(() => window.removeEventListener('click', swallow, { capture: true }));
+  };
+  document.addEventListener('pointerup', drop); document.addEventListener('pointercancel', drop);
+}
 renderIdeas();
 draw({ flag: false });
 if(draftError)reply(draftError,'no');
@@ -649,6 +732,7 @@ import('./garden.js').then(({ createGarden, createPlate }) => {
   garden = createGarden(stage, { onPick: (id) => select(id === selected ? null : id), onFrame: drawString, onAssembly: active => {
     $('assembly').dataset.active = String(active);
     $('assembly').title = active ? 'Skip build' : 'Replay build';
+    $('assembly-label').textContent = active ? 'Skip' : 'Replay';
     $('assembly').setAttribute('aria-label', active ? 'Skip to the finished bouquet' : 'Replay the build');
   } });
   builderGuide.setStallRenderer(garden.previewFlower);

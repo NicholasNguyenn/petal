@@ -74,4 +74,6 @@ body[data-has-message="false"]:not([data-phase="fallback"]) .keep-status { posit
 .make-back:hover { background:#ffe36e; }
 body[data-has-message="false"]:not([data-phase="fallback"]) .make-back { margin-top:10px; }
 /* Inside the share page's preview the page chrome and the reply invitation belong to the sender's own page. */
-body[data-embed="true"] header, body[data-embed="true"] .make-back { display:none; }
+.made-with { max-width:34ch; margin:12px auto 0; color:#bfb2ad; font-size:13px; line-height:1.45; text-align:center; text-wrap:balance; }
+body[data-has-message="false"]:not([data-phase="fallback"]) .made-with { flex-basis:100%; max-width:none; margin-top:10px; }
+body[data-embed="true"] header, body[data-embed="true"] .make-back, body[data-embed="true"] .made-with { display:none; }
