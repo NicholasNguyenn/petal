@@ -1,0 +1,71 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "app/index.html"
+        ],
+        "createdAt": "2026-11-30T05:34:28.486Z",
+        "reason": "DESIGN.md Shadow Vocabulary: every shadow is an offset, soft rgb(4 28 22) tint of paper over the green field, not a zero-offset halo"
+      },
+      {
+        "rule": "broken-image",
+        "value": "*",
+        "files": [
+          "app/export.html"
+        ],
+        "createdAt": "2026-11-30T05:41:26.686Z",
+        "reason": "Both bouquet <img> tags get the exported preview data URL from export.js at load and are hidden when none exists; the original page did the same"
+      },
+      {
+        "rule": "repeating-stripes-gradient",
+        "value": "*",
+        "files": [
+          "app/export.html"
+        ],
+        "createdAt": "2026-11-30T05:46:08.665Z",
+        "reason": "DESIGN.md signature: the scalloped cream/pink awning shared with the builder (user-approved Flower Market Stall)"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "concepts/logo/index.html"
+        ],
+        "createdAt": "2026-11-30T05:48:03.513Z",
+        "reason": "Logo study fixture (not shipped): lockups and tab mock-ups are intentionally shown edge to edge for comparison"
+      },
+      {
+        "rule": "repeating-stripes-gradient",
+        "value": "*",
+        "files": [
+          "app/index.html"
+        ],
+        "createdAt": "2026-11-30T05:53:16.571Z",
+        "reason": "DESIGN.md signature: the builder's scalloped cream/pink awning (user-approved Flower Market Stall)"
+      },
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "app/index.html"
+        ],
+        "createdAt": "2026-11-30T05:53:16.966Z",
+        "reason": "The builder's h1 is the SVG market-tag logo, measured as 16px text; real hierarchy is the marker card headings and the 25px kit title"
+      },
+      {
+        "rule": "radial-halo",
+        "value": "*",
+        "files": [
+          "app/export.html"
+        ],
+        "createdAt": "2026-12-01T04:14:28.528Z",
+        "reason": "The choose view's floor: a pool of light the vase stands in, the same as the builder's 3D stall floor in DESIGN.md (Elevation & Depth), not a decorative glow"
+      }
+    ]
+  }
+}

@@ -1,11 +1,12 @@
 import { createBuilderGuide } from './builder-guide.js';
-import { readRequest, start, pinkRoses, naturalRoses, EXAMPLE, COLORS, SPECIES } from './model.js';
+import { readRequest, start, pinkRoses, naturalRoses, EXAMPLE, COLORS, SPECIES, LIMITS, STAGES, STAGE_NAME, vaseFor } from './model.js';
 import { looseArrangement, looseKit, rememberLoose } from './settle.js';
 import { handTieArrangement } from './hand-tie.js';
 import { loadLayout, saveLayout } from './layout-cache.js';
-import { canRound } from './dome.js';
+import { canRound, roundedArrangement } from './dome.js';
+import { READY_MADE, readyMade, shapeOf, storedLayout } from './ready-made.js';
 
-import { DRAFT_KEY, normalizeBuilder, encodeBuilder, decodeBuilder, normalizePresentation, presentationKit } from './builder-state.js';
+import { DRAFT_KEY, normalizeBuilder, encodeBuilder, decodeBuilder, normalizePresentation, presentationKit, styledVase } from './builder-state.js';
 
 // Explicit preset URLs start a new design; ordinary visits and reloads restore local work.
 const params=new URLSearchParams(location.search);
@@ -25,13 +26,30 @@ let presentation=normalizePresentation(params.get('presentation')||exportDraft?.
 const firstRoses = !exportDraft && !params.has('roses');
 let rounded = exportDraft?.rounded ?? (loose && (params.has('dome') || firstRoses));
 let earlier = exportDraft?.earlier ?? new URLSearchParams(location.search).has('earlier');
-const arranged = f => presentation==='bouquet' ? handTieArrangement(f,looseArrangement(f)) : looseArrangement(f);
+let vaseStyle = exportDraft?.vase || {};
+// The arrangement with the chosen vase finish applied, so the preview and the printed vase row both show it.
+// The styled vase is reused while the arrangement and style are unchanged, so the 3D view doesn't rebuild it.
+const styledVases = new WeakMap();
+const arranged = f => {
+  const a = presentation==='bouquet' ? handTieArrangement(f,looseArrangement(f)) : looseArrangement(f), style = JSON.stringify(vaseStyle);
+  let kept = styledVases.get(a);
+  if (kept?.style !== style) { kept = { style, vase: styledVase(a.vase || vaseFor(f), vaseStyle) }; styledVases.set(a, kept); }
+  return { ...a, vase: kept.vase };
+};
+// The vase as it will look, without settling: the crown's own vase or the one sized for these flowers.
+const designedVase = () => (rounded && canRound(flowers) ? roundedArrangement(flowers).vase : vaseFor(flowers));
 const kit = f => presentationKit(looseKit(f,arranged(f)),presentation);
 const builds = f => looseKit(f,arranged(f)).builds;
 const collisions = f => arranged(f).collisions;
 const layout = f => arranged(f).at;
-let settlingWorker = null, drawVersion = 0, settleTimer=null;
+// A finished settle worker stays for the next change, keeping its warm code and the head shapes it has built;
+// one still settling is stopped instead.
+let settlingWorker = null, idleWorker = null, drawVersion = 0, settleTimer=null;
+// The loose layout on screen: the next edit settles from it (settle.js warm start) instead of from scratch.
+let shownLayout = null;
 const previewCache = new Map();
+// Solved layouts depend on each flower's shape, not its colour, so recolouring reuses the layout instantly.
+const layoutKey = (fs, isRounded) => JSON.stringify([loose, isRounded, fs.map(({ color, ...shape }) => shape)]);
 const deviceStore = (() => { try { return localStorage; } catch { return null; } })();
 
 const $ = (id) => document.getElementById(id);
@@ -76,7 +94,7 @@ function silhouette(row) {
   };
   const green = '#4d8f58';
   if (row.part === 'head') shape(outline(row.shape, row.width), COLORS[row.color]);
-  else if (row.part === 'center') shape('M11 14a8 8 0 1 0 16 0a8 8 0 1 0-16 0Z', COLORS.yellow);
+  else if (row.part === 'center') shape('M11 14a8 8 0 1 0 16 0a8 8 0 1 0-16 0Z', COLORS[row.color] || COLORS.yellow);
   else if (row.part === 'sepals') shape('M10 14L20 9L30 14L20 19Z', green);
   else if (row.part === 'leaf' || row.part === 'foliage') shape('M2 14C12 3 26 5 36 14C26 23 12 25 2 14Z', green);
   else if (row.part === 'lavender' || row.part === 'sprig') shape('M4 14C8 8 12 8 16 10C20 7 26 7 29 10C32 9 35 11 36 14C35 17 32 19 29 18C26 21 20 21 16 18C12 20 8 20 4 14Z', COLORS[row.color]);
@@ -179,12 +197,146 @@ function select(id) {
   $('target-name').textContent = f ? `Just this ${f.species}` : '';
   $('say').placeholder = f ? 'Say the change' : 'Describe a bouquet or a change';
   renderIdeas();
-  if(f)builderGuide?.revealFineTune();
-  if (f) $('say').focus({ preventScroll: true });
+  tagFlower(f);
+  if (f && !matchMedia('(pointer: coarse)').matches) $('say').focus({ preventScroll: true });
 }
 
+// A selected bloom gets a paper tag on the stage, tied to it by the string: the request box and its reply move
+// onto the tag, and go back to their places in the sheet when the flower is let go.
+const tagMarks = new Map();
+function tagFlower(f) {
+  const tag = $('flower-tag');
+  for (const el of [$('reply'), document.querySelector('.ask')]) {
+    if (f && !tag.contains(el)) { const mark = document.createComment('tagged'); el.replaceWith(mark); tagMarks.set(el, mark); tag.append(el); if (el.id === 'reply') el.hidden = true; }
+    else if (!f && tagMarks.has(el)) { tagMarks.get(el).replaceWith(el); tagMarks.delete(el); }
+  }
+  if (f) $('tag-name').textContent = f.color === f.species ? SPECIES[f.species].plural.replace(/^./, (c) => c.toUpperCase()) : `${f.color[0].toUpperCase()}${f.color.slice(1)} ${f.species}`;
+  tag.hidden = !f; stage.dataset.tagged = String(!!f);
+  renderTagControls(f);
+  showPlate(f);
+}
+
+// The tag's direct controls for the selected flower: colour swatches (the bouquet's colours first), arrows for
+// bloom size and petal width, the bloom stage, and remove. Size and petal steps go through the request reader, so
+// its limits and messages apply (10 mm and 25% steps; tulip petals stop at their printable width).
+function changeSelected(text) {
+  const result = readRequest(text, flowers, selected);
+  if (result.ok) apply(result.flowers, result.message, text, result.fresh); else reply(result.message, 'no');
+}
+const svgIcon = (d) => `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${d}"/></svg>`;
+const makeEl = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
+function renderTagControls(f) {
+  const box = $('tag-controls');
+  box.replaceChildren();
+  if (!f) return;
+  const row = (label, control) => { box.append(makeEl('span', 'tag-label', label), control); };
+  const used = [...new Set(flowers.map((x) => x.color))], swatches = makeEl('div', 'tag-swatches');
+  for (const name of [...used, ...Object.keys(COLORS).filter((c) => !used.includes(c))]) {
+    const b = makeEl('button'); b.type = 'button'; b.style.setProperty('--color', COLORS[name]); b.title = name[0].toUpperCase() + name.slice(1);
+    b.setAttribute('aria-label', `Make this flower ${name}`); b.setAttribute('aria-pressed', String(f.color === name));
+    b.addEventListener('click', () => { if (f.color !== name) changeSelected(`make this flower ${name}`); });
+    swatches.append(b);
+  }
+  row('Color', swatches);
+  if (!SPECIES[f.species].bloomMm) { box.append(remover(f)); return; }
+  const stepper = (value, less, more, lessLabel, moreLabel, atMin, atMax) => {
+    const s = makeEl('div', 'stepper'), down = makeEl('button'), up = makeEl('button'), out = makeEl('output', '', value);
+    down.type = up.type = 'button'; down.innerHTML = svgIcon('M10 3 5 8l5 5'); up.innerHTML = svgIcon('M6 3l5 5-5 5');
+    down.setAttribute('aria-label', lessLabel); up.setAttribute('aria-label', moreLabel); down.title = lessLabel; up.title = moreLabel;
+    down.disabled = atMin; up.disabled = atMax;
+    down.addEventListener('click', () => changeSelected(less)); up.addEventListener('click', () => changeSelected(more));
+    s.append(down, out, up); return s;
+  };
+  row('Size', stepper(`${f.mm} mm`, 'make this flower smaller', 'make this flower bigger', 'Smaller bloom', 'Bigger bloom', f.mm <= LIMITS.minMm, f.mm >= LIMITS.maxMm));
+  row('Petals', stepper(`${Math.round(f.width * 100)}%`, 'narrower petals on this flower', 'wider petals on this flower', 'Narrower petals', 'Wider petals',
+    f.width <= LIMITS.minWidth, f.width >= (f.species === 'tulip' ? 1 : LIMITS.maxWidth)));
+  const stages = makeEl('div', 'tag-stages');
+  for (const s of [...STAGES].reverse()) {
+    const name = STAGE_NAME[f.species][s], b = makeEl('button', '', name[0].toUpperCase() + name.slice(1));
+    b.type = 'button'; b.setAttribute('aria-pressed', String(f.stage === s));
+    b.addEventListener('click', () => { if (f.stage !== s) apply(flowers.map((x) => (x.id === f.id ? { ...x, stage: s } : x)), `Made this ${f.species} ${name}.`, `${name} ${f.species}`, false); });
+    stages.append(b);
+  }
+  row('Bloom', stages);
+  if (rounded) box.append(makeEl('p', 'tag-note', 'Size, petal and bloom changes rebuild this crown as a natural bouquet.'));
+  box.append(remover(f));
+}
+function remover(f) {
+  const b = makeEl('button', 'tag-remove');
+  b.type = 'button';
+  b.innerHTML = svgIcon('M3 4.5h10M6.5 4.5V3h3v1.5M5 4.5l.7 8.5h4.6l.7-8.5');
+  b.append(makeEl('span', '', `Remove this ${f.species}`));
+  b.addEventListener('click', () => changeSelected('remove this flower'));
+  return b;
+}
+$('tag-close').addEventListener('click', () => select(null));
+
+// The specimen plate on wide screens: the selected flower's printed pieces laid apart in its tag, numbered from the
+// top with hairline leaders to their labels. Clicking a piece or its label picks it. The bouquet slides left so the
+// tag, now on the stage's right, doesn't cover it.
+let makePlate = null, plate = null, plateKey = '', plateParts = [], labelsPlaced = false, layoutReady = false;
+const wideStage = matchMedia('(min-width: 781px)');
+function pickPiece(i) {
+  [...$('plate-labels').querySelectorAll('button')].forEach((b, k) => b.setAttribute('aria-pressed', String(k === i)));
+  const part = plateParts[i];
+  $('plate-detail').textContent = part ? `${i + 1}. ${part.name}${part.detail ? `: ${part.detail}` : ''}.` : '';
+}
+function showPlate(f) {
+  const on = !!(f && makePlate && wideStage.matches);
+  stage.dataset.plate = String(on);
+  garden?.setShift(on ? ($('flower-tag').offsetWidth + 24) / 2 : 0);
+  if (!on) { if (plateKey) { plate?.stop(); plateKey = ''; } return; }
+  if (!layoutReady) return;  // the plate catches up in ready()
+  const pose = layout(flowers).get(f.id);
+  const key = JSON.stringify([f, pose?.x, pose?.y, pose?.z, pose?.bend]);
+  if (!pose || key === plateKey) return;
+  plateKey = key;
+  if (!plate) {
+    plate = makePlate($('plate-canvas'));
+    plate.onPick(pickPiece);
+    plate.onFrame(drawLeaders);
+    new ResizeObserver(() => { labelsPlaced = false; }).observe($('plate'));
+  }
+  plateParts = plate.show(f, pose);
+  const list = $('plate-labels'), lines = $('plate-lines');
+  list.replaceChildren(); lines.replaceChildren();
+  plateParts.forEach((part, i) => {
+    const li = document.createElement('li'), b = document.createElement('button'), n = document.createElement('span'), name = document.createElement('span'), detail = document.createElement('small');
+    b.type = 'button'; b.setAttribute('aria-pressed', 'false'); n.className = 'n'; n.textContent = i + 1; name.textContent = part.name; detail.textContent = part.detail;
+    b.title = part.detail ? `${part.name}: ${part.detail}` : part.name; b.append(n, name, detail); b.addEventListener('click', () => { plate.select(i); pickPiece(i); });
+    li.append(b); list.append(li);
+    lines.append(document.createElementNS('http://www.w3.org/2000/svg', 'line'));
+  });
+  $('plate-detail').textContent = `${plateParts.length} printed ${plateParts.length === 1 ? 'piece' : 'pieces'}. Click one to see what it is.`;
+  labelsPlaced = false;
+}
+// Labels sit level with their pieces where they can, at least LABEL px apart; each line runs from the piece's
+// right edge to its label.
+function drawLeaders(anchors) {
+  const items = [...$('plate-labels').children], lines = [...$('plate-lines').children], box = $('plate').clientHeight;
+  if (!items.length) return;
+  if (!labelsPlaced) {
+    const gap = Math.min(30, box / items.length), order = anchors.map((a, i) => i).sort((a, b) => anchors[a].y - anchors[b].y);
+    let y = 0;
+    for (const i of order) { y = Math.max(anchors[i].y, y + (y || order[0] !== i ? gap : 0)); items[i].dataset.y = y; }
+    const over = Math.max(0, y + gap / 2 - box);
+    items.forEach((li) => { li.style.top = `${Math.max(2, li.dataset.y - over - 12)}px`; });
+    labelsPlaced = true;
+  }
+  const left = $('plate-labels').offsetLeft - 3;
+  anchors.forEach((a, i) => {
+    const line = lines[i], li = items[i]; if (!line || !li) return;
+    line.setAttribute('x1', a.x + 3); line.setAttribute('y1', a.y);
+    line.setAttribute('x2', left); line.setAttribute('y2', li.offsetTop + 10);
+  });
+}
+const replate = () => showPlate(flowers.find((x) => x.id === selected) || null);
+wideStage.addEventListener('change', replate);
+addEventListener('resize', () => { if ((stage.dataset.plate === 'true') !== wideStage.matches && selected !== null) replate(); });
+
 const IDEA_SETS = (f) => (f
-  ? ['wider petals on this flower', `make this flower ${f.color === 'peach' ? 'yellow' : 'peach'}`, 'make this flower bigger', 'remove this flower']
+  // For a selected flower: [short label, the request it sends] (the tag already says which flower).
+  ? [['Wider petals', 'wider petals on this flower'], [`Make it ${f.color === 'peach' ? 'yellow' : 'peach'}`, `make this flower ${f.color === 'peach' ? 'yellow' : 'peach'}`], ['Make it bigger', 'make this flower bigger'], ['Remove it', 'remove this flower']]
   : flowers.length
     ? [`wider petals on the left ${flowers.find((x) => x.species !== 'lavender')?.species || 'flower'}`, 'add a tulip', `make the ${SPECIES[flowers[0].species].plural} peach`, 'two daisies and one tulip']
     : ['two daisies and one tulip', EXAMPLE]);
@@ -197,8 +349,9 @@ function renderIdeas() {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'idea';
-    b.textContent = idea;
-    b.addEventListener('click', () => { $('say').value = idea; submit(); });
+    const [label, request] = Array.isArray(idea) ? idea : [idea, idea];
+    b.textContent = label; if (label !== request) b.title = request;
+    b.addEventListener('click', () => { $('say').value = request; submit(); });
     box.append(b);
   }
 }
@@ -216,8 +369,8 @@ function reply(message, kind = '') {
 
 function apply(next, message, text, fresh, mode={}) {
   const refit = next.length !== flowers.length;
-  history.push({ flowers, said, changes, loose, rounded, earlier, presentation });
-  presentation=normalizePresentation(mode.presentation??presentation);rounded=mode.rounded??rounded;earlier=mode.earlier??earlier;
+  history.push({ flowers, said, changes, loose, rounded, earlier, presentation, vaseStyle });
+  presentation=normalizePresentation(mode.presentation??presentation);vaseStyle=mode.vase??vaseStyle;rounded=mode.rounded??rounded;earlier=mode.earlier??earlier;
   flowers = next;
   if (fresh) { said = text; changes = []; } else changes = [...changes, text];
   if (!flowers.some((f) => f.id === selected)) selected = null;
@@ -240,6 +393,7 @@ function bloom(progress, phase) {
 }
 
 function draw({ refit = false, flag = true } = {}) {
+  layoutReady = false;  // until ready(): asking for the layout now would solve it on the main thread
   if (!loose || !canRound(flowers)) rounded = false;
   earlier=canRound(flowers)&&flowers.length===30&&flowers[0].stage==='bud';
   document.body.classList.toggle('rounded',rounded);
@@ -252,40 +406,46 @@ function draw({ refit = false, flag = true } = {}) {
   url.searchParams.set('loose','');
   if(presentation==='bouquet')url.searchParams.set('presentation','bouquet');else url.searchParams.delete('presentation');
   url.searchParams.delete('roses');url.searchParams.set('resume','draft');
-  try{localStorage.setItem(DRAFT_KEY,encodeBuilder({flowers,said,changes,loose,rounded,earlier,presentation}));$('save-state').textContent='Saved on this device';}
+  try{localStorage.setItem(DRAFT_KEY,encodeBuilder({flowers,said,changes,loose,rounded,earlier,presentation,vase:vaseStyle}));$('save-state').textContent='Saved on this device';}
   catch{$('save-state').textContent='Storage unavailable · use Save bouquet';}
   window.history.replaceState(null,'',url);
   renderCards();builderGuide?.refresh();
+  tagFlower(flowers.find((f) => f.id === selected) || null);  // rename or drop the tag now, not after settling
   for (const [id, count] of [['pink-roses', 12], ['full-roses', 18], ['wide-roses', 24], ['jar-roses', 30]]) $(id).setAttribute('aria-pressed', loose && flowers.length === count && flowers.every((f) => f.species === 'rose'));
+  const shape = shapeOf(flowers);
+  for (const b of $('ready-made').children) b.setAttribute('aria-pressed', String(b.dataset.shape === shape && rounded === (b.dataset.rounded === 'true')));
   const version = ++drawVersion;
   settlingWorker?.terminate(); settlingWorker = null; clearTimeout(settleTimer); bloom(null);
   const ready = () => {
     if (version !== drawVersion) return;
-    $('retry-preview').hidden=true;stage.setAttribute('aria-busy','false');
+    $('retry-preview').hidden=true;stage.setAttribute('aria-busy','false');layoutReady=true;
     renderKit({ flag }); select(selected);builderGuide?.refresh();
     if (garden) { garden.setMode(loose); garden.setFlowers(flowers, layout(flowers), { refit, fillers: arranged(flowers).fillers, vase: arranged(flowers).vase, presentation, arrivals:pendingPicks }); pendingPicks.clear(); }
   };
-  const previewKey=JSON.stringify([loose,rounded,flowers]);
+  const previewKey=layoutKey(flowers,rounded);
   if(!previewCache.has(previewKey)&&deviceStore){const saved=loadLayout(deviceStore,previewKey);if(saved)previewCache.set(previewKey,saved);}
-  if(previewCache.has(previewKey)){rememberLoose(flowers,previewCache.get(previewKey));return ready();}
+  // A shipped layout for these flower shapes (the ready-mades, and the rose sets in the short vase) skips the settle.
+  if(!previewCache.has(previewKey)&&!rounded){const shipped=storedLayout(flowers);if(shipped)previewCache.set(previewKey,shipped);}
+  if(previewCache.has(previewKey)){rememberLoose(flowers,previewCache.get(previewKey));shownLayout=rounded?null:previewCache.get(previewKey);return ready();}
   $('download').disabled = true;
   $('clash').textContent=loose?'Settling the loose stems…':'Arranging the stems…';
   stage.setAttribute('aria-busy','true');bloom(0, 'seed');
   const failed=message=>{if(version!==drawVersion)return;for(const ticket of pendingPicks.values())ticket?.cancel();pendingPicks.clear();clearTimeout(settleTimer);settlingWorker?.terminate();settlingWorker=null;bloom(null);stage.setAttribute('aria-busy','false');$('clash').textContent=message;reply(message,'no');$('retry-preview').hidden=false;};
   settleTimer=setTimeout(()=>failed('This arrangement is taking too long. Try fewer flowers or retry the preview.'),flowers.length>20?120000:60000);
-  try{settlingWorker=new Worker(new URL('./settle-worker.js',import.meta.url),{type:'module'});}
+  try{settlingWorker=idleWorker||new Worker(new URL('./settle-worker.js',import.meta.url),{type:'module'});idleWorker=null;}
   catch{failed('Your browser could not start the preview worker. Reload the page or try another browser.');return;}
   settlingWorker.onmessage = ({ data }) => {
     if (version !== drawVersion) return;
     if (data.progress !== undefined) return bloom(data.progress, data.phase);
-    settlingWorker.terminate(); settlingWorker = null; clearTimeout(settleTimer); bloom(null);
+    if (data.error) settlingWorker.terminate(); else idleWorker = settlingWorker;
+    settlingWorker = null; clearTimeout(settleTimer); bloom(null);
     if(data.error){failed(`Couldn’t arrange this bouquet: ${data.error}`);return;}
     if(previewCache.size>=8)previewCache.clear();
     previewCache.set(previewKey,data.result);if(deviceStore)saveLayout(deviceStore,previewKey,data.result);
-    rememberLoose(flowers,data.result);ready();
+    rememberLoose(flowers,data.result);shownLayout=rounded?null:data.result;ready();
   };
   settlingWorker.onerror=()=>failed('The preview could not load. Retry it or choose a smaller bouquet.');
-  settlingWorker.postMessage({ flowers, rounded });
+  settlingWorker.postMessage({ flowers, rounded, previous: rounded ? null : shownLayout });
 }
 
 $('earlier-crown').addEventListener('click',()=>{
@@ -296,6 +456,46 @@ for(const [id,count] of [['pink-roses',12],['full-roses',18],['wide-roses',24],[
   apply(count===30?naturalRoses():pinkRoses(count),`${count} pink roses.`,`${count} roses in three pinks`,true,{loose:true,rounded:true,earlier:false});
   $('bouquet-tools').open=false;
 });
+
+// Ready-made bouquets open instantly: their solved layout goes into the preview cache before drawing.
+// Each card shows a picture of the bouquet, rendered once in idle time and kept on this device (colour dots
+// stand in until then). Bump THUMBS when flowers are drawn differently.
+const THUMBS = 'petal:ready-thumbs:v2';   // v2: matte printed vase
+const thumbs = (() => { try { return JSON.parse(deviceStore?.getItem(THUMBS)) || {}; } catch { return {}; } })();
+const showThumb = (b, url) => { const img = document.createElement('img'); img.alt = ''; img.src = url; b.querySelector('.ready-thumb').replaceChildren(img); };
+function renderThumbs() {
+  const b = [...$('ready-made').children].find((x) => thumbs[x.dataset.id]?.shape !== x.dataset.shape && !x.dataset.tried);
+  if (!b || !garden) return;
+  b.dataset.tried = 'true';
+  const { flowers: sample, layout: solved } = readyMade(b.dataset.id);
+  if (solved) {
+    thumbs[b.dataset.id] = { shape: b.dataset.shape, url: garden.previewBouquet(sample, solved) }; showThumb(b, thumbs[b.dataset.id].url);
+    try { deviceStore?.setItem(THUMBS, JSON.stringify(thumbs)); } catch { /* storage full or blocked: render again next visit */ }
+  }
+  (window.requestIdleCallback || ((f) => setTimeout(f, 200)))(renderThumbs);
+}
+for (const pick of READY_MADE) {
+  const b = document.createElement('button'), thumb = document.createElement('span'), dots = document.createElement('span'), sample = pick.make();
+  b.type = 'button'; b.dataset.id = pick.id; b.dataset.shape = shapeOf(sample); b.dataset.rounded = String(!!pick.rounded);
+  thumb.className = 'ready-thumb'; dots.className = 'ready-dots'; thumb.append(dots);
+  for (const c of [...new Set(sample.map((f) => f.color))].slice(0, 4)) { const d = document.createElement('span'); d.style.background = COLORS[c]; dots.append(d); }
+  const name = document.createElement('strong'), note = document.createElement('small');
+  name.textContent = pick.name; note.textContent = pick.note; b.append(thumb, name, note);
+  if (thumbs[pick.id]?.shape === b.dataset.shape) showThumb(b, thumbs[pick.id].url);
+  b.addEventListener('click', () => {
+    const { flowers: next, layout: solved } = readyMade(pick.id);
+    selected = null;
+    const key = layoutKey(next, !!pick.rounded);
+    if (solved) previewCache.set(key, solved);
+    // Mixed ones also go in the device cache, so a reload reopens them without settling (crowns pose in ms).
+    if (solved && !pick.rounded && deviceStore) saveLayout(deviceStore, key, solved);
+    apply(next, `${pick.name}: ${pick.note.toLowerCase()}.`, `${pick.name} (${pick.note.toLowerCase()})`, true, { rounded: !!pick.rounded, earlier: false, presentation: 'vase', vase: {} });
+    $('ready-tools').open = false;
+    // Its layout was cached above, so the bouquet is already drawn: build it piece by piece (skipped for reduced motion).
+    garden?.replayAssembly();
+  });
+  $('ready-made').append(b);
+}
 
 let busy = false;
 function submit() {
@@ -322,13 +522,30 @@ function submit() {
 
 $('form').addEventListener('submit', (e) => { e.preventDefault(); submit(); });
 $('target-clear').addEventListener('click', () => select(null));
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && selected !== null) select(null); });
+// The header menus: one open at a time. Escape closes an open menu (back to its button), and otherwise lets go
+// of the selected flower; a press anywhere outside a menu closes it.
+const menus = [$('bouquet-tools'), $('ready-tools')];
+for (const m of menus) m.addEventListener('toggle', () => { if (m.open) for (const o of menus) if (o !== m) o.open = false; });
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  const open = menus.find((m) => m.open);
+  if (open) { open.open = false; open.querySelector('summary').focus(); }
+  else if (selected !== null) select(null);
+});
+document.addEventListener('pointerdown', (e) => { for (const m of menus) if (m.open && !m.contains(e.target)) m.open = false; });
+// "Drag to turn" is said once: it fades after the first turn or tap on the stage (or nine seconds), for good.
+const hint = $('drag');
+if (deviceStore?.getItem('petal:hint-seen')) hint.classList.add('faded');   // a class, since draw() sets .hidden
+else {
+  const seen = () => { hint.classList.add('faded'); try { deviceStore?.setItem('petal:hint-seen', '1'); } catch { /* storage blocked: it shows again next visit */ } };
+  stage.addEventListener('pointerdown', seen, { once: true }); setTimeout(seen, 9000);
+}
 $('undo').addEventListener('click', () => {
   const last = history.pop();
   if (!last) return;
   flowers = last.flowers;
   said = last.said;
-  changes = last.changes;presentation=normalizePresentation(last.presentation);rounded=last.rounded;earlier=last.earlier;
+  changes = last.changes;presentation=normalizePresentation(last.presentation);vaseStyle=last.vaseStyle||{};rounded=last.rounded;earlier=last.earlier;
   if (!flowers.some((f) => f.id === selected)) selected = null;
   $('undo').disabled = history.length === 0;
   draw({ refit: true });
@@ -336,7 +553,7 @@ $('undo').addEventListener('click', () => {
 });
 $('retry-preview').addEventListener('click',()=>{$('reply').hidden=true;draw({refit:true,flag:false});});
 $('save-bouquet').addEventListener('click',()=>{
-  const url=URL.createObjectURL(new Blob([encodeBuilder({flowers,said,changes,loose,rounded,earlier,presentation})],{type:'application/json'}));
+  const url=URL.createObjectURL(new Blob([encodeBuilder({flowers,said,changes,loose,rounded,earlier,presentation,vase:vaseStyle})],{type:'application/json'}));
   const a=document.createElement('a');a.href=url;a.download='petal-bouquet.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 });
 $('open-bouquet').addEventListener('click',()=>$('bouquet-file').click());
@@ -351,7 +568,7 @@ $('start-over').addEventListener('click',()=>{apply(start(),'Started a new mixed
 $('download').addEventListener('click', () => {
   try {
     const returnUrl = new URL(location.href); returnUrl.searchParams.set('resume', 'export');
-    sessionStorage.setItem('petal:builder', JSON.stringify({ flowers, said, changes, loose, rounded, earlier, presentation }));
+    sessionStorage.setItem('petal:builder', JSON.stringify({ flowers, said, changes, loose, rounded, earlier, presentation, vase: vaseStyle }));
     const bundle = { order: { request: [said, ...changes].join(', then '), mode: 'loose', rows: kit(flowers).rows, builds: builds(flowers), collisions: collisions(flowers) }, flowerCount: flowers.length, returnUrl: returnUrl.pathname + returnUrl.search };
     const placed=arranged(flowers);
     bundle.poses={at:[...placed.at],fillers:placed.fillers||[],vase:placed.vase,handTied:placed.handTied};
@@ -362,18 +579,21 @@ $('download').addEventListener('click', () => {
   } catch { reply('This browser couldn’t keep the bouquet for export. Enable site storage, then try again.', 'no'); }
 });
 
-// The string ties the selected flower's card dot to its bloom.
+// The string ties the selected flower's tag (or, without one, its card dot) to its bloom.
 function drawString() {
   const path = $('string'), casing = $('string-case'), tie = $('string-tie');
-  const dot = selected !== null && document.querySelector(`.dot[data-fid="${selected}"]`);
+  const eye = stage.dataset.tagged === 'true' && $('tag-eye');
+  const dot = selected !== null && (eye || document.querySelector(`.dot[data-fid="${selected}"]`));
   let to = dot && garden?.screenOf(selected);
-  if (!to) { path.removeAttribute('d'); casing.removeAttribute('d'); tie.setAttribute('visibility', 'hidden'); return; }
+  // No target yet, or not a finite position mid-resize: hide the string.
+  if (!to || !Number.isFinite(to.x) || !Number.isFinite(to.y)) { path.removeAttribute('d'); casing.removeAttribute('d'); tie.setAttribute('visibility', 'hidden'); return; }
   const a = dot.getBoundingClientRect(), box = stage.getBoundingClientRect();
   const x = a.left + a.width / 2 - box.left, y = a.top + a.height / 2 - box.top;
   // Tie on at the bloom's eye, so there's no doubt which flower it is; arch over or round the others.
   const tx = to.x, ty = to.y;
+  // From the tag's eyelet the string rises clear of the tag, then turns to the bloom.
   const sideways = Math.abs(tx - x) > Math.abs(ty - y);
-  const cx = sideways ? (x + tx) / 2 : Math.min(x, tx) - 70, cy = sideways ? Math.min(y, ty) - 90 : (y + ty) / 2;
+  const cx = eye ? x : sideways ? (x + tx) / 2 : Math.min(x, tx) - 70, cy = eye ? ty : sideways ? Math.min(y, ty) - 90 : (y + ty) / 2;
   to = { x: tx, y: ty };
   const d = `M${x} ${y}Q${cx} ${cy} ${tx} ${ty}`;
   path.setAttribute('d', d);
@@ -391,18 +611,25 @@ for (let i = 0; i < 24; i++) {
 }
 $('burst-shape').setAttribute('d', `M${burst.join('L')}Z`);
 
-builderGuide=createBuilderGuide({snapshot:()=>({flowers,loose,rounded,earlier,presentation}),restored:!!exportDraft,onPick:(added,button)=>added.forEach(f=>pendingPicks.set(f.id,garden?.pickFlower(f,button)||null)),commit:(next,caption,mode)=>{selected=null;apply(next,caption,caption,false,mode);}});
+builderGuide=createBuilderGuide({snapshot:()=>({flowers,loose,rounded,earlier,presentation,vaseStyle,baseVase:designedVase()}),restored:!!exportDraft,onPick:(added,button)=>added.forEach(f=>pendingPicks.set(f.id,garden?.pickFlower(f,button)||null)),commit:(next,caption,mode)=>{selected=null;apply(next,caption,caption,false,mode);}});
 renderIdeas();
 draw({ flag: false });
 if(draftError)reply(draftError,'no');
 
-import('./garden.js').then(({ createGarden }) => {
+import('./garden.js').then(({ createGarden, createPlate }) => {
+  makePlate = createPlate;
   $('preview-loading').hidden=true;
   garden = createGarden(stage, { onPick: (id) => select(id === selected ? null : id), onFrame: drawString, onAssembly: active => {
-    $('assembly').textContent = active ? 'Skip build' : 'Replay build';
-    $('assembly').setAttribute('aria-label', active ? 'Skip to the finished bouquet' : 'Replay the printed pieces assembling');
+    $('assembly').dataset.active = String(active);
+    $('assembly').title = active ? 'Skip build' : 'Replay build';
+    $('assembly').setAttribute('aria-label', active ? 'Skip to the finished bouquet' : 'Replay the build');
   } });
   builderGuide.setStallRenderer(garden.previewFlower);
+  $('zoom-in').addEventListener('click', () => garden.zoom(1 / 1.2));
+  $('zoom-out').addEventListener('click', () => garden.zoom(1.2));
+  $('zoom-fit').addEventListener('click', () => garden.reset());
+  document.querySelector('.zoom-tools').hidden = false;
+  (window.requestIdleCallback || ((f) => setTimeout(f, 200)))(renderThumbs);
   $('assembly').disabled = false;
   $('assembly').addEventListener('click', () => stage.dataset.assembling === 'true' ? garden.finishAssembly() : garden.replayAssembly());
   draw({ refit: true, flag: false });
@@ -415,7 +642,9 @@ import('./garden.js').then(({ createGarden }) => {
   const cards = document.querySelector('.cards'), ask = document.querySelector('.ask');
   const frame = () => {
     const box = stage.getBoundingClientRect();
-    garden.setInsets(document.body.classList.contains('rounded') ? 76 : 52, stage.contains(ask) ? Math.max(0,box.bottom-ask.getBoundingClientRect().top) : 24);
+    // In the guided builder the colour cards live in the sheet, so only the awning's scallops cover the stage's top.
+    const top = document.body.classList.contains('guided-builder') ? document.querySelector('.awning').offsetHeight + 4 : document.body.classList.contains('rounded') ? 76 : 52;
+    garden.setInsets(top,ask.parentElement === stage ? Math.max(0,box.bottom-ask.getBoundingClientRect().top) : 24);
   };
   const watch = new ResizeObserver(frame);
   [cards, ask, stage].forEach((el) => watch.observe(el));

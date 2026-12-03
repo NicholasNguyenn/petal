@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { start, pinkRoses, VASE, HOLDER, SLIM, bodyOf, headShapes, design, stemShapes, connectorOffset, connectorPoint, LAYER, vaseFor, slimPieces } from './model.js';
+import { start, readRequest, pinkRoses, VASE, HOLDER, SLIM, bodyOf, headShapes, design, stemShapes, connectorOffset, connectorPoint, LAYER, vaseFor, slimPieces } from './model.js';
 import { segDist } from './geometry.js';
-import { settle, rememberLoose, looseKit, innerRadius, vaseContact, crown, domeNormal } from './settle.js';
+import { settle, rememberLoose, looseKit, innerRadius, vaseContact, crown, domeNormal, WARM_STEPS } from './settle.js';
 
 for (const request of ['one tulip', 'two daisies and one tulip', 'three roses and two dahlias', '12 lavender', undefined]) {
   const flowers = start(request), before = JSON.stringify(flowers), result = settle(flowers);
@@ -184,4 +184,30 @@ console.log(`ok18-rose crown (${fullPose.residual.toFixed(3)}mm,${fullPose.fille
   assert.ok(k > 0 && tallest.slice(0, k).every((h) => h.up), 'the tallest roses of the 30-rose dome face up');
   assert.ok(Math.min(...heads.map((p) => p.z)) - JAR_VASE.profile.at(-1)[1] < 60);
   console.log(`ok 30-rose crown (${pose.residual.toFixed(3)} mm, ${pose.fillers.length} fillers)`);
+}
+
+// Warm start: an edit settles from the layout on screen. A removal keeps the other flowers where they were,
+// clean and in a quarter of the passes; an add ends as clean as a full settle (warm, or by falling back to one);
+// a packed rose dome ignores the previous layout.
+{
+  const flowers = start(), shown = settle(flowers);
+  let dropped = false;
+  const fewer = flowers.filter((f) => dropped || f.species !== 'rose' || !(dropped = true));
+  const warm = settle(fewer, { previous: shown });
+  assert.equal(warm.iterations, WARM_STEPS, 'a removal settles warm');
+  assert.equal(warm.at.size, fewer.length);
+  assert.ok(warm.residual < 0.1, `warm removal residual ${warm.residual}`);
+  assert.deepEqual(settle(fewer, { previous: shown }), warm, 'the same edit settles identically');
+  for (const f of fewer) {
+    const p = warm.at.get(f.id), was = shown.at.get(f.id);
+    assert.ok(Math.hypot(p.x - was.x, p.y - was.y, p.z - was.z) < 25, `${f.species} stays near where it was`);
+    assert.ok(p.bend === 0 || (p.bend >= 45 && p.bend <= 70 && p.bend % 5 === 0), 'printable connector turn');
+    assert.ok((vaseContact(bodyOf(f, p))?.depth || 0) < 1, 'whole flower clears vase');
+  }
+  const more = readRequest('add one tulip', flowers).flowers, added = settle(more, { previous: shown });
+  assert.equal(added.at.size, more.length);
+  assert.ok(added.residual < 0.1, `warm add residual ${added.residual}`);
+  const roses = pinkRoses(12);
+  assert.deepEqual(settle(roses, { previous: settle(pinkRoses(12).slice(1)) }), settle(roses), 'a rose dome always settles from scratch');
+  console.log(`ok warm start (removal ${warm.residual.toFixed(3)} mm in ${warm.iterations} passes, add ${added.residual.toFixed(3)} mm in ${added.iterations})`);
 }

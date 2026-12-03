@@ -1,0 +1,373 @@
+{
+ "schemaVersion": 2,
+ "generatedAt": "2026-11-03T06:03:27+00:00",
+ "title": "Design System: Petal",
+ "extensions": {
+  "colorMeta": {
+   "awning": {
+    "role": "primary",
+    "displayName": "Awning Green",
+    "tonalRamp": [
+     "#dbe4e2",
+     "#abc0ba",
+     "#74968d",
+     "#3f6e62",
+     "#0f4a3b",
+     "#0b382c",
+     "#08251e",
+     "#041511"
+    ]
+   },
+   "awning-deep": {
+    "role": "primary",
+    "displayName": "Deep Awning",
+    "tonalRamp": [
+     "#dae0df",
+     "#a9b8b4",
+     "#718982",
+     "#3b5c53",
+     "#0a3328",
+     "#08261e",
+     "#051a14",
+     "#030e0b"
+    ]
+   },
+   "marigold": {
+    "role": "secondary",
+    "displayName": "Marigold",
+    "tonalRamp": [
+     "#fff9e2",
+     "#fff1bb",
+     "#ffe88e",
+     "#ffe064",
+     "#ffd83d",
+     "#bfa22e",
+     "#806c1e",
+     "#473c11"
+    ]
+   },
+   "pink": {
+    "role": "tertiary",
+    "displayName": "Market Pink",
+    "tonalRamp": [
+     "#ffebf1",
+     "#ffd1de",
+     "#ffb2c9",
+     "#ff95b5",
+     "#ff7ba2",
+     "#bf5c7a",
+     "#803e51",
+     "#47222d"
+    ]
+   },
+   "paper": {
+    "role": "neutral",
+    "displayName": "Cream Paper",
+    "tonalRamp": [
+     "#fffefc",
+     "#fffdf8",
+     "#fffcf4",
+     "#fffaf0",
+     "#fff9ec",
+     "#bfbbb1",
+     "#807c76",
+     "#474642"
+    ]
+   },
+   "paper-edge": {
+    "role": "neutral",
+    "displayName": "Paper Edge",
+    "tonalRamp": [
+     "#fcfaf6",
+     "#f8f4eb",
+     "#f3ecde",
+     "#eee5d1",
+     "#eadfc6",
+     "#b0a794",
+     "#757063",
+     "#423e37"
+    ]
+   },
+   "ink": {
+    "role": "neutral",
+    "displayName": "Ink",
+    "tonalRamp": [
+     "#dcdedd",
+     "#aeb1b0",
+     "#787e7c",
+     "#454d4a",
+     "#17211d",
+     "#111916",
+     "#0c100e",
+     "#060908"
+    ]
+   },
+   "ink-soft": {
+    "role": "neutral",
+    "displayName": "Soft Ink",
+    "tonalRamp": [
+     "#e3e5e4",
+     "#bec3c0",
+     "#949c97",
+     "#6b7670",
+     "#46544c",
+     "#343f39",
+     "#232a26",
+     "#141815"
+    ]
+   },
+   "on-green-soft": {
+    "role": "neutral",
+    "displayName": "Pale Green",
+    "tonalRamp": [
+     "#f8fbf9",
+     "#eef5f1",
+     "#e3efe8",
+     "#d9e9df",
+     "#cfe3d7",
+     "#9baaa1",
+     "#68726c",
+     "#3a403c"
+    ]
+   }
+  },
+  "typographyMeta": {
+   "display": {
+    "displayName": "Display",
+    "purpose": "The empty-bucket line on the stage."
+   },
+   "logo": {
+    "displayName": "Logo",
+    "purpose": "The Petal wordmark."
+   },
+   "headline": {
+    "displayName": "Headline",
+    "purpose": "Count and flower name on each card."
+   },
+   "title": {
+    "displayName": "Title",
+    "purpose": "The Your kit heading and burst total."
+   },
+   "numeral": {
+    "displayName": "Numeral",
+    "purpose": "Kit-row quantities, tabular."
+   },
+   "body": {
+    "displayName": "Body",
+    "purpose": "All running text, tabular figures."
+   },
+   "label": {
+    "displayName": "Label",
+    "purpose": "Card colour names, tags, flags, chips."
+   }
+  },
+  "shadows": [
+   {
+    "name": "awning-cast",
+    "value": "drop-shadow(0 2px 1px rgb(4 28 22 / .5)) drop-shadow(0 7px 7px rgb(4 28 22 / .4))",
+    "purpose": "Filter under the scalloped awning only."
+   },
+   {
+    "name": "card-lift",
+    "value": "0 3px 2px rgb(4 28 22 / .25), 0 12px 22px -8px rgb(4 28 22 / .55)",
+    "purpose": "Flower cards on the stage."
+   },
+   {
+    "name": "reply-lift",
+    "value": "0 8px 20px -8px rgb(4 28 22 / .7)",
+    "purpose": "The reply bubble."
+   },
+   {
+    "name": "bar-lift",
+    "value": "0 16px 34px -14px rgb(4 28 22 / .85)",
+    "purpose": "The request bar, highest element on the stage."
+   },
+   {
+    "name": "sheet-edge",
+    "value": "-10px 0 26px -14px rgb(4 28 22 / .7)",
+    "purpose": "Kit sheet's left edge on desktop."
+   },
+   {
+    "name": "focus-ring-bar",
+    "value": "0 0 0 3px #ffd83d",
+    "purpose": "Request bar focus, added to bar-lift."
+   }
+  ],
+  "motion": [
+   {
+    "name": "ease-out-expo",
+    "value": "cubic-bezier(.16, 1, .3, 1)",
+    "purpose": "The one easing curve."
+   },
+   {
+    "name": "settle",
+    "value": "700ms",
+    "purpose": "Cards swing into place."
+   },
+   {
+    "name": "roll",
+    "value": "450ms",
+    "purpose": "Changed quantities roll in place."
+   },
+   {
+    "name": "rise",
+    "value": "400ms",
+    "purpose": "The reply rises into view."
+   }
+  ],
+  "breakpoints": [
+   {
+    "name": "compact",
+    "value": "1080px"
+   },
+   {
+    "name": "phone",
+    "value": "780px"
+   },
+   {
+    "name": "coarse-pointer",
+    "value": "(pointer: coarse)"
+   }
+  ]
+ },
+ "components": [
+  {
+   "name": "Primary Button",
+   "kind": "button",
+   "refersTo": "button-primary",
+   "description": "Download in the header: the one marigold action on the green field.",
+   "html": "<button class=\"ds-btn-primary\" type=\"button\">Download parts list</button>",
+   "css": ".ds-btn-primary { min-height: 44px; padding: 0 18px; border: 0; border-radius: 8px; background: var(--marigold, #ffd83d); color: var(--ink, #17211d); font: 700 16px Figtree, system-ui, sans-serif; cursor: pointer; transition: background .18s; } .ds-btn-primary:hover { background: #ffe56e; } .ds-btn-primary:focus-visible { outline: 3px solid var(--marigold, #ffd83d); outline-offset: 2px; } .ds-btn-primary[disabled] { background: #5b8173; color: var(--awning-deep, #0a3328); cursor: not-allowed; }"
+  },
+  {
+   "name": "Send Button",
+   "kind": "button",
+   "refersTo": "button-send",
+   "description": "Change it, inside the cream request bar.",
+   "html": "<button class=\"ds-btn-send\" type=\"button\">Change it</button>",
+   "css": ".ds-btn-send { min-height: 44px; padding: 0 20px; border: 0; border-radius: 8px; background: var(--awning, #0f4a3b); color: var(--paper, #fff9ec); font: 700 16px Figtree, system-ui, sans-serif; cursor: pointer; transition: background .15s; } .ds-btn-send:hover { background: #17694f; } .ds-btn-send:focus-visible { outline: 3px solid var(--awning, #0f4a3b); outline-offset: 2px; }"
+  },
+  {
+   "name": "Undo Button",
+   "kind": "button",
+   "refersTo": "button-undo",
+   "description": "Quiet outlined action pinned to the bottom of the kit sheet.",
+   "html": "<button class=\"ds-btn-undo\" type=\"button\">Undo last change</button>",
+   "css": ".ds-btn-undo { min-height: 44px; padding: 0 20px; border: 1px solid var(--ink, #17211d); border-radius: 8px; background: var(--paper, #fff9ec); color: var(--ink, #17211d); font: 700 16px Figtree, system-ui, sans-serif; cursor: pointer; transition: background .15s, color .15s; } .ds-btn-undo:hover { background: var(--ink, #17211d); color: var(--paper, #fff9ec); } .ds-btn-undo:focus-visible { outline: 3px solid var(--awning, #0f4a3b); outline-offset: 2px; }"
+  },
+  {
+   "name": "Suggestion Chip",
+   "kind": "chip",
+   "refersTo": "chip-suggestion",
+   "description": "A ready-made request floating on the stage.",
+   "html": "<div style=\"background:#0f4a3b;padding:16px\"><button class=\"ds-chip\" type=\"button\">wider petals on the left daisy</button></div>",
+   "css": ".ds-chip { min-height: 36px; padding: 0 12px; border: 1px solid rgb(255 249 236 / .55); border-radius: 99px; background: rgb(10 51 40 / .78); color: var(--paper, #fff9ec); font: 500 14px Figtree, system-ui, sans-serif; cursor: pointer; transition: background .15s, color .15s; } .ds-chip:hover { background: var(--paper, #fff9ec); color: var(--ink, #17211d); } .ds-chip:focus-visible { outline: 3px solid var(--marigold, #ffd83d); outline-offset: 2px; }"
+  },
+  {
+   "name": "Request Bar",
+   "kind": "input",
+   "refersTo": "request-bar",
+   "description": "Cream bar holding the selected-flower tag, the input and Change it.",
+   "html": "<div style=\"background:#0f4a3b;padding:16px\"><form class=\"ds-request\" onsubmit=\"return false\"><span class=\"ds-tag\">Just this daisy</span><input class=\"ds-request-input\" placeholder=\"Say the change\" aria-label=\"Describe a bouquet or a change\"><button class=\"ds-request-send\" type=\"submit\">Change it</button></form></div>",
+   "css": ".ds-request { display: flex; align-items: center; gap: 8px; padding: 7px 7px 7px 12px; background: var(--paper, #fff9ec); border-radius: 12px; box-shadow: 0 16px 34px -14px rgb(4 28 22 / .85); } .ds-request:focus-within { box-shadow: 0 0 0 3px var(--marigold, #ffd83d), 0 16px 34px -14px rgb(4 28 22 / .85); } .ds-tag { padding: 6px 10px; background: var(--marigold, #ffd83d); border-radius: 6px; font: 700 14px Figtree, system-ui, sans-serif; color: var(--ink, #17211d); white-space: nowrap; } .ds-request-input { flex: 1; min-width: 0; height: 44px; border: 0; background: none; outline: 0; font: 500 17px Figtree, system-ui, sans-serif; color: var(--ink, #17211d); } .ds-request-input::placeholder { color: var(--ink-soft, #46544c); } .ds-request-send { min-height: 44px; padding: 0 20px; border: 0; border-radius: 8px; background: var(--awning, #0f4a3b); color: var(--paper, #fff9ec); font: 700 16px Figtree, system-ui, sans-serif; }"
+  },
+  {
+   "name": "Flower Card",
+   "kind": "card",
+   "refersTo": "flower-card",
+   "description": "Hand-lettered marker card per flower type, with one dot per flower to select it.",
+   "html": "<div style=\"background:#0f4a3b;padding:24px\"><div class=\"ds-card\"><div class=\"ds-card-count\">4 daisies</div><span class=\"ds-card-color\">white</span><div class=\"ds-dots\"><button class=\"ds-dot\" aria-pressed=\"true\" aria-label=\"Daisy 1\"></button><button class=\"ds-dot\" aria-label=\"Daisy 2\"></button><button class=\"ds-dot\" aria-label=\"Daisy 3\"></button></div></div></div>",
+   "css": ".ds-card { display: inline-block; min-width: 150px; padding: 10px 14px; background: var(--pink, #ff7ba2); color: var(--ink, #17211d); rotate: -2.5deg; box-shadow: 0 3px 2px rgb(4 28 22 / .25), 0 12px 22px -8px rgb(4 28 22 / .55); } .ds-card-count { font: 400 31px/1.05 'Permanent Marker', 'Segoe Print', cursive; } .ds-card-color { display: block; margin-top: 3px; font: 700 13px Figtree, system-ui, sans-serif; } .ds-dots { display: flex; gap: 3px; margin: 6px -5px -5px; } .ds-dot { width: 28px; height: 28px; padding: 0; border: 0; background: none; display: grid; place-items: center; cursor: pointer; } .ds-dot::before { content: ''; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--ink, #17211d); transition: background .15s; } .ds-dot:hover::before { background: rgb(23 33 29 / .35); } .ds-dot[aria-pressed='true']::before { background: var(--ink, #17211d); } .ds-dot:focus-visible { outline: 3px solid var(--marigold, #ffd83d); outline-offset: 2px; }"
+  },
+  {
+   "name": "Kit Row",
+   "kind": "custom",
+   "refersTo": "kit-row",
+   "description": "One part type: silhouette, name, note, quantity. Changed rows stay lit until noticed.",
+   "html": "<ul class=\"ds-parts\"><li class=\"ds-part ds-changed\"><svg viewBox=\"0 0 38 28\" width=\"38\" height=\"28\" aria-hidden=\"true\"><path d=\"M2 14C10 4 28 3 36 14C28 25 10 24 2 14Z\" fill=\"#fbf8f0\" stroke=\"#17211d\"/></svg><span class=\"ds-part-name\">Daisy petals <span class=\"ds-flag\">New</span><span class=\"ds-note\">white, 125% width</span></span><span class=\"ds-qty\">26</span></li><li class=\"ds-part\"><svg viewBox=\"0 0 38 28\" width=\"38\" height=\"28\" aria-hidden=\"true\"><path d=\"M2 14C10 4 28 3 36 14C28 25 10 24 2 14Z\" fill=\"#b81d3a\" stroke=\"#17211d\"/></svg><span class=\"ds-part-name\">Rose petals<span class=\"ds-note\">red</span></span><span class=\"ds-qty\">66</span></li></ul>",
+   "css": ".ds-parts { list-style: none; margin: 0; padding: 12px; background: var(--paper, #fff9ec); color: var(--ink, #17211d); } .ds-part { display: grid; grid-template-columns: 38px 1fr auto; align-items: center; gap: 10px; padding: 7px 6px; border-top: 1px solid var(--paper-edge, #eadfc6); border-radius: 4px; font: 600 15px Figtree, system-ui, sans-serif; font-variant-numeric: tabular-nums; transition: background .5s; } .ds-changed { background: #ffeb99; } .ds-note { margin-left: 6px; font-size: 13px; font-weight: 500; color: var(--ink-soft, #46544c); } .ds-flag { margin-left: 6px; padding: 0 5px; border-radius: 3px; background: var(--ink, #17211d); color: var(--paper, #fff9ec); font-size: 12px; font-weight: 700; } .ds-qty { font: 800 19px Figtree, system-ui, sans-serif; font-variant-numeric: tabular-nums; }"
+  },
+  {
+   "name": "Reply",
+   "kind": "custom",
+   "refersTo": "reply",
+   "description": "Petal's answer above the request bar: cream when done, pink when refused, marigold while arranging.",
+   "html": "<div style=\"background:#0f4a3b;padding:16px;display:grid;gap:8px;justify-items:center\"><p class=\"ds-reply\">Made petals wider on one daisy.</p><p class=\"ds-reply ds-no\">500 mm is outside the 50 to 110 mm range for a bloom. Try a size in that range.</p></div>",
+   "css": ".ds-reply { margin: 0; padding: 8px 14px; border-radius: 6px; background: var(--paper, #fff9ec); color: var(--ink, #17211d); font: 600 16px Figtree, system-ui, sans-serif; box-shadow: 0 8px 20px -8px rgb(4 28 22 / .7); } .ds-no { background: var(--pink, #ff7ba2); }"
+  },
+  {
+   "name": "Header with Awning",
+   "kind": "nav",
+   "refersTo": "header-awning",
+   "description": "Deep green header, marker logo, demo label, and the scalloped striped awning below it.",
+   "html": "<div><header class=\"ds-top\"><span class=\"ds-logo\">Petal</span><span class=\"ds-demo\">Demo: scripted replies, AI not connected yet</span></header><div class=\"ds-awning\"><div></div></div><div style=\"height:40px;background:#0f4a3b\"></div></div>",
+   "css": ".ds-top { display: flex; align-items: center; gap: 16px; padding: 10px 24px; background: var(--awning-deep, #0a3328); } .ds-logo { font: 400 34px/1 'Permanent Marker', 'Segoe Print', cursive; color: var(--marigold, #ffd83d); rotate: -2deg; } .ds-demo { font: 500 14px Figtree, system-ui, sans-serif; color: var(--on-green-soft, #cfe3d7); } .ds-awning { height: 44px; margin-bottom: -44px; position: relative; filter: drop-shadow(0 2px 1px rgb(4 28 22 / .5)) drop-shadow(0 7px 7px rgb(4 28 22 / .4)); } .ds-awning > div { height: 100%; background: repeating-linear-gradient(90deg, var(--paper, #fff9ec) 0 36px, var(--pink, #ff7ba2) 36px 72px); -webkit-mask: linear-gradient(#000 0 0) 0 0 / 100% 26px no-repeat, radial-gradient(18px 18px at 18px 0, #000 98%, transparent) 0 26px / 36px 18px repeat-x; mask: linear-gradient(#000 0 0) 0 0 / 100% 26px no-repeat, radial-gradient(18px 18px at 18px 0, #000 98%, transparent) 0 26px / 36px 18px repeat-x; }"
+  }
+ ],
+ "narrative": {
+  "northStar": "The Flower Market Stall",
+  "overview": "Petal is a bouquet being put together at a market stall. The ground is deep awning green. A scalloped awning with cream and pink stripes runs across the top, and blurred buckets of blooms fill the distance behind a real 3D bouquet standing in a galvanised zinc bucket. Your words come back as hand-lettered card-stock signs. The kit is a cream paper sheet pinned at the right, with an ink line drawing of every part, a count for each, and a pink price-burst holding the total.\n\nPages are colourful and full, but every working control stays plain. Abundance comes from the stall: the stripes, the card stock and the blooms. Controls do not supply it. Anything you can press or type in uses a quiet sans on paper or green. Marker lettering is reserved for signage. The layout refuses two familiar patterns: a prompt panel beside a gray viewer, as in AI generators, and the toolbars of CAD.\n\nMotion is physical and small. Cards settle with a short swing, numbers roll in place, and the reply rises into view. Nothing slides in from off-screen and nothing bounces.",
+  "keyCharacteristics": [
+   "An awning-green field with paper surfaces placed on it.",
+   "Marigold, pink and cream card stock, each card at its own slight tilt.",
+   "Marker for signage only; Figtree for everything operable.",
+   "One 1px hairline weight.",
+   "Soft, green-tinted shadows. Paper floats over the green; nothing is cut out with a hard edge.",
+   "No raster assets. The zinc spangle, the stall backdrop and the contact shadow are canvases drawn by code."
+  ],
+  "rules": [
+   {
+    "name": "The Card Stock Rule",
+    "body": "Marigold, pink and cream are paper you could hold. They are flat fills on signage, cards, tags and the burst, and they never become gradients or tints. The awning's stripes are hard stops between the same papers.",
+    "section": "colors"
+   },
+   {
+    "name": "The Green Field Rule",
+    "body": "Awning green is the ground, never a panel colour on paper. Text set directly on green is cream (#fff9ec) or pale green; ink text appears only on paper or card stock.",
+    "section": "colors"
+   },
+   {
+    "name": "The Marker Is Signage Rule",
+    "body": "Permanent Marker appears only on the logo, flower-card headings and the empty-state line. Every button, input, chip, row and status uses Figtree.",
+    "section": "typography"
+   },
+   {
+    "name": "The Tabular Rule",
+    "body": "Body text uses tabular figures, so counts that change never shift the layout.",
+    "section": "typography"
+   },
+   {
+    "name": "The Pinned Paper Rule",
+    "body": "Only paper and card stock lying over the green get a shadow, and the shadow is soft and green-tinted. Elements inside a paper surface are flat.",
+    "section": "elevation"
+   },
+   {
+    "name": "The One Hairline Rule",
+    "body": "Every border and divider is 1px. Weight comes from colour and fill, not from heavier lines.",
+    "section": "shapes"
+   },
+   {
+    "name": "The Hung Card Rule",
+    "body": "Tilt belongs to signage: cards, the logo and the burst. Controls, rows and the request bar are always level.",
+    "section": "shapes"
+   }
+  ],
+  "dos": [
+   "**Do** set the page on awning green (#0f4a3b) and place every working surface on cream paper (#fff9ec) or card stock over it.",
+   "**Do** use Permanent Marker only for the logo, flower-card headings and the empty-state line; set everything operable in Figtree.",
+   "**Do** give signage its own small tilt, within about ±2.5deg, and keep controls level.",
+   "**Do** tint every shadow with very dark green (rgb(4 28 22)) and keep it soft and blurred.",
+   "**Do** keep a changed kit row lit (#ffeb99) until it has been noticed, and roll numbers in place instead of swapping them.",
+   "**Do** say plainly what is demo data and what has been tested, in the sheet's status block and the header's demo label.",
+   "**Do** draw textures and backdrops with code at runtime (zinc spangle, stall backdrop, contact shadow); ship no raster images.",
+   "**Do** honour reduced motion: every animation and transition collapses to near-zero."
+  ],
+  "donts": [
+   "**Don't** put a prompt panel beside a gray 3D viewer, or add CAD-style toolbars; the request lives in a bar on the stage.",
+   "**Don't** set buttons, inputs, chips or rows in Permanent Marker.",
+   "**Don't** use more than one border weight; every border is the 1px hairline.",
+   "**Don't** fill paper surfaces with gradients or tints; marigold, pink and cream stay flat.",
+   "**Don't** set ink text directly on the green field."
+  ]
+ }
+}

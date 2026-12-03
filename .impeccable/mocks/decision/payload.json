@@ -1,0 +1,218 @@
+{
+ "title": "Choose Petal's look",
+ "question": "The roll assigned the Flower Market Stall. Keep it, take an alternate, or re-roll.",
+ "options": [
+  {
+   "id": "assigned",
+   "kind": "assigned",
+   "label": "Flower Market Stall",
+   "kicker": "THE ROLL",
+   "lineage": "hand-lettered flower market cards",
+   "thesis": "Your request becomes the stall's hand-lettered cards, with the bouquet as the only thing on display.",
+   "palette": [
+    "#0f4a3b",
+    "#ffd83d",
+    "#ff7ba2",
+    "#fff9ec"
+   ],
+   "materials": [
+    "marker on bright card",
+    "awning green"
+   ],
+   "viewport": "A deep green screen with the bouquet center stage and the request box beneath it. Bright marker cards show \"2 daisies\" and \"1 tulip\". A standard kit list and download button sit alongside.",
+   "risk": "The marker lettering can tip into rustic or novelty if it spreads past the count cards.",
+   "raised": [
+    {
+     "from": "challenger-splitflap",
+     "raise": "Quantities change in place, character by character, instead of the list reloading."
+    },
+    {
+     "from": "challenger-reference",
+     "raise": "One exact line weight across every rule on the screen."
+    },
+    {
+     "from": "challenger-transit",
+     "raise": "Focusing one flower keeps the others in view, never shrinking the whole bouquet."
+    },
+    {
+     "from": "challenger-laban",
+     "raise": "Shape carries meaning: each kit row shows the part's real silhouette."
+    },
+    {
+     "from": "challenger-boarding",
+     "raise": "A changed row stays lit until you've noticed it."
+    }
+   ],
+   "html": ".impeccable/mocks/decision/market.html"
+  },
+  {
+   "id": "model-pick",
+   "kind": "pick",
+   "label": "Florist's Order Ticket",
+   "kicker": "IMPECCABLE\u2019S PICK",
+   "lineage": "florist order tickets and wrapping tissue",
+   "thesis": "Designing a bouquet feels like placing an order at a florist's counter.",
+   "palette": [
+    "#f2c3cf",
+    "#b98d5e",
+    "#2f5a43",
+    "#fff7ea"
+   ],
+   "materials": [
+    "wrapping tissue",
+    "kraft ticket stock"
+   ],
+   "viewport": "A tissue-pink stage holds the bouquet. A kraft order ticket on the right takes the request, the changes and the parts list.",
+   "risk": "It's the most familiar option here, and kraft paper is a warm, expected look for anything handmade.",
+   "html": ".impeccable/mocks/decision/ticket.html"
+  },
+  {
+   "id": "challenger-roster",
+   "kind": "challenger",
+   "catalogId": "pop-culture-shelf-character-goods-catalog",
+   "label": "Character Goods Roster",
+   "verdict": "competitive",
+   "lineage": "character goods catalogs",
+   "thesis": "Each flower is a character on your roster, with a name plate and its own piece count.",
+   "palette": [
+    "#fde3ec",
+    "#fff4c9",
+    "#e8467c",
+    "#3a2340"
+   ],
+   "materials": [
+    "pastel grounds",
+    "white keylines"
+   ],
+   "viewport": "A pastel roster of flower name plates on the left, with the bouquet and a rounded request box filling the rest.",
+   "case": "The most delightful and gift-friendly option, but the roster explains the kit less clearly than a parts list.",
+   "risk": "Closest to looking childish, which could undercut the gift-worthy feel.",
+   "html": ".impeccable/mocks/decision/roster.html"
+  },
+  {
+   "id": "challenger-splitflap",
+   "kind": "challenger",
+   "catalogId": "signals-instruments-split-flap-concourse",
+   "label": "Split-Flap Board",
+   "verdict": "declined",
+   "lineage": "rail concourse boards",
+   "palette": [
+    "#111111",
+    "#ffffff",
+    "#f2a900"
+   ],
+   "materials": [
+    "painted flaps",
+    "brushed steel"
+   ],
+   "case": "Gift-makers don't see themselves in a departures board, and it hides the flowers.",
+   "kept": "Quantities change in place, character by character, instead of the list reloading."
+  },
+  {
+   "id": "challenger-reference",
+   "kind": "challenger",
+   "catalogId": "rw-centre-rail-reference-setting",
+   "label": "Centre-Rail Reference Setting",
+   "verdict": "declined",
+   "lineage": "wide-margin reference editions",
+   "palette": [
+    "#1b1a18",
+    "#b5301f",
+    "#e9e2d0"
+   ],
+   "materials": [
+    "ruled ink",
+    "bone paper"
+   ],
+   "case": "A scholarly page fights both beauty and an easy first request.",
+   "kept": "One exact line weight across every rule on the screen."
+  },
+  {
+   "id": "challenger-transit",
+   "kind": "challenger",
+   "catalogId": "wayfinding-cartography-signage-midnight-transit-diagram",
+   "label": "Midnight Transit Diagram",
+   "verdict": "declined",
+   "lineage": "enamel rail maps",
+   "palette": [
+    "#0d1b3f",
+    "#e0332b",
+    "#f2a900",
+    "#f5f5f5"
+   ],
+   "materials": [
+    "fired enamel",
+    "porcelain ticks"
+   ],
+   "case": "Assembly steps could map to it, but it reads as navigation rather than flowers.",
+   "kept": "Focusing one flower keeps the others in view, never shrinking the whole bouquet."
+  },
+  {
+   "id": "challenger-laban",
+   "kind": "challenger",
+   "catalogId": "notation-diagram-systems-labanotation",
+   "label": "Labanotation Score",
+   "verdict": "declined",
+   "lineage": "dance notation",
+   "palette": [
+    "#ffffff",
+    "#111111",
+    "#d9d9d9"
+   ],
+   "materials": [
+    "score paper",
+    "symbol blocks"
+   ],
+   "case": "Elegant, but too abstract for someone with no CAD knowledge.",
+   "kept": "Shape carries meaning: each kit row shows the part's real silhouette."
+  },
+  {
+   "id": "challenger-boarding",
+   "kind": "challenger",
+   "catalogId": "vernacular-ephemera-boarding-pass-and-gate-board",
+   "label": "Boarding Pass and Gate Board",
+   "verdict": "declined",
+   "lineage": "travel documents",
+   "palette": [
+    "#111111",
+    "#ffffff",
+    "#e8452c"
+   ],
+   "materials": [
+    "segmented pass",
+    "fixed columns"
+   ],
+   "case": "A clean kit document, but a travel world says nothing about gifts or flowers.",
+   "kept": "A changed row stays lit until you've noticed it."
+  }
+ ],
+ "reroll": {
+  "registers": [
+   "safer",
+   "bolder"
+  ]
+ },
+ "buildPath": {
+  "value": "code",
+  "toggle": false
+ },
+ "canon": true,
+ "canonCard": {
+  "kind": "canon",
+  "label": "The category standard",
+  "thesis": "A clean AI tool: prompt panel on the left, 3D viewer on the right.",
+  "palette": [
+   "#ffffff",
+   "#111827",
+   "#2563eb"
+  ],
+  "materials": [
+   "clean grid",
+   "neutral panels"
+  ],
+  "viewport": "The arrangement anyone expects from an AI generator, at full craft.",
+  "risk": "Reads as the generic AI product you said would feel wrong.",
+  "html": ".impeccable/mocks/decision/canon.html"
+ },
+ "steer": true
+}

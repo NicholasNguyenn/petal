@@ -6,6 +6,8 @@ import { downloadGift } from './portable-gift.js';
 import { COLORS, GLAZES } from './model.js';
 import { PRINTERS, palette, planPlates } from './print-planner.js';
 import { encodeGift } from './gift-data.js';
+import { GIFT_HOME } from './gift-home.js';
+import { packLayout } from './settle.js';
 import { normalizeWrap, wrapPreview } from './wraps.js';
 
 const $ = id => document.getElementById(id);
@@ -83,6 +85,15 @@ function init() {
   const selectedWrap=()=>normalizeWrap(document.querySelector('input[name="gift-wrap"]:checked')?.value);
   for(const input of document.querySelectorAll('input[name="gift-wrap"]'))input.checked=input.value===normalizeWrap(draft.wrap);
   for(const art of document.querySelectorAll('[data-wrap-art]'))art.innerHTML=wrapPreview(art.dataset.wrapArt);
+  // The light pool sits where the vase stands: the lowest solid row of the bouquet picture (its framing varies).
+  $('choose-image').addEventListener('load', ({ target: img }) => {
+    const c = document.createElement('canvas'), w = (c.width = 80), h = (c.height = Math.max(1, Math.round((80 * img.naturalHeight) / img.naturalWidth))), x = c.getContext('2d');
+    x.drawImage(img, 0, 0, w, h);
+    const a = x.getImageData(0, 0, w, h).data;
+    let foot = h;
+    while (foot > 0 && ![...Array(w).keys()].some((i) => a[((foot - 1) * w + i) * 4 + 3] > 200)) foot--;
+    img.parentElement.style.setProperty('--floor', foot ? foot / h : 0.9);
+  }, { once: true });
   for (const id of ['gift-image', 'choose-image']) {
     if (typeof bundle.preview === 'string' && bundle.preview.startsWith('data:image/png;base64,')) $(id).src = bundle.preview;
     else $(id).hidden = true;
@@ -101,11 +112,26 @@ function init() {
   async function giftLink() {
     const builder = read(sessionStorage, 'petal:builder');
     if (!Array.isArray(builder?.flowers) || !builder.flowers.length) throw new Error('Return to your bouquet and export it again to prepare its 3D surprise.');
-    const data = { v: 1, flowers: builder.flowers, loose: builder.loose, rounded: builder.rounded, to: $('gift-to').value, from: $('gift-from').value, message: $('gift-message').value, wrap: selectedWrap() };
-    const url = new URL('receive.html', location.href); url.hash = await encodeGift(data);
+    const data = { v: 1, flowers: builder.flowers, loose: builder.loose, rounded: builder.rounded, to: $('gift-to').value, from: $('gift-from').value, message: $('gift-message').value, wrap: selectedWrap(), stems: senderLayout(builder) };
+    const url = new URL('receive.html', GIFT_HOME || location.href); url.hash = await encodeGift(data);
     return url;
   }
-  if(['localhost','127.0.0.1','[::1]'].includes(location.hostname))$('copy-gift-link').textContent='Copy local preview link';
+  // The arrangement on the sender's screen, so the card shows the same one (a loose, unrounded vase bouquet;
+  // the rounded crown and pegged bouquets arrange the same everywhere, and a hand-tied one goes as the flowers).
+  function senderLayout(builder) {
+    const poses = bundle?.poses;
+    if (!builder.loose || builder.rounded || !poses || poses.handTied || !Array.isArray(poses.at)) return undefined;
+    const at = new Map(poses.at);
+    return builder.flowers.every(f => at.has(f.id)) ? packLayout(builder.flowers, { at, fillers: poses.fillers || [] }) : undefined;
+  }
+  const localLinks = ['localhost', '127.0.0.1', '[::1]'].includes(new URL(GIFT_HOME || location.href).hostname);
+  if (localLinks) $('copy-gift-link').textContent = 'Copy local preview link';
+  // Phones and some desktops can hand the link straight to a messaging app.
+  $('share-gift-link').hidden = localLinks || !navigator.share;
+  $('share-gift-link').addEventListener('click', async () => {
+    try { const url = await giftLink(); rememberCard(); await navigator.share({ title: 'A card for you', text: 'I made you a bouquet.', url: url.href }); $('gift-status').textContent = 'Gift link shared.'; }
+    catch (error) { if (error.name !== 'AbortError') $('gift-status').textContent = error.message; }
+  });
   const rememberCard = () => { try { localStorage.setItem('petal:card-draft', JSON.stringify({ to: $('gift-to').value, from: $('gift-from').value, message: $('gift-message').value, wrap: selectedWrap() })); } catch { /* The link itself carries the note. */ } };
   $('preview-surprise').addEventListener('click', async () => {
     $('preview-surprise').disabled = true;
@@ -120,7 +146,7 @@ function init() {
   $('copy-gift-link').addEventListener('click', async () => {
     try {
       const url = await giftLink(); rememberCard();
-      const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+      const local = localLinks;
       $('gift-link-label').hidden = false; $('gift-link').value = url.href;
       try { await navigator.clipboard.writeText(url.href); $('gift-status').textContent = local ? 'Local preview link copied. To send this gift now, download the gift file instead.' : 'Gift link copied. Anyone with the link can open this card.'; }
       catch { $('gift-link').focus(); $('gift-link').select(); $('gift-status').textContent = local ? 'This link works on this computer only. Download the gift file to send it to someone.' : 'Copy the selected link to share your card.'; }

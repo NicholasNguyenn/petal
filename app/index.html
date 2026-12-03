@@ -20,16 +20,31 @@
 <a class="skip-link" href="#kit-title">Skip to bouquet choices</a>
 <header class="top">
   <h1 class="logo"><svg viewBox="0 0 260 100" role="img" aria-label="Petal"><g transform="rotate(-3 130 50)"><path class="logo-string" d="M2 6C10 26 22 42 34 50M14 2C16 24 24 40 34 50"/><path class="logo-card" d="M44 10H232Q240 10 240 18V82Q240 90 232 90H44L14 62V38ZM40.5 50a6.5 6.5 0 1 0-13 0a6.5 6.5 0 1 0 13 0Z"/><circle class="logo-eyelet" cx="34" cy="50" r="9"/><text x="62" y="71">Petal</text></g></svg></h1>
-  <details id="bouquet-tools" class="bouquet-tools"><summary>Choose bouquet</summary><div class="tools-paper">
-    <h2>Pink roses</h2><div class="preset-options">
-      <button class="mode" id="pink-roses" type="button">12 roses</button><button class="mode" id="full-roses" type="button">18 roses</button>
-      <button class="mode" id="wide-roses" type="button">24 roses</button><button class="mode" id="jar-roses" type="button">30 roses</button>
-    </div>
-    <div class="file-options"><button id="save-bouquet" type="button">Save bouquet</button><button id="open-bouquet" type="button">Open bouquet</button><button id="start-over" type="button">New mixed bouquet</button></div>
-    <input id="bouquet-file" type="file" accept=".json,application/json" hidden>
-    <p id="save-state" role="status"></p>
-    <details class="request-help"><summary>Supported requests</summary><p>Choose rose, daisy, tulip, dahlia or lavender. Try “two daisies and one tulip”, “make the roses peach”, “wider petals”, or “remove this flower”. Select a bloom to change just that flower. Up to 40 flowers, with 40–110 mm blooms. Requests use built-in rules, not an AI service.</p></details>
-  </div></details>
+  <div class="toolbar">
+    <details id="bouquet-tools" class="bouquet-tools"><summary>Tools</summary><div class="tools-paper">
+      <h2>Pink roses</h2><div class="preset-options">
+        <button class="mode" id="pink-roses" type="button">12 roses</button><button class="mode" id="full-roses" type="button">18 roses</button>
+        <button class="mode" id="wide-roses" type="button">24 roses</button><button class="mode" id="jar-roses" type="button">30 roses</button>
+      </div>
+      <nav class="review-views" aria-label="Bouquet views"><p class="tools-label">View</p>
+        <button type="button" data-view="front" aria-pressed="true">Front</button>
+        <button type="button" data-view="quarter" aria-pressed="false">Three-quarter</button>
+        <button type="button" data-view="side" aria-pressed="false">Side</button>
+        <button type="button" data-view="top" aria-pressed="false">Top</button>
+        <button type="button" id="earlier-crown" hidden>Compare earlier</button>
+      </nav>
+      <div class="file-options"><button id="save-bouquet" type="button">Save bouquet</button><button id="open-bouquet" type="button">Open bouquet</button><button id="start-over" type="button">New mixed bouquet</button></div>
+      <input id="bouquet-file" type="file" accept=".json,application/json" hidden>
+      <p id="save-state" role="status"></p>
+    </div></details>
+    <details class="ready-tools" id="ready-tools"><summary aria-label="Ready-made bouquets" title="Ready-made bouquets"><svg class="ready-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="8" r="2"/><path d="M10 6c-1.4-2.6 1.4-4.2 2.6-2.2 2.6-1.2 3.8 1.8 1.6 3 1.6 2.4-.8 4.4-2.6 3.2M10 6c1.4-2.6-1.4-4.2-2.6-2.2C4.8 2.6 3.6 5.6 5.8 6.8c-1.6 2.4.8 4.4 2.6 3.2M10 10v7.5M10 14c1.6-.2 3-1.2 3.4-2.8M10 15.5c-1.4-.3-2.6-1.2-3-2.6"/></svg><svg class="chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg></summary><div class="ready-paper">
+      <div class="ready-made" id="ready-made" role="group" aria-label="Ready-made bouquets"></div>
+    </div></details>
+    <button type="button" id="assembly" class="replay" aria-label="Replay the build" title="Replay build" disabled>
+      <svg class="icon-replay" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 3.5v4h4"/></svg>
+      <svg class="icon-skip" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l7 6-7 6zM17 6v12"/></svg>
+    </button>
+  </div>
   <button class="primary" id="download" type="button" disabled>Share or print</button>
 </header>
 <div class="awning" aria-hidden="true"><div></div></div>
@@ -38,14 +53,24 @@
   <section class="stage" id="stage" aria-label="Your bouquet">
     <canvas class="backdrop" aria-hidden="true"></canvas>
     <div class="scene"></div><p id="preview-loading" class="preview-loading" role="status">Loading preview…</p>
-    <details class="view-tools"><summary>Views &amp; build</summary><nav class="review-views" aria-label="Bouquet views">
-      <button type="button" data-view="front" aria-pressed="true">Front</button>
-      <button type="button" data-view="quarter" aria-pressed="false">Three-quarter</button>
-      <button type="button" data-view="side" aria-pressed="false">Side</button>
-      <button type="button" data-view="top" aria-pressed="false">Top</button>
-      <button type="button" id="earlier-crown" hidden>Compare earlier</button>
-      <button type="button" id="assembly" disabled>Replay build</button>
-    </nav></details>
+    <div class="zoom-tools" role="group" aria-label="Zoom" hidden>
+      <button type="button" id="zoom-in" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg></button>
+      <button type="button" id="zoom-out" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10"/></svg></button>
+      <button type="button" id="zoom-fit" aria-label="Fit the whole bouquet" title="Fit"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></svg></button>
+    </div>
+    <div class="flower-tag" id="flower-tag" role="group" aria-labelledby="tag-name" hidden>
+      <span class="tag-eye" id="tag-eye" aria-hidden="true"></span>
+      <div class="tag-head"><p class="tag-name"><span id="tag-name"></span><small>Changes apply to this flower only</small></p>
+        <button type="button" id="tag-close" aria-label="Stop changing just this flower"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+      </div>
+      <section class="plate" id="plate" aria-label="Printed pieces of this flower">
+        <canvas id="plate-canvas" aria-hidden="true"></canvas>
+        <svg class="plate-lines" id="plate-lines" aria-hidden="true"></svg>
+        <ol class="plate-labels" id="plate-labels"></ol>
+      </section>
+      <p class="plate-detail" id="plate-detail" role="status"></p>
+      <div class="tag-controls" id="tag-controls"></div>
+    </div>
     <div class="bloom" id="bloom" role="progressbar" aria-label="Settling the bouquet" aria-valuemin="0" aria-valuemax="100" hidden>
       <svg viewBox="-60 -60 120 120" aria-hidden="true"><g id="bloom-petals"></g><circle class="bloom-heart" r="11"></circle></svg>
       <p><span id="bloom-phase">Placing the stems</span> <span class="bloom-pct" id="bloom-pct">0%</span></p>
@@ -72,6 +97,7 @@
         <input id="say" name="say" maxlength="500" required autocomplete="off" spellcheck="true" placeholder="Describe a bouquet or a change">
         <button class="send" id="send" type="submit">Change it</button>
       </form>
+      <details class="request-help"><summary>What can I type?</summary><p>Try “add two tulips”, “make the roses peach” or “bigger roses”. Click a bloom first to change only that flower, for example “wider petals” or “remove this flower”. A full list such as “two daisies and one tulip” starts a new bouquet. Roses, daisies, tulips, dahlias and lavender; up to 40 flowers, with 40–110 mm blooms. Built-in rules, no AI service.</p></details>
     </div>
   </section>
 

@@ -12,8 +12,24 @@ export function normalizeGift(data) {
     ids.add(f.id);
     return { id: f.id, species: f.species, color: f.color, stage: f.stage, form: f.form, width: f.width, mm: f.species === 'lavender' ? null : f.mm };
   });
-  const loose = data.loose === true;
-  return { v: 1, wrap: normalizeWrap(data.wrap), to: text(data.to, 60), from: text(data.from, 60), message: text(data.message, 400), flowers, loose, rounded: loose && data.rounded === true && canRound(flowers) };
+  const loose = data.loose === true, rounded = loose && data.rounded === true && canRound(flowers);
+  const stems = loose && !rounded ? normalizeStems(data.stems, flowers.length) : null;
+  return { v: 1, wrap: normalizeWrap(data.wrap), to: text(data.to, 60), from: text(data.from, 60), message: text(data.message, 400), flowers, loose, rounded, ...(stems && { stems }) };
+}
+
+// The sender's loose arrangement (settle.js packLayout): one pose per flower, then up to 6 fillers. Anything
+// out of range drops it, and the card arranges the flowers itself, as links without one do.
+const TURNS = [0, 45, 50, 55, 60, 65, 70];
+function stemPose(q) {
+  if (!Array.isArray(q) || (q.length !== 6 && q.length !== 9) || !q.every(Number.isFinite)) return false;
+  const [x, y, sx, sy, length, turn, ...aim] = q;
+  return Math.hypot(x, y) <= 60 && Math.hypot(sx, sy) <= 0.5 && length >= 30 && length <= 330 && TURNS.includes(turn) && aim.every((v) => Math.abs(v) <= 1);
+}
+function normalizeStems(stems, count) {
+  if (!stems || !Array.isArray(stems.s) || stems.s.length !== count || !stems.s.every(stemPose)) return null;
+  const fillers = Array.isArray(stems.f) ? stems.f : [];
+  if (fillers.length > 6 || !fillers.every((q) => Array.isArray(q) && ['sprig', 'foliage'].includes(q[0]) && stemPose(q.slice(1)))) return null;
+  return { s: stems.s.map((q) => [...q]), f: fillers.map((q) => [...q]) };
 }
 
 async function limitedBytes(stream) {

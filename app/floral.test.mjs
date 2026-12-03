@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {LAVENDER,lavenderFlorets,DAISY_CENTER,stemShapes,design} from './model.js';
+import {LAVENDER,lavenderFlorets,DAISY_CENTER,stemShapes,design,petalCup} from './model.js';
 import {segDist} from './geometry.js';
 const scad=readFileSync(new URL('../scad/parts.scad',import.meta.url),'utf8');
 for(const [key,value]of Object.entries(LAVENDER)){
@@ -10,9 +10,10 @@ for(const [key,value]of Object.entries(LAVENDER)){
 for(const [key,name]of [['diameter','D'],['height','H'],['foot','FOOT'],['roofD','ROOF_D']])assert.equal(Number(scad.match(new RegExp(`^DAISY_${name} = ([0-9.]+);`,'m'))[1]),DAISY_CENTER[key]);
 for(const length of [60,165,240,300])for(const bend of [0,20,35]){
  const p={thin:true,loose:true,len:length,length,bend,dir:{x:0,y:0,z:1},out:{x:1,y:0,z:0},socket:{x:0,y:0,z:0}},shapes=stemShapes(p,false,'lavender').shapes,b=bend*Math.PI/180;
- const buds=lavenderFlorets(length);assert.equal(buds.length,LAVENDER.nodes*3+1);
+ const buds=lavenderFlorets(length),H=LAVENDER.thick+LAVENDER.sink;assert.equal(buds.length,LAVENDER.nodes*5+2);
  assert.ok(Math.max(...buds.slice(0,3).map(q=>Math.abs(q.x)+q.rx))>Math.max(...buds.slice(-4).map(q=>Math.abs(q.x)+q.rx)),'spike tapers');
- for(const q of buds)for(const [depth,scale]of [[0,1],[LAVENDER.thick,LAVENDER.topScale]])for(let k=0;k<20;k++){
+ // Each floret is an ellipsoid cap centred sink below the bed: sample its rim at the bed, half height and near the peak.
+ for(const q of buds)for(const depth of [0,LAVENDER.thick/2,LAVENDER.thick*.9])for(let k=0,scale=Math.sqrt(1-((depth+LAVENDER.sink)/H)**2);k<20;k++){
   const a=k*Math.PI/10,turn=q.angle*Math.PI/180,dx=q.rx*Math.cos(a)*scale,dz=q.ry*Math.sin(a)*scale;
   const across=q.x+dx*Math.cos(turn)-dz*Math.sin(turn),along=dx*Math.sin(turn)+dz*Math.cos(turn),arc=b*q.s/length;
   const x=(b?length/b*(1-Math.cos(arc)):0)+across*Math.cos(arc)+along*Math.sin(arc),z=(b?length/b*Math.sin(arc):q.s)-across*Math.sin(arc)+along*Math.cos(arc),point=[x,-depth,z];
@@ -26,10 +27,13 @@ for(const stage of ['open','half','bud'])for(const mm of [40,55,110]){
 }
 console.log('Floral profiles: print constants, tapered whorls, curved-stem collision containment and supported daisy cupping pass.');
 
-for(const stage of ['half','bud'])for(const form of [0,2]){
- const head=mm=>design({species:'tulip',stage,form,width:1,mm}).find(p=>p.role==='bloom');
- assert.ok(head(110).tiers.every((t,i)=>t.petal.curl<head(45).tiers[i].petal.curl),'large closed cups ease their inward curl');
- assert.equal(head(110).core[2][0],11,'large tulip roots have an inner shoulder');
+// Tulip: both rings stand on the bed on broad roots that lie flat before they cup (their end faces would otherwise
+// lift into an overhang), and the small core stays inside them instead of showing as a collar.
+for(const stage of ['open','half','bud'])for(const form of [0,2])for(const mm of [45,110]){
+ const head=design({species:'tulip',stage,form,width:1,mm}).find(p=>p.role==='bloom');
+ assert.ok(head.tiers.every(t=>t.h===0&&t.petal.root>0),'tulip petals stand on the bed with broad roots');
+ assert.ok(head.tiers.every(t=>petalCup(t.petal,0)===0&&Math.abs(petalCup(t.petal,.3)-t.petal.cup)<1e-12),'broad roots lie flat, then cup');
+ assert.ok(head.core.every(([r])=>r<=6.6),'the tulip core stays inside its petal roots');
 }
 
 const roofTop=6.39+(5.6-DAISY_CENTER.roofD)/2+.01;
@@ -42,17 +46,17 @@ globalThis.matchMedia=()=>({matches:true});
 const {buildFlower}=await import('./garden.js');
 const pose={x:0,y:0,z:183,socket:{x:0,y:0,z:0},dir:{x:0,y:0,z:1},out:{x:1,y:0,z:0},bend:0,loose:true,thin:true,len:180,length:180};
 const spike=buildFlower({id:1,species:'lavender',color:'lavender'},pose,0);spike.updateMatrixWorld(true);
-const meshes=[];spike.traverse(o=>{if(o.geometry?.parameters?.radiusTop===LAVENDER.topScale)meshes.push(o);});
+const cap=Math.acos(LAVENDER.sink/(LAVENDER.thick+LAVENDER.sink)),meshes=[];spike.traverse(o=>{if(o.geometry?.parameters?.thetaLength===cap)meshes.push(o);});
 const florets=lavenderFlorets(180);assert.equal(meshes.length,florets.length);
 for(let i=0;i<meshes.length;i++){
  const m=meshes[i],q=florets[i],position=m.geometry.attributes.position,values=[[],[]],a=-q.angle*Math.PI/180;
  for(let j=0;j<position.count;j++){
   const point=m.position.clone().set(position.getX(j),position.getY(j),position.getZ(j)).applyMatrix4(m.matrixWorld);
   const dx=point.x-q.x,dz=point.z-q.s,r=Math.hypot((dx*Math.cos(a)-dz*Math.sin(a))/q.rx,(dx*Math.sin(a)+dz*Math.cos(a))/q.ry);
-  if(Math.abs(point.y)<1e-6)values[0].push(r);if(Math.abs(point.y+LAVENDER.thick)<1e-6)values[1].push(r);
+  values[0].push(r);values[1].push(point.y);
  }
- assert.ok(Math.abs(Math.max(...values[0])-1)<1e-6,'printed floret has its wide face on the bed');
- assert.ok(Math.abs(Math.max(...values[1])-LAVENDER.topScale)<1e-6,'preview and print share the narrow raised face');
+ assert.ok(Math.max(...values[0])<=1+1e-6,'domed floret stays inside its printed footprint');
+ assert.ok(Math.abs(Math.max(...values[1]))<1e-5&&Math.abs(Math.min(...values[1])+LAVENDER.thick)<1e-5,'dome rises from the bed to the printed thickness');
 }
 const daisy=buildFlower({id:2,species:'daisy',stage:'open',width:1,mm:55,form:0,color:'white'},{...pose,thin:false,slim:true,collarLeaf:0,collarLeafZ:120},0);
 let ray;daisy.traverse(o=>{if(!ray&&o.userData.petal)ray=o;});

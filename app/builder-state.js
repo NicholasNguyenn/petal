@@ -1,4 +1,24 @@
 import { normalizeGift } from './gift-data.js';
+import { GLAZES, VASE } from './model.js';
+import { VASE_SHAPES, designedShape, shapeVase } from './vase-shapes.js';
+// The vase someone picked: a body shape (vase-shapes.js), a glaze and/or ribbed or smooth sides. Unset keeps the vase as designed (crowns
+// stand in a smooth slate vase, mixed bouquets in a ribbed cream one). Only the outside changes, since ribs only
+// bulge outward, so solved layouts still hold.
+export function normalizeVaseStyle(v) {
+  const out = {};
+  if (typeof v?.glaze === 'string' && Object.hasOwn(GLAZES, v.glaze)) out.glaze = v.glaze;
+  if (typeof v?.ribbed === 'boolean') out.ribbed = v.ribbed;
+  if (VASE_SHAPES.includes(v?.shape)) out.shape = v.shape;
+  return out;
+}
+export function styledVase(vase, style) {
+  const s = normalizeVaseStyle(style), out = { ...vase };
+  if (s.shape && s.shape !== designedShape(vase)) out.profile = shapeVase(vase, s.shape)?.profile || vase.profile;
+  if (s.glaze) out.color = s.glaze;
+  if (s.ribbed === false) { out.flutes = 0; out.fluteDepth = 0; }
+  if (s.ribbed === true && !(vase.flutes > 0)) { out.flutes = VASE.flutes; out.fluteDepth = VASE.fluteDepth; }
+  return out;
+}
 export const normalizePresentation=value=>value==='bouquet'?'bouquet':'vase';
 export function presentationKit(kit,presentation){
   if(normalizePresentation(presentation)==='vase')return kit;
@@ -10,7 +30,7 @@ export function normalizeBuilder(data) {
   if (!data || !Array.isArray(data.flowers)) throw new Error('Choose a Petal bouquet file.');
   const gift = data.flowers.length ? normalizeGift({ ...data, v: 1, loose: true }) : { flowers: [], loose: true, rounded: false };
   const text = (value, max) => typeof value === 'string' ? value.slice(0, max) : '';
-  return { flowers: gift.flowers, loose: true, presentation: normalizePresentation(data.presentation), rounded: gift.rounded, earlier: data.earlier === true,
+  return { flowers: gift.flowers, loose: true, presentation: normalizePresentation(data.presentation), vase: normalizeVaseStyle(data.vase), rounded: gift.rounded, earlier: data.earlier === true,
     said: text(data.said, 500), changes: Array.isArray(data.changes) ? data.changes.slice(-40).map(t => text(t, 500)) : [] };
 }
 export function encodeBuilder(data) { return JSON.stringify({ kind: 'petal-bouquet', version: 1, ...normalizeBuilder(data) }, null, 2); }

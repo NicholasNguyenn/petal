@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Petal · flower studio</title>
+<!-- Dev tool: close-up renders of single flowers from the real recipes (model.js design() through garden.js).
+     /studio.html?f=tulip:open,tulip:half,tulip:bud&el=25&az=30
+     item = species[:stage[:form[:color[:mm[:width]]]]]; view=head (default) or full; cols=n; size=px per cell -->
+<script type="importmap">
+{"imports":{
+  "three":"./vendor/three.module.js",
+  "three/addons/":"./vendor/addons/"
+}}
+</script>
+<style>
+  html,body{margin:0;background:#e3eadf;font:600 13px/1.3 Figtree,system-ui,sans-serif;color:#17211d}
+  #grid{position:relative}
+  canvas{display:block}
+  .label{position:absolute;padding:4px 8px;background:#fff9ecdd;border-radius:6px}
+</style>
+</head>
+<body>
+<div id="grid"><canvas id="c"></canvas></div>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { buildFlower } from './garden.js';
+import { SPECIES } from './model.js';
+
+const q = new URLSearchParams(location.search);
+const list = (q.get('f') || 'tulip:open,tulip:half,tulip:bud,lavender').split(',');
+const items = list.map((s, i) => {
+  const [species, stage = 'open', form = '0', color, mm, width] = s.split(':');
+  const sp = SPECIES[species];
+  return { id: i + 1, species, stage, form: +form, color: color || sp.color, mm: mm ? +mm : sp.bloomMm, width: width ? +width : 1 };
+});
+const view = q.get('view') || 'head', size = +(q.get('size') || 360), cols = +(q.get('cols') || Math.min(items.length, 4));
+const az = (+(q.get('az') ?? 30)) * Math.PI / 180, el = (+(q.get('el') ?? 22)) * Math.PI / 180;
+const rows = Math.ceil(items.length / cols);
+
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(cols * size, rows * size);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.92;
+renderer.setScissorTest(true);
+renderer.setClearColor('#e3eadf');
+
+const scene = new THREE.Scene();
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(renderer), 0.04).texture;
+scene.add(new THREE.HemisphereLight('#f6faf1', '#a9b9a2', 0.75));
+const key = new THREE.DirectionalLight('#fff7ea', 1.25);
+key.position.set(110, 520, 190);
+scene.add(key);
+
+const pose = (lav) => ({ x: 0, y: 0, z: 183, socket: { x: 0, y: 0, z: 0 }, dir: { x: 0, y: 0, z: 1 }, out: { x: 1, y: 0, z: 0 }, bend: 0, kink: 0,
+  loose: true, slim: !lav, thin: lav, length: 180, len: 180, collarLeaf: 0, collarLeafZ: 120 });
+
+const cells = items.map((f, i) => {
+  const holder = new THREE.Group(); holder.rotation.x = -Math.PI / 2; holder.visible = false; scene.add(holder);
+  const lav = !SPECIES[f.species].bloomMm;
+  const flower = buildFlower(f, pose(lav), i); holder.add(flower);
+  holder.updateMatrixWorld(true);
+  const box = new THREE.Box3();
+  if (view === 'full') box.setFromObject(flower);
+  else if (flower.userData.head) box.setFromObject(flower.userData.head);
+  else { box.setFromObject(flower); box.min.y = box.max.y - 80; }
+  const c = box.getCenter(new THREE.Vector3()), r = box.getSize(new THREE.Vector3()).length() / 2;
+  const cam = new THREE.OrthographicCamera(-r, r, r, -r, 1, 4000);
+  cam.position.copy(c).add(new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).multiplyScalar(1500));
+  cam.lookAt(c); cam.updateProjectionMatrix();
+  const label = document.createElement('div'); label.className = 'label';
+  label.textContent = `${f.species} ${f.stage}${f.form ? ' form ' + f.form : ''} · ${f.mm ?? ''}${f.mm ? ' mm' : ''} · ${f.color}`;
+  label.style.left = `${(i % cols) * size + 8}px`; label.style.top = `${Math.floor(i / cols) * size + 8}px`;
+  document.getElementById('grid').append(label);
+  return { holder, cam };
+});
+
+cells.forEach(({ holder, cam }, i) => {
+  const x = (i % cols) * size, y = (rows - 1 - Math.floor(i / cols)) * size;
+  cells.forEach((c) => (c.holder.visible = false)); holder.visible = true;
+  renderer.setViewport(x, y, size, size); renderer.setScissor(x, y, size, size);
+  renderer.render(scene, cam);
+});
+document.body.dataset.ready = '1';
+</script>
+</body>
+</html>

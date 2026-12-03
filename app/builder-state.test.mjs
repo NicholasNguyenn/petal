@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { start, naturalRoses } from './model.js';
-import { normalizeBuilder, encodeBuilder, decodeBuilder, presentationKit, normalizePresentation, needsLooseKit } from './builder-state.js';
+import { normalizeBuilder, encodeBuilder, decodeBuilder, presentationKit, normalizePresentation, needsLooseKit, normalizeVaseStyle, styledVase } from './builder-state.js';
 for (const flowers of [[], start(), naturalRoses()]) {
   const state = { flowers, loose: true, rounded: true, said: 'Zoë 🌷', changes: ['make the roses peach'] };
   assert.deepEqual(decodeBuilder(encodeBuilder(state)), normalizeBuilder(state));
@@ -23,3 +23,13 @@ assert.equal(needsLooseKit({rows:kit.rows}),true,'old kits without a mode must b
 for(const piece of ['insert','bucket','foot'])assert.equal(needsLooseKit({mode:'loose',rows:[{geometry:{piece}}]}),true);
 assert.equal(needsLooseKit({mode:'loose',rows:kit.rows}),false);
 assert.equal(needsLooseKit({mode:'loose',rows:bare.rows}),false);
+// Vase finish: only known glazes and a boolean ribbed survive; unset keeps the designed vase.
+assert.deepEqual(normalizeVaseStyle({glaze:'sage',ribbed:false,extra:1}),{glaze:'sage',ribbed:false});
+assert.deepEqual(normalizeVaseStyle({glaze:'red',ribbed:'yes'}),{},'flower colours are not glazes');
+assert.deepEqual(decodeBuilder(encodeBuilder({...legacy,vase:{glaze:'blush'}})).vase,{glaze:'blush'});
+assert.deepEqual(normalizeBuilder(legacy).vase,{},'older files keep the designed vase');
+const designed={profile:[[45,0],[18,105]],wall:.8,floor:4,flutes:24,fluteDepth:.03};
+assert.deepEqual(styledVase(designed,{}),designed);
+const smooth=styledVase(designed,{glaze:'slate',ribbed:false});assert.equal(smooth.color,'slate');assert.equal(smooth.flutes,0);assert.deepEqual(smooth.profile,designed.profile,'only the outside changes');
+assert.equal(styledVase({...designed,flutes:0},{ribbed:true}).flutes,24,'ribbing a smooth crown vase uses the standard ribs');
+assert.equal(designed.flutes,24,'styling does not mutate the designed vase');

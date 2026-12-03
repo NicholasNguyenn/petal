@@ -4,12 +4,14 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
-import { COLORS, SPECIES, HOLDER, VASE, vaseFor, SLIM, LAYER, FILLER, THIN, SPRIG, LAVENDER, lavenderFlorets, DAISY_CENTER, KINK, arrange, design, petalPoint, stemPieces, slimPieces, connectorPoint, connectorOffset, stemPlan, vaseFlutes, fluted, GLAZES } from './model.js';
+import { COLORS, SPECIES, HOLDER, VASE, vaseFor, SLIM, LAYER, FILLER, THIN, SPRIG, LAVENDER, lavenderFlorets, DAISY_CENTER, KINK, arrange, design, centerSize, petalPoint, petalCup, stemPieces, slimPieces, connectorPoint, connectorOffset, stemPlan, vaseFlutes, fluted, GLAZES } from './model.js';
 
 import { landing, stemTiming, pieceTiming } from './assembly.js';
 
-// Tag physical printed units, rather than each mesh used to draw them.
-const printed = object => { object.userData.printed = true; return object; };
+// Tag physical printed units, rather than each mesh used to draw them, with the name and size the specimen
+// plate shows for them (the same wording as the printed parts list).
+const printed = (object, part) => { object.userData.printed = true; if (part) object.userData.part = part; return object; };
+const cap = (t) => t[0].toUpperCase() + t.slice(1);
 
 const TAU = Math.PI * 2, deg = (d) => (d * Math.PI) / 180;
 const FLOOR = -63;
@@ -30,6 +32,30 @@ function plastic(color, roughness = 0.52) {
   return mats.get(k);
 }
 
+// Printed PLA rather than glazed porcelain: matte, with faint layer lines (drawn coarser than a real 0.2 mm layer,
+// one ring per LAYER_MM, so they read at bouquet scale; mipmaps keep them from shimmering when far away).
+const LAYER_MM = 1.2;
+let layerMap = null;
+function layers() {
+  if (layerMap) return layerMap;
+  const c = document.createElement('canvas');
+  c.width = 4; c.height = 16;
+  const x = c.getContext('2d'), ring = x.createLinearGradient(0, 0, 0, 16);
+  ring.addColorStop(0, '#000'); ring.addColorStop(0.18, '#fff'); ring.addColorStop(0.82, '#fff'); ring.addColorStop(1, '#000');
+  x.fillStyle = ring; x.fillRect(0, 0, 4, 16);
+  layerMap = new THREE.CanvasTexture(c);
+  layerMap.wrapS = layerMap.wrapT = THREE.RepeatWrapping;
+  return layerMap;
+}
+const mattes = new Map();
+function printedMatte(color) {
+  if (!mattes.has(color)) mattes.set(color, new THREE.MeshPhysicalMaterial({
+    color, roughness: 0.66, metalness: 0, envMapIntensity: 0.55, sheen: 0.25, sheenRoughness: 0.8, sheenColor: '#ffffff',
+    bumpMap: layers(), bumpScale: 0.12, emissive: color, emissiveIntensity: 0.05, side: THREE.DoubleSide,
+  }));
+  return mattes.get(color);
+}
+
 const geos = new Map();
 function petalGeo(p, floor) {
   const k = JSON.stringify([p,floor]);
@@ -37,7 +63,7 @@ function petalGeo(p, floor) {
   const nu = 26, nv = 12, pos = [], idx = [];
   for (const under of [false, true]) for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) {
     const u=i/nu,v=j/nv*2-1,point=petalPoint(p,u,v,under);
-    if(floor!==undefined)point[2]=under?floor:floor+p.thick+p.cup*v*v*petalPoint(p,u,1)[1]+p.curl*p.len*u*u;
+    if(floor!==undefined)point[2]=under?floor:floor+p.thick+petalCup(p,u)*v*v*petalPoint(p,u,1)[1]+p.curl*p.len*u*u;
     pos.push(...point);
   }
   const n = (nu + 1) * (nv + 1), id = (i, j, under) => i * (nv + 1) + j + (under ? n : 0);
@@ -65,19 +91,24 @@ function petalGeo(p, floor) {
 const sphere = new THREE.SphereGeometry(1, 28, 20);
 const shadow = (m) => { m.castShadow = true; m.receiveShadow = true; return m; };
 
-// The printed center: a raised dome on a flat foot, with bed-supported pollen nubs.
-function daisyEye() {
-  const g=new THREE.Group(),gold=plastic(COLORS.yellow);
+// The printed center: a raised dome on a flat foot, with bed-supported pollen nubs (parts.scad center()). A sized
+// center (model.js centerSize) scales its seed rings; ring widens the foot under a ring of stamen nubs.
+function daisyEye({ d, h, ring } = centerSize({}), color = COLORS.yellow) {
+  const g=new THREE.Group(),gold=plastic(color),foot=DAISY_CENTER.foot,k=d/DAISY_CENTER.diameter;
   const domeGeo=geos.get('daisy-dome')||new THREE.SphereGeometry(1,32,16,0,TAU,0,Math.PI/2).rotateX(Math.PI/2);geos.set('daisy-dome',domeGeo);
   const dome=shadow(new THREE.Mesh(domeGeo,gold));
-  dome.scale.set(DAISY_CENTER.diameter/2,DAISY_CENTER.diameter/2,DAISY_CENTER.height);dome.position.z=DAISY_CENTER.foot;g.add(dome);
-  const footGeo=geos.get('daisy-foot')||new THREE.CylinderGeometry(DAISY_CENTER.diameter/2,DAISY_CENTER.diameter/2,DAISY_CENTER.foot,48).rotateX(Math.PI/2);geos.set('daisy-foot',footGeo);
-  const foot=shadow(new THREE.Mesh(footGeo,gold));foot.position.z=DAISY_CENTER.foot/2;g.add(foot);
-  // Same raised seed rings and frustum nubs as parts.scad center().
+  dome.scale.set(d/2,d/2,h);dome.position.z=foot;g.add(dome);
+  const footGeo=geos.get('daisy-foot')||new THREE.CylinderGeometry(1,1,1,48).rotateX(Math.PI/2);geos.set('daisy-foot',footGeo);
+  const base=shadow(new THREE.Mesh(footGeo,gold));base.scale.set(d/2+ring,d/2+ring,foot);base.position.z=foot/2;g.add(base);
   const nubGeo=geos.get('daisy-nub')||new THREE.CylinderGeometry(.65,.95,1,10).rotateX(Math.PI/2);geos.set('daisy-nub',nubGeo);
-  for(const [r,n]of [[0,1],[2.6,6],[5.1,11],[7.2,15]])for(let i=0;i<n;i++){
-    const a=deg(i*360/n+r*9),nub=shadow(new THREE.Mesh(nubGeo,gold)),h=DAISY_CENTER.height*Math.sqrt(1-(r/(DAISY_CENTER.diameter/2))**2)+.6;nub.scale.z=h;nub.position.set(r*Math.cos(a),r*Math.sin(a),DAISY_CENTER.foot+h/2);g.add(nub);
+  for(const [r0,n0]of [[0,1],[2.6,6],[5.1,11],[7.2,15]]){
+    const r=r0*k,n=Math.max(1,Math.round(n0*k));
+    for(let i=0;i<n;i++){
+      const a=deg(i*360/n+r*9),nub=shadow(new THREE.Mesh(nubGeo,gold)),z=h*Math.sqrt(Math.max(0,1-(r/(d/2))**2))+.6;nub.scale.z=z;nub.position.set(r*Math.cos(a),r*Math.sin(a),foot+z/2);g.add(nub);
+    }
   }
+  const stamenGeo=geos.get('stamen')||new THREE.CylinderGeometry(.45,.75,2.2,10).rotateX(Math.PI/2);geos.set('stamen',stamenGeo);
+  if(ring)for(let i=0;i<18;i++){const a=deg(i*20),m=shadow(new THREE.Mesh(stamenGeo,gold));m.position.set((d/2+ring/2)*Math.cos(a),(d/2+ring/2)*Math.sin(a),foot+1.1);g.add(m);}
   return g;
 }
 
@@ -86,9 +117,9 @@ function bloom(f) {
   const g = new THREE.Group();
   for (const piece of design(f)) {
     if (piece.piece === 'center') {
-      const eye = daisyEye();
+      const size = centerSize(piece), eye = daisyEye(size, COLORS[piece.color]);
       eye.position.z = piece.z;
-      g.add(printed(eye));
+      g.add(printed(eye, { name: `${cap(f.species)} center`, detail: `${size.d} mm across, ${piece.color}` }));
     }
     if (!piece.tiers) continue;
     const layer = new THREE.Group();
@@ -111,7 +142,8 @@ function bloom(f) {
         layer.add(holder);
       }
     }
-    g.add(printed(layer));
+    g.add(printed(layer, piece.role === 'sepals' ? { name: 'Sepal star', detail: `${piece.tiers.reduce((n, t) => n + t.n, 0)} points, ${piece.color}` }
+      : { name: `${cap(f.species)} head`, detail: `${f.mm} mm ${f.stage === 'bud' ? 'bud' : f.stage === 'half' ? 'half-open bloom' : 'open bloom'}, ${f.color}` }));
   }
   return g;
 }
@@ -169,21 +201,21 @@ function buildStem(at, leaves, index) {
     if (at.slim) {
       // parent: the group the next piece goes in; base: where along the stem that group starts. A bent stem's
       // pieces after the first go in a group turned by the bend, past the bent piece (model.js stemFrame()).
-      let z = 0, parent = stem, base = 0;
+      let z = 0, parent = stem, base = 0, shafts = 0;
       const R = SLIM.collarD / 2;
       for (const piece of stemPlan(at)) {
         if(piece.piece === 'stem') {
           const len=piece.length,r=SLIM.shaftD/2,profile=[[0,0],[R,0],[R,SLIM.socketH],[r,SLIM.socketH+SLIM.shoulder],[r,len-SLIM.topH-SLIM.shoulder],[R,len-SLIM.topH],[R,len],[0,len]];
           const geo=new THREE.LatheGeometry(profile.map(([r,h])=>new THREE.Vector2(r,h)),24).rotateX(Math.PI/2),m=shadow(new THREE.Mesh(geo,plastic(GREEN,.5)));
-          m.position.z=piece.start-base;m.userData.disposable=true;parent.add(printed(m));
+          m.position.z=piece.start-base;m.userData.disposable=true;parent.add(printed(m,{name:shafts++?'Stem extension':'Bottom stem',detail:`${Math.round(len)} mm, green`}));
         } else if(piece.piece === 'leaf') {
           const leaf=new THREE.Group();leaf.position.z=piece.start-base;leaf.rotation.z=deg(at.collarLeaf);
-          for(const geo of [jointBlade,jointRing])leaf.add(shadow(new THREE.Mesh(geo,plastic(LEAF))));parent.add(printed(leaf));
+          for(const geo of [jointBlade,jointRing])leaf.add(shadow(new THREE.Mesh(geo,plastic(LEAF))));parent.add(printed(leaf,{name:'Leaf ring',detail:'clips round the stem, green'}));
         } else if(piece.piece === 'bend') {
           const k=deg(piece.angle),rr=KINK.arc/k;
           const arc=new THREE.CatmullRomCurve3(Array.from({length:13},(_,j)=>{const a=k*j/12;return new THREE.Vector3(rr*(1-Math.cos(a)),0,piece.start-base+KINK.straight+rr*Math.sin(a));}));
           const straight=new THREE.CylinderGeometry(R,R,KINK.straight,20).rotateX(Math.PI/2).translate(0,0,piece.start-base+KINK.straight/2);
-          const unit=printed(new THREE.Group());
+          const unit=printed(new THREE.Group(),{name:'Bent stem piece',detail:`${piece.angle}° bend, green`});
           for(const geo of [straight,new THREE.TubeGeometry(arc,16,R,16)]){const m=shadow(new THREE.Mesh(geo,plastic(GREEN,.5)));m.userData.disposable=true;unit.add(m);}
           parent.add(unit);
           const upper=new THREE.Group();upper.position.set(rr*(1-Math.cos(k)),0,piece.start-base+KINK.straight+rr*Math.sin(k));upper.rotation.y=k;parent.add(upper);parent=upper;base=piece.end;
@@ -192,12 +224,12 @@ function buildStem(at, leaves, index) {
       }
       if (at.bend) {
         const joint = shadow(new THREE.Mesh(connectorGeo(at.bend), plastic(GREEN, 0.5)));
-        joint.position.z = z - base; parent.add(printed(joint));
+        joint.position.z = z - base; parent.add(printed(joint, { name: 'Angled connector', detail: `${at.bend}° turn, green` }));
       }
     } else {
       const geo = new THREE.CylinderGeometry(HOLDER.stemD / 2, HOLDER.stemD / 2, at.length, 20).rotateX(Math.PI / 2).translate(0, 0, at.length / 2);
       const m = shadow(new THREE.Mesh(geo, plastic(GREEN, 0.5)));
-      m.userData.disposable = true; stem.add(printed(m));
+      m.userData.disposable = true; stem.add(printed(m, { name: 'Stem', detail: `${Math.round(at.length)} mm, green` }));
     }
     return { stem, turn };
   }
@@ -261,7 +293,7 @@ function buildThin(p, kind, color, index) {
   const across = (s) => new THREE.Vector3(Math.cos((b * s) / p.len), 0, -Math.sin((b * s) / p.len));  // in the plane, square to the stem
   const along = (s) => new THREE.Vector3(Math.sin((b * s) / p.len), 0, Math.cos((b * s) / p.len));
   let part = kind === 'lavender' ? g : printed(new THREE.Group());
-  if (part !== g) g.add(part); else printed(g);
+  if (part !== g) g.add(part); else printed(g, { name: 'Lavender stem', detail: `${Math.round(p.len)} mm, prints flat` });
   const tube = (pts, radius) => {
     const m = shadow(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, radius, 8), plastic(GREEN, 0.5)));
     m.userData.disposable = true;
@@ -275,10 +307,11 @@ function buildThin(p, kind, color, index) {
     part.add(m);
   };
   if (kind === 'lavender') {
-    const budGeo=geos.get('lavender-bud')||new THREE.CylinderGeometry(LAVENDER.topScale,1,LAVENDER.thick,20).rotateX(Math.PI);geos.set('lavender-bud',budGeo);
+    // A domed floret (model.js LAVENDER): a unit-sphere cap, pole toward the viewer (-Y), cut at the bed.
+    const H=LAVENDER.thick+LAVENDER.sink,budGeo=geos.get('lavender-dome')||new THREE.SphereGeometry(1,20,8,0,TAU,0,Math.acos(LAVENDER.sink/H)).rotateX(Math.PI);geos.set('lavender-dome',budGeo);
     for(const bud of lavenderFlorets(p.len)){
-      const m=shadow(new THREE.Mesh(budGeo,plastic(color)));m.scale.set(bud.rx,1,bud.ry);
-      m.position.copy(at(bud.s)).addScaledVector(across(bud.s),bud.x);m.position.y=-LAVENDER.thick/2;
+      const m=shadow(new THREE.Mesh(budGeo,plastic(color,.6)));m.scale.set(bud.rx,H,bud.ry);
+      m.position.copy(at(bud.s)).addScaledVector(across(bud.s),bud.x);m.position.y=LAVENDER.sink;
       m.rotation.y=b*bud.s/p.len-deg(bud.angle);part.add(m);
     }
   } else {
@@ -348,6 +381,11 @@ function buildFlower(f, at, index) {
     g.userData.head = head;
   }
   g.userData.anchor = P;
+  if (at.thin) {  // a lavender pose has no head point: tie on near the top of the spike
+    g.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(g), mid = box.getCenter(new THREE.Vector3());
+    g.userData.anchor = new THREE.Vector3(mid.x, mid.y, box.min.z + 0.85 * (box.max.z - box.min.z));
+  }
   return g;
 }
 
@@ -417,7 +455,10 @@ function vase(v = VASE) {
     pos.setX(i, x * k); pos.setZ(i, z * k);
   }
   geo.computeVertexNormals();
-  const m = shadow(new THREE.Mesh(geo, plastic(GLAZES[v.color] || GLAZES.cream, 0.34)));
+  // Map v to height, so the layer-line texture lies in horizontal rings like a spiral-vase print.
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < pos.count; i++) uv.setY(i, pos.getY(i) / LAYER_MM);
+  const m = shadow(new THREE.Mesh(geo, printedMatte(GLAZES[v.color] || GLAZES.cream)));
   m.rotation.x = Math.PI / 2;
   m.userData.disposable = true;
   return m;
@@ -429,9 +470,9 @@ function contactShadow() {
   c.width = c.height = 256;
   const x = c.getContext('2d');
   const fade = x.createRadialGradient(128, 128, 18, 128, 128, 126);
-  fade.addColorStop(0, 'rgba(1,14,10,.95)');
-  fade.addColorStop(0.4, 'rgba(1,14,10,.62)');
-  fade.addColorStop(1, 'rgba(3,22,17,0)');
+  fade.addColorStop(0, 'rgba(38,58,42,.55)');
+  fade.addColorStop(0.4, 'rgba(38,58,42,.3)');
+  fade.addColorStop(1, 'rgba(38,58,42,0)');
   x.fillStyle = fade;
   x.fillRect(0, 0, 256, 256);
   const m = new THREE.Mesh(new THREE.PlaneGeometry(250, 250), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
@@ -440,52 +481,58 @@ function contactShadow() {
   return m;
 }
 
-// Tiers of market buckets as one seamless strip (it wraps the stall's back wall), blurred like a distant,
-// out-of-focus background. The bottom edge is the wall's foot, where the lowest buckets stand on the floor.
-function paintStall() {
-  const w = 2048, h = 640, sharp = document.createElement('canvas'), c = sharp.getContext('2d');
-  sharp.width = w; sharp.height = h;
-  c.fillStyle = '#0f4a3b';
-  c.fillRect(0, 0, w, h);
-  const palette = ['#ff7ba2', '#ffd83d', '#fff9ec', '#ef7f5f', '#d4274a', '#a896dc', '#f5a97a', '#ee6f92', '#f7c21c'];
-  let seed = 7;
+// The greenhouse's glazing as one seamless strip (it wraps the back wall): bright sage glass in daylight, white
+// mullions and transoms, and plants behind the glass, all out of focus so the bouquet is the only sharp thing.
+// The bottom of the strip is a stone sill that meets the floor; the top is the brightest, nearest the roof.
+function paintGreenhouse() {
+  const w = 2048, h = 640, pane = 256, canvas = document.createElement('canvas'), c = canvas.getContext('2d');
+  canvas.width = w; canvas.height = h;
+  let seed = 11;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  // [bucket rim height, spacing, scale]: five shelves of small buckets, the lowest standing on the floor.
-  [[112, 82, 0.5], [232, 90, 0.58], [356, 98, 0.66], [478, 106, 0.74], [590, 116, 0.82]].forEach(([y, step, s]) => {
-    for (let x = 0; x < w; x += step) {
-      const px = x + rnd() * 24, py = y + (rnd() - 0.5) * 16, base = palette[Math.floor(rnd() * palette.length)];
-      const second = palette[Math.floor(rnd() * palette.length)], blooms = [];
-      for (let k = 0; k < 34; k++) blooms.push([rnd() < 0.2 ? '#3f8a5c' : rnd() < 0.82 ? base : second, (rnd() - 0.5) * 92 * s, -14 * s + (rnd() - 0.5) * 66 * s, (8 + rnd() * 12) * s]);
-      for (const dx of [0, -w, w]) {  // drawn at both ends too, so the strip wraps without a seam
-        for (const [fill, bx, by, r] of blooms) { c.fillStyle = fill; c.beginPath(); c.arc(px + dx + bx, py + by, r, 0, TAU); c.fill(); }
-        c.fillStyle = '#aab8b8';
-        c.beginPath();
-        c.moveTo(px + dx - 36 * s, py + 18 * s);
-        c.lineTo(px + dx + 36 * s, py + 18 * s);
-        c.lineTo(px + dx + 27 * s, py + 76 * s);
-        c.lineTo(px + dx - 27 * s, py + 76 * s);
-        c.fill();
-        c.fillStyle = '#dbe3e3';
-        c.fillRect(px + dx - 38 * s, py + 14 * s, 76 * s, 7 * s);
+  const sky = c.createLinearGradient(0, 0, 0, h);
+  sky.addColorStop(0, '#f7faf3'); sky.addColorStop(0.45, '#e6eee1'); sky.addColorStop(0.8, '#d3dfcc'); sky.addColorStop(1, '#c4d3bd');
+  c.fillStyle = sky; c.fillRect(0, 0, w, h);
+  // Plants on benches behind the glass: loose clusters of leaves, a few pale blooms, very soft.
+  const plants = document.createElement('canvas'), q = plants.getContext('2d');
+  plants.width = w; plants.height = h;
+  const greens = ['#8fae88', '#a5c09c', '#7c9f78', '#b9cfae', '#6f9470'];
+  for (let k = 0; k < 70; k++) {
+    const x = rnd() * w, y = h * (0.5 + rnd() * 0.36), r = 30 + rnd() * 70;
+    for (const dx of [0, -w, w]) {
+      for (let j = 0; j < 9; j++) {
+        q.globalAlpha = 0.28 + rnd() * 0.3; q.fillStyle = greens[Math.floor(rnd() * greens.length)];
+        q.beginPath(); q.ellipse(x + dx + (rnd() - 0.5) * r * 1.6, y + (rnd() - 0.5) * r * 0.8, r * (0.35 + rnd() * 0.4), r * (0.2 + rnd() * 0.25), rnd() * Math.PI, 0, TAU); q.fill();
       }
+      if (rnd() < 0.3) { q.globalAlpha = 0.45; q.fillStyle = rnd() < 0.5 ? '#fbf6ee' : '#efd3d6'; q.beginPath(); q.arc(x + dx, y - r * 0.3, 9 + rnd() * 10, 0, TAU); q.fill(); }
     }
-  });
-  const soft = document.createElement('canvas'), out = soft.getContext('2d');
-  soft.width = w; soft.height = h;
-  out.filter = 'blur(7px) saturate(1.16)';
-  for (const dx of [0, -w, w]) out.drawImage(sharp, dx, 0);  // blur across the wrap too
-  out.filter = 'none';
-  const dim = out.createLinearGradient(0, 0, 0, h);  // the upper shelves recede into the awning's shade
-  dim.addColorStop(0, 'rgba(10,51,40,.55)');
-  dim.addColorStop(0.55, 'rgba(10,51,40,.12)');
-  dim.addColorStop(1, 'rgba(10,51,40,0)');
-  out.fillStyle = dim;
-  out.fillRect(0, 0, w, h);
-  return soft;
+  }
+  c.filter = 'blur(16px)'; c.drawImage(plants, 0, 0); c.filter = 'none';
+  // Daylight falling through the panes in soft diagonal shafts.
+  c.globalAlpha = 0.18;
+  for (let x = -h; x < w + h; x += 180 + rnd() * 140) {
+    const shaft = c.createLinearGradient(x, 0, x + 120, 0);
+    shaft.addColorStop(0, 'rgba(255,255,255,0)'); shaft.addColorStop(0.5, '#ffffff'); shaft.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = shaft; c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 120, 0); c.lineTo(x + 120 + h * 0.5, h); c.lineTo(x + h * 0.5, h); c.fill();
+  }
+  c.globalAlpha = 1;
+  // Glazing bars: white mullions every pane, a transom across, slightly blurred like the rest.
+  const bars = document.createElement('canvas'), g = bars.getContext('2d');
+  bars.width = w; bars.height = h;
+  g.fillStyle = '#fbfdf8';
+  for (let x = 0; x <= w; x += pane) { g.fillRect(x - 6, 0, 12, h * 0.86); }
+  for (const y of [h * 0.08, h * 0.44]) g.fillRect(0, y - 5, w, 10);
+  g.fillStyle = 'rgba(120,145,118,.35)';
+  for (let x = 0; x <= w; x += pane) g.fillRect(x + 6, 0, 3, h * 0.86);   // each bar's shaded side
+  c.filter = 'blur(3px)'; c.globalAlpha = 0.72; c.drawImage(bars, 0, 0); c.globalAlpha = 1; c.filter = 'none';
+  // The stone sill along the foot of the glass, which meets the floor.
+  const sill = c.createLinearGradient(0, h * 0.86, 0, h);
+  sill.addColorStop(0, '#aebda7'); sill.addColorStop(0.25, '#a7b79f'); sill.addColorStop(1, '#a1b298');   // shaded under the glass, into the floor's edge
+  c.fillStyle = sill; c.fillRect(0, h * 0.86, w, h * 0.14);
+  return canvas;
 }
 
-// The stall as a place the camera moves through: a floor that the vase and its shadow stand on, and the buckets
-// painted on a ring-shaped back wall. Turning the bouquet or looking down from the top now shows the same space
+// The greenhouse as a place the camera moves through: a floor that the vase and its shadow stand on, and the
+// glazing painted on a ring-shaped back wall. Turning the bouquet or looking down from the top now shows the same space
 // from another angle; the old backdrop was a flat picture that stayed put while the bouquet turned.
 // The wall is a tiered stand: shelves rise and lean back (650 at the floor, 1150 at the top), so from the usual
 // 30° downward view the buckets climb away behind the bouquet instead of hiding above the frame. Two repeats of
@@ -493,20 +540,37 @@ function paintStall() {
 const STALL_R = 650, STALL_TOP = 1150, STALL_H = 700;
 function stallWorld() {
   const world = new THREE.Group();
-  // A pool of light under the bouquet that falls into shade toward the wall, like the stall's lamp.
+  // A mossy stone floor, lit brightest under the bouquet; its edge matches the sill so the corner reads soft.
   const pool = document.createElement('canvas');
-  pool.width = pool.height = 512;
-  const p = pool.getContext('2d'), light = p.createRadialGradient(256, 256, 0, 256, 256, 256);
-  light.addColorStop(0, '#2a8a63'); light.addColorStop(0.08, '#1f7a56'); light.addColorStop(0.24, '#145f45'); light.addColorStop(0.34, '#0e4636'); light.addColorStop(1, '#0a3328');
-  p.fillStyle = light; p.fillRect(0, 0, 512, 512);
-  const ground = new THREE.CanvasTexture(pool); ground.colorSpace = THREE.SRGBColorSpace;
+  pool.width = pool.height = 1024;
+  const p = pool.getContext('2d'), light = p.createRadialGradient(512, 512, 0, 512, 512, 512);
+  light.addColorStop(0, '#d3dfcb'); light.addColorStop(0.12, '#c5d3bc'); light.addColorStop(0.32, '#b0c1a7'); light.addColorStop(0.6, '#a2b499'); light.addColorStop(1, '#9cae93');
+  p.fillStyle = light; p.fillRect(0, 0, 1024, 1024);
+  let seed = 5;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let k = 0; k < 2600; k++) {   // moss and grit, faint
+    p.globalAlpha = 0.05 + rnd() * 0.08; p.fillStyle = rnd() < 0.6 ? '#8fa886' : '#f4f6ef';
+    p.beginPath(); p.arc(rnd() * 1024, rnd() * 1024, 1 + rnd() * 5, 0, TAU); p.fill();
+  }
+  p.globalAlpha = 1;
+  const ground = new THREE.CanvasTexture(pool); ground.colorSpace = THREE.SRGBColorSpace; ground.anisotropy = 4;
   const floor = new THREE.Mesh(new THREE.CircleGeometry(STALL_TOP * 2, 96), new THREE.MeshStandardMaterial({ map: ground, roughness: 0.96, metalness: 0, envMapIntensity: 0.35 }));
   floor.rotation.x = -Math.PI / 2; floor.position.y = FLOOR - 0.6; floor.receiveShadow = true;
-  const map = new THREE.CanvasTexture(paintStall());
+  const map = new THREE.CanvasTexture(paintGreenhouse());
   map.colorSpace = THREE.SRGBColorSpace; map.wrapS = THREE.RepeatWrapping; map.repeat.x = 2; map.anisotropy = 4;
   const wall = new THREE.Mesh(new THREE.CylinderGeometry(STALL_TOP, STALL_R, STALL_H, 128, 1, true), new THREE.MeshBasicMaterial({ map, side: THREE.BackSide }));
   wall.position.y = FLOOR - 0.6 + STALL_H / 2;
-  world.add(floor, wall);
+  // Open daylight through the roof: a dome round everything, brightest overhead and matching the glazing's top,
+  // so zooming out or looking up never shows where the wall ends.
+  const air = document.createElement('canvas');
+  air.width = 4; air.height = 512;
+  const a = air.getContext('2d'), sky = a.createLinearGradient(0, 0, 0, 512);
+  sky.addColorStop(0, '#fdfefb'); sky.addColorStop(0.3, '#f8fbf4'); sky.addColorStop(0.46, '#f4f8f0'); sky.addColorStop(0.5, '#e8efe3'); sky.addColorStop(1, '#b8c7b0');
+  a.fillStyle = sky; a.fillRect(0, 0, 4, 512);
+  const airMap = new THREE.CanvasTexture(air); airMap.colorSpace = THREE.SRGBColorSpace;
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(2600, 48, 24), new THREE.MeshBasicMaterial({ map: airMap, side: THREE.BackSide, depthWrite: false, fog: false }));
+  dome.position.y = FLOOR; dome.renderOrder = -1;
+  world.add(dome, floor, wall);
   return world;
 }
 
@@ -523,11 +587,18 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
   if (backdrop) backdrop.style.display = 'none';  // the stall is now part of the 3D scene (stallWorld)
 
   const scene = new THREE.Scene();
+  // Greenhouse air: everything further than the bouquet's far side fades toward pale sage, so the floor runs into
+  // the glazing without a hard edge. It starts past the flowers (HAZE_NEAR beyond the target) and follows the zoom.
+  const HAZE_NEAR = 220, HAZE_FAR = 1000;
+  scene.fog = new THREE.Fog('#e2eadc', 800, 2000);
   const world = stallWorld();
   scene.add(world);
   scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(renderer), 0.04).texture;
-  const key = new THREE.DirectionalLight('#fff0dc', 1.35);
-  key.position.set(150, 320, 210);
+  // Greenhouse daylight: a high, warm-white sun (a short shadow under the bouquet) and a sky fill that keeps
+  // the shaded side soft instead of black.
+  scene.add(new THREE.HemisphereLight('#f6faf1', '#a9b9a2', 0.75));
+  const key = new THREE.DirectionalLight('#fff7ea', 1.25);
+  key.position.set(110, 520, 190);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
   Object.assign(key.shadow.camera, { left: -280, right: 280, top: 320, bottom: -280, near: 10, far: 1000 });
@@ -547,7 +618,7 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
   let loose = false, showVase = true;
   const setMode = (on) => { if(loose===on)return; if (loose !== on) { finishAssembly(); assemblyKey = null; } loose = on; stage.dataset.loose = String(on); pail.visible = !on && live.size>0; looseVase.visible = on && showVase && live.size>0; root.position.y = on ? FLOOR-(showVase?0:vaseSpec.floor) : 0; controls.autoRotate = !on && !STILL; };
 
-  const camera = new THREE.PerspectiveCamera(30, 1, 1, 4000);
+  const camera = new THREE.PerspectiveCamera(30, 1, 1, 8000);   // far enough for the sky dome at any zoom
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.enablePan = false;
@@ -555,7 +626,7 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
   controls.maxPolarAngle = 1.62;
   controls.autoRotate = !STILL;
   controls.autoRotateSpeed = 0.5;
-  let orbitTo = null, lift = 0, liftTo = 0, zoomTo = 1, topInset = 0, bottomInset = 0;
+  let orbitTo = null, lift = 0, liftTo = 0, zoomTo = 1, topInset = 0, bottomInset = 0, shift = 0, shiftTo = 0;
   renderer.domElement.addEventListener('pointerdown', () => { controls.autoRotate = false; orbitTo = null; });
   // On touch screens a vertical swipe scrolls to the kit; a sideways one turns the bouquet.
   if (matchMedia('(pointer: coarse)').matches) renderer.domElement.style.touchAction = 'pan-y';
@@ -612,7 +683,7 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
   document.addEventListener('visibilitychange', () => { if (document.hidden) finishAssembly(); });
   const offset = new THREE.Vector3(), orbit = new THREE.Spherical();
   const Z = new THREE.Vector3(0, 0, 1), want = new THREE.Quaternion(), toCamera = new THREE.Vector3(), target = new THREE.Vector3();
-  let frameTo = 330, frameTop = 110, signature = new Map(), fill = null;
+  let frameTo = 330, frameTop = 110, signature = new Map(), fill = null, dollyTo = null;
   const frameFor = () => {
     const portrait = stage.clientWidth / Math.max(stage.clientHeight, 1) < 1;
     const d = (frameTo + 520) * (portrait ? 1.5 : 1);
@@ -624,6 +695,7 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
   const viewAngles = {front:[.093,Math.PI/6],quarter:[.78,Math.PI/6],side:[Math.PI/2+.093,Math.PI/6],top:[.093,1.45]};
   const setView = name => {reviewView=name;controls.autoRotate=false;orbitTo=null;place();};
   const place = () => {
+    dollyTo = null;
     const d = frameFor();
     // Aim over halfway up the bouquet, so its top sits below the card row, and look down about 30° so the
     // upright heads on top of a dome show their faces instead of their sides.
@@ -648,7 +720,10 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
       const box = new THREE.Box3().setFromObject(loose ? looseVase : pail);
       const yB = Math.max(...[box.min.x, box.max.x].flatMap((x) => [box.min.z, box.max.z].map((z) => screenY(x, box.min.y, z))));
       const T = topInset ? topInset + 16 : 0, B = h - bottomInset - 8, c = h / 2;
-      if (yT < T || yB > B) {
+      if (h < 460 && yB > yT) {
+        fit = Math.min(1.8, (0.94 * (B - T)) / (yB - yT));
+        drop = (T + B) / 2 - c - ((yT + yB) / 2 - c) * fit;
+      } else if (yT < T || yB > B) {
         fit = Math.min(1, (B - T) / (yB - yT));
         const lo = T - c - (yT - c) * fit, hi = B - c - (yB - c) * fit;
         drop = Math.max(lo, Math.min(hi, 0));
@@ -660,8 +735,8 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
   // Shifts the picture up, so a taller message area under the bouquet doesn't cover it.
   function frameOffset() {
     const w = stage.clientWidth, h = stage.clientHeight;
-    if (Math.abs(lift) < 0.5) camera.clearViewOffset();
-    else camera.setViewOffset(w, h, 0, lift, w, h);
+    if (Math.abs(lift) < 0.5 && Math.abs(shift) < 0.5) camera.clearViewOffset();
+    else camera.setViewOffset(w, h, shift, lift, w, h);
     camera.updateProjectionMatrix();
   }
 
@@ -700,6 +775,24 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
     renderer.render(showroom,photoCamera);const stem=renderer.domElement.toDataURL('image/png');renderer.setSize(size.x,size.y,false);
     flower.traverse(o=>{if(o.userData.disposable)o.geometry.dispose();});
     const result={bucket,stem};if(photos.size>=32)photos.clear();photos.set(photoKey,result);return result;
+  }
+  // A whole bouquet (vase, stems, fillers) as a small picture from the front view, for the ready-made picker.
+  // Framed by projecting its bounding box into an orthographic camera, then drawn at 1x into width x height.
+  function previewBouquet(flowers,{at,fillers=[],vase:spec},{width=208,height=256}={}){
+    const showroom=new THREE.Scene();showroom.environment=scene.environment;
+    showroom.add(new THREE.HemisphereLight('#fff8ec','#355345',2));const light=key.clone();light.castShadow=false;showroom.add(light);
+    const display=new THREE.Group();display.rotation.x=-Math.PI/2;showroom.add(display);
+    display.add(vase(spec||vaseFor(flowers)));flowers.forEach((f,i)=>display.add(buildFlower(f,at.get(f.id),i)));fillers.forEach((p,i)=>display.add(buildFiller(p,i)));
+    showroom.updateMatrixWorld(true);
+    const box=new THREE.Box3().setFromObject(display),center=box.getCenter(new THREE.Vector3()),[az,el]=viewAngles.front;
+    const cam=new THREE.OrthographicCamera(-1,1,1,-1,1,6000);cam.position.copy(center).add(new THREE.Vector3(Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el)).multiplyScalar(2500));cam.lookAt(center);cam.updateMatrixWorld();
+    let x=0,y=0;for(let i=0;i<8;i++){const v=new THREE.Vector3(i&1?box.max.x:box.min.x,i&2?box.max.y:box.min.y,i&4?box.max.z:box.min.z).applyMatrix4(cam.matrixWorldInverse);x=Math.max(x,Math.abs(v.x));y=Math.max(y,Math.abs(v.y));}
+    const half=1.06*Math.max(y,x*height/width);cam.left=-half*width/height;cam.right=half*width/height;cam.top=half;cam.bottom=-half;cam.updateProjectionMatrix();
+    const size=renderer.getSize(new THREE.Vector2()),ratio=renderer.getPixelRatio();renderer.setPixelRatio(1);renderer.setSize(width,height,false);
+    renderer.render(showroom,cam);const url=renderer.domElement.toDataURL('image/webp',.85);
+    renderer.setPixelRatio(ratio);renderer.setSize(size.x,size.y,false);
+    display.traverse(o=>{if(o.userData.disposable)o.geometry.dispose();});
+    return url;
   }
   function pickFlower(f,button){controls.autoRotate=false;return createStemFlight(previewFlower(f).stem,button,stage);}
   function transferFlower(id,ticket){
@@ -756,12 +849,26 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
     const reach = Math.max(120, ...[...at.values()].map((p) => Math.hypot(p.x, p.y, p.z)));
     if (refit || !flowers.length) { frameTo = reach; frameTop = Math.max(60, ...[...at.values()].map((p) => p.z + (loose ? FLOOR : 0))); place(); }
     if (chosen !== null) turning.add(chosen);
+    if (chosen !== null && live.get(chosen) !== marked) mark(chosen);   // rebuilt or rejoined: glow again
     for(const [id,ticket]of arrivals)transferFlower(id,ticket);if(!arrivals.size&&!document.body.classList.contains('guided-builder'))replayAssembly();
   }
 
+  // The selected flower glows faintly (its meshes get their own copies of the shared materials), so the stage
+  // shows which bloom the tag is about, not only the string's tie.
+  let marked = null;
+  function mark(id) {
+    if (marked) marked.traverse((o) => { if (o.userData.shared) { o.material.dispose(); o.material = o.userData.shared; delete o.userData.shared; } });
+    marked = id === null ? null : live.get(id) || null;
+    marked?.traverse((o) => {
+      if (!o.isMesh || !o.material?.emissive) return;
+      o.userData.shared = o.material; o.material = o.material.clone();
+      o.material.emissive.set('#ffe07a'); o.material.emissiveIntensity = 0.2;
+    });
+  }
   function select(id) {
     if (chosen !== null) turning.add(chosen);
     chosen = id;
+    mark(id);
     if (id === null) return;
     turning.add(id);
     // Swing the camera round to the side the flower faces; the root maps (x, y) to world (x, -z).
@@ -838,20 +945,33 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
       if (Math.abs(delta) < 0.002) orbitTo = null;
       camera.position.copy(controls.target).add(offset.setFromSpherical(orbit));
     }
-    if (Math.abs(liftTo - lift) > 0.3 || Math.abs(zoomTo - camera.zoom) > 0.001) {
+    if (dollyTo !== null) {  // the zoom buttons: ease the camera's distance like a wheel step
+      offset.copy(camera.position).sub(controls.target);
+      const d = offset.length(), next = STILL ? dollyTo : d + (dollyTo - d) * (1 - Math.exp(-dt * 10));
+      camera.position.copy(controls.target).addScaledVector(offset.normalize(), next);
+      if (Math.abs(dollyTo - next) < 0.5) dollyTo = null;
+    }
+    if (Math.abs(liftTo - lift) > 0.3 || Math.abs(zoomTo - camera.zoom) > 0.001 || Math.abs(shiftTo - shift) > 0.3) {
       const k = STILL ? 1 : 1 - Math.exp(-dt * 8);
       lift += (liftTo - lift) * k;
+      shift += (shiftTo - shift) * k;
       camera.zoom += (zoomTo - camera.zoom) * k;
       frameOffset();
     }
     if (assembly) updateAssembly((performance.now() - assembly.start) * 1.25 / 1000);
     controls.update();
+    const reach = camera.position.distanceTo(controls.target);
+    scene.fog.near = reach + HAZE_NEAR; scene.fog.far = reach + HAZE_FAR;
     renderer.render(scene, camera);
     onFrame();
   });
 
   const setInsets = (top, bottom) => { if (Math.abs(top - topInset) + Math.abs(bottom - bottomInset) > 0.5) { topInset = top; bottomInset = bottom; fitFrame(); } };
-  return { previewFlower, pickFlower, setFlowers, setMode, screenOf, select, setInsets, setView, replayAssembly, finishAssembly, reset: place,
+  // Zoom buttons: step the camera's distance by a factor, within the same limits as the wheel.
+  const zoom = factor => { controls.autoRotate = false; dollyTo = THREE.MathUtils.clamp((dollyTo ?? camera.position.distanceTo(controls.target)) * factor, controls.minDistance, controls.maxDistance); };
+  // Slide the bouquet left by px (the open specimen card covers the stage's right side).
+  const setShift = px => { shiftTo = px; };
+  return { previewFlower, previewBouquet, pickFlower, zoom, setShift, setFlowers, setMode, screenOf, select, setInsets, setView, replayAssembly, finishAssembly, reset: place,
     // The exported picture also lies on cream paper (the card preview), so its ground shadow is lightened
     // to a soft paper-weight shadow for the capture, then restored for the stage.
     snapshot: () => {
@@ -861,6 +981,112 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
       const url = renderer.domElement.toDataURL('image/png');
       world.visible = inStall; groundShadow.material.opacity = 1; renderer.render(scene, camera); return url;
     } };
+}
+
+// The specimen plate: one flower standing upright and taken apart along its stem (an exploded view), turning
+// slowly on its own small canvas in the selected flower's tag.
+// It has its own renderer and environment, since a WebGL texture can't cross contexts.
+export function createPlate(canvas) {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setClearColor(0x000000, 0);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
+  const scene = new THREE.Scene(), display = new THREE.Group(), camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 6000);
+  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(renderer), 0.04).texture;
+  scene.add(new THREE.HemisphereLight('#fff8ec', '#8f7d5c', 1.5), display);
+  const key = new THREE.DirectionalLight('#fff0dc', 1.5); key.position.set(160, 300, 320); scene.add(key);
+  const GAP = 14, ray = new THREE.Raycaster(), pointer = new THREE.Vector2();
+  const view = new THREE.Vector3(0, Math.sin(0.2), Math.cos(0.2));
+  let pieces = [], hovered = -1, chosen = -1, onPick = () => {}, onFrame = () => {}, t0 = 0;
+
+  const tint = (i, level) => pieces[i]?.group.traverse((m) => {
+    if (!m.isMesh) return;
+    const base = m.userData.base;
+    m.material.emissive.copy(level ? new THREE.Color('#ffc21a') : base.color);
+    m.material.emissiveIntensity = level === 2 ? 0.28 : level === 1 ? 0.15 : base.intensity;   // a warm glow, not a recolour
+  });
+  const emphasise = () => pieces.forEach((_, i) => tint(i, i === chosen ? 2 : i === hovered ? 1 : 0));
+  function clear() {
+    display.traverse((o) => { if (o.isMesh) { if (o.userData.disposable) o.geometry.dispose(); o.material.dispose(); } });
+    display.clear(); pieces = []; hovered = chosen = -1;
+  }
+  // Fit the turning assembly: as tall as its pieces reach, as wide as they swing round the turning axis.
+  function fit() {
+    const w = canvas.clientWidth || 1, h = canvas.clientHeight || 1;
+    renderer.setSize(w, h, false);
+    let low = Infinity, high = -Infinity, swing = 0;
+    for (const p of pieces) {
+      const c = p.group.position;
+      low = Math.min(low, c.y - p.height / 2); high = Math.max(high, c.y + p.height / 2);
+      swing = Math.max(swing, Math.hypot(c.x, c.z) + p.reach);
+    }
+    const mid = new THREE.Vector3(0, (low + high) / 2, 0);
+    camera.position.copy(mid).addScaledVector(view, 2500); camera.lookAt(mid); camera.updateMatrixWorld();
+    const half = 1.06 * Math.max((high - low) / 2 * Math.cos(0.2) + swing * Math.sin(0.2), swing * h / w);
+    Object.assign(camera, { left: -half * w / h, right: half * w / h, top: half, bottom: -half }); camera.updateProjectionMatrix();
+  }
+  // Each piece's anchor for its label line: the middle of its right edge as seen now, in canvas pixels.
+  const right = new THREE.Vector3(), centre = new THREE.Vector3();
+  const anchors = () => {
+    right.setFromMatrixColumn(camera.matrixWorld, 0);
+    return pieces.map((p) => {
+      const v = p.group.getWorldPosition(centre).addScaledVector(right, p.reach).project(camera);
+      return { x: (v.x + 1) / 2 * canvas.clientWidth, y: (1 - v.y) / 2 * canvas.clientHeight };
+    });
+  };
+  function frame(now) {
+    const t = (now - t0) / 1000;
+    display.rotation.y = STILL ? 0.6 : 0.6 + t * 0.35;        // the whole assembly turns slowly
+    display.position.y = STILL ? 0 : 1.8 * Math.sin(t * 1.1);  // and floats
+    display.updateMatrixWorld(true);
+    renderer.render(scene, camera);
+    onFrame(anchors());
+  }
+  // The flower stood upright on its own stem (its lean in the bouquet undone), then taken apart: each printed piece
+  // moves out along its own axis by GAP more than the piece below it, so a bent stem keeps its true angle.
+  function show(f, pose) {
+    clear();
+    display.rotation.set(0, 0, 0); display.position.set(0, 0, 0); display.updateMatrixWorld(true);
+    const flower = buildFlower(f, pose, 0), base = flower.children[0], upright = new THREE.Group();
+    const undo = base.quaternion.clone().invert();
+    flower.quaternion.copy(undo); flower.position.copy(base.position).applyQuaternion(undo).negate();
+    upright.rotation.x = -Math.PI / 2; upright.add(flower); upright.updateMatrixWorld(true);
+    const units = [];
+    flower.traverse((o) => { if (o.userData.printed) units.push(o); });
+    const push = new THREE.Vector3(), turn = new THREE.Quaternion(), box = new THREE.Box3();
+    const laid = units.map((o) => {
+      o.getWorldQuaternion(turn);
+      push.addScaledVector(new THREE.Vector3(0, 0, 1).applyQuaternion(turn), GAP);   // assembly order: bottom up
+      box.setFromObject(o);
+      const group = new THREE.Group(), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+      group.position.copy(c).add(push); display.add(group); group.updateMatrixWorld(true);
+      group.attach(o); o.position.add(push);   // attach kept it in place; move it out with its group
+      o.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); m.userData.base = { color: m.material.emissive.clone(), intensity: m.material.emissiveIntensity }; } });
+      return { group, height: size.y, reach: Math.hypot(size.x, size.z) / 2, part: o.userData.part || { name: 'Printed piece', detail: '' } };
+    });
+    // Turn round the middle of the assembly, numbered from the top piece down.
+    const mid = new THREE.Box3(); laid.forEach((p) => mid.expandByPoint(p.group.position));
+    const shift = mid.getCenter(new THREE.Vector3()).setY(0);
+    laid.forEach((p) => p.group.position.sub(shift));
+    pieces = laid.reverse();
+    pieces.forEach((p, i) => p.group.traverse((m) => { m.userData.index = i; }));
+    fit(); t0 = performance.now(); renderer.setAnimationLoop(frame);
+    return pieces.map((p) => p.part);
+  }
+  function hit(event) {
+    const r = canvas.getBoundingClientRect();
+    pointer.set(((event.clientX - r.left) / r.width) * 2 - 1, -((event.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(pointer, camera);
+    return ray.intersectObject(display, true)[0]?.object.userData.index ?? -1;
+  }
+  canvas.addEventListener('pointermove', (e) => { const i = hit(e); if (i !== hovered) { hovered = i; canvas.style.cursor = i < 0 ? '' : 'pointer'; emphasise(); } });
+  canvas.addEventListener('pointerleave', () => { hovered = -1; canvas.style.cursor = ''; emphasise(); });
+  canvas.addEventListener('click', (e) => { const i = hit(e); if (i >= 0) { select(i); onPick(i); } });
+  function select(i) { chosen = i; emphasise(); }
+  new ResizeObserver(() => { if (pieces.length) fit(); }).observe(canvas);
+  return {
+    show, select, onPick: (fn) => { onPick = fn; }, onFrame: (fn) => { onFrame = fn; },
+    stop: () => { renderer.setAnimationLoop(null); clear(); },
+  };
 }
 
 // The digital gift uses the same flower shapes in its own presentation scene.

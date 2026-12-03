@@ -40,16 +40,17 @@ h1[tabindex="-1"] { outline: none; }
 .back { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 14px 0 8px; border: 1px solid rgb(207 227 215 / .5); border-radius: 8px; text-decoration: none; font-weight: 700; font-size: 15px; transition: background .15s, color .15s; }
 .back:hover { background: var(--paper); color: var(--ink); }
 .back svg, .back-link svg, .chevron { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.awning { height: 44px; position: relative; z-index: 2; margin-bottom: -44px; filter: drop-shadow(0 2px 1px rgb(4 28 22 / .5)) drop-shadow(0 7px 7px rgb(4 28 22 / .4)); }
+.awning { height: 44px; position: relative; z-index: 3; margin-bottom: -44px; filter: drop-shadow(0 2px 1px rgb(4 28 22 / .5)) drop-shadow(0 7px 7px rgb(4 28 22 / .4)); }
 .awning > div {
-  height: 100%; background: repeating-linear-gradient(90deg, var(--paper) 0 36px, var(--pink) 36px 72px);
+  height: 100%; background: repeating-linear-gradient(90deg, var(--paper) 0 36px, #a6c29f 36px 72px);
   --edge: linear-gradient(#000 0 0) 0 0 / 100% 26px no-repeat, radial-gradient(18px 18px at 18px 0, #000 98%, transparent) 0 26px / 36px 18px repeat-x;
   -webkit-mask: var(--edge); mask: var(--edge);
 }
 
 /* Each view: stage on the left, sheet on the right. */
 .view { display: grid; grid-template-columns: minmax(0, 1fr) 440px; min-height: calc(100dvh - 64px); }
-.view-stage { background: var(--awning-deep); padding: 72px 32px 32px; display: flex; flex-direction: column; align-items: center; min-width: 0; }
+/* The builder's greenhouse: daylit sage glass with soft white glazing bars; the floor is drawn under the picture. */
+.view-stage { background: linear-gradient(transparent 0 29%, rgb(251 253 248 / .3) 30.6% 31.2%, transparent 32.8%) 0 0 / 100% 100%, repeating-linear-gradient(90deg, transparent 0 138px, rgb(251 253 248 / .34) 152px 160px, transparent 174px 312px), linear-gradient(#f6f9f2, #e6eee1 45%, #d0dcc9); color: var(--ink); padding: 72px 32px 32px; display: flex; flex-direction: column; align-items: center; min-width: 0; }
 .view-stage > * { position: sticky; top: 24px; }
 .sheet {
   background: var(--paper); color: var(--ink); padding: 60px 26px 24px; display: flex; flex-direction: column; gap: 16px; min-width: 0;
@@ -66,6 +67,12 @@ h1[tabindex="-1"] { outline: none; }
 
 /* Choose: the bouquet on the stall, two ways to take it home. */
 .bouquet-shot { width: min(100%, 560px); max-height: calc(100dvh - 140px); object-fit: contain; }
+/* The bouquet stands centred in a pool of light, like the builder's stall floor, instead of floating at the top. */
+/* The light pool hangs off the picture's bottom edge (where the vase stands), so it follows the bouquet at any size. */
+#choose .view-stage { justify-content: center; padding-bottom: 48px; }
+.shot-floor { margin: 0; position: relative; isolation: isolate; line-height: 0; }
+.shot-floor::before { content: ''; position: absolute; z-index: -1; left: 50%; top: calc(var(--floor, .9) * 100%); width: 160%; height: 18%; translate: -50% -50%; background: radial-gradient(closest-side, #b9c8b0, rgb(185 200 176 / .75) 45%, rgb(208 220 201 / 0)); }
+#choose .bouquet-shot { width: auto; height: min(74dvh, 780px); max-width: 100%; }
 .routes { display: flex; flex-direction: column; margin-top: 6px; border-bottom: 1px solid var(--paper-edge); }
 .route { width: 100%; display: grid; grid-template-columns: 64px 1fr 20px; align-items: center; gap: 14px; padding: 16px 8px; margin: 0; border: 0; border-top: 1px solid var(--paper-edge); background: none; text-align: left; border-radius: 4px; transition: background .2s; }
 .route:hover { background: var(--well); }
@@ -172,7 +179,7 @@ details p { color: var(--ink-soft); line-height: 1.5; margin-top: 8px; }
 .plate-paper::before, .plate-paper::after { content: ''; position: absolute; top: -11px; width: 92px; height: 24px; background: var(--paper-edge); opacity: .92; box-shadow: 0 1px 2px rgb(4 28 22 / .25); pointer-events: none; }
 .plate-paper::before { left: 28px; rotate: -4deg; }
 .plate-paper::after { right: 28px; rotate: 3deg; }
-.stage-note { position: static; width: min(100%, 760px); margin-top: 14px; font-size: 13px; line-height: 1.5; color: var(--on-green-soft); }
+.stage-note { position: static; width: min(100%, 760px); margin-top: 14px; font-size: 13px; line-height: 1.5; color: var(--ink-soft); }
 .plate-browser { display: grid; gap: 10px; min-width: 0; }
 .plate-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
 .plate-heading h3 { font: 800 20px/1.2 Figtree, sans-serif; }

@@ -275,13 +275,13 @@ def test_floral_redesign():
     import subprocess
     import serve
     script = """
-import {design} from './app/model.js';
+import {design,pieceGeometry} from './app/model.js';
 const cases=[];
-for(const species of ['daisy','tulip'])for(const stage of ['open','half','bud']){
+for(const species of ['daisy','tulip','anemone','cosmos','ranunculus'])for(const stage of ['open','half','bud']){
  const sizes=species==='tulip'?[45,110]:[40,110];
  for(const mm of sizes)for(const form of [0,2]){
-  const flower={species,stage,mm,width:1,form},p=design(flower).find(p=>p.role==='bloom');
-  cases.push({label:`${species} ${stage} ${mm}/${form}`,geometry:{piece:'head',tiers:p.tiers,scale:p.scale,...(p.core?{core:p.core}:{})}});
+  const flower={species,stage,mm,width:1,form};
+  for(const p of design(flower))if(p.role!=='sepals')cases.push({label:`${species} ${stage} ${mm}/${form} ${p.piece}`,geometry:pieceGeometry(p)});
  }
 }
 console.log(JSON.stringify(cases));

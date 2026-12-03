@@ -61,11 +61,16 @@ module slab(t, bevel = 0.6) {
 // ---- petals ----
 // The app's petal surface (garden.js petalGeo). u runs base to tip, v across.
 // floor = undef for a shell; for a petal printed flat, the local z of the bed, with the underside filled down to it.
+// Optional p[8] root and p[9] point (model.js petalShape()): absent, the outline is the plain rounded or pointed one.
 function petal_pt(p, u, v, under, floor) = let(
-  len = p[0], cup = p[2], curl = p[3], tip = p[4], wave = p[6], thick = p[7],
-  s = p[5] ? pow(max(0, sin(180 * pow(u, 0.86))), 0.78) : pow(max(0, sin(180 * pow(u, 1.55))), 0.58),
+  np = len(p), root = np > 8 ? p[8] : 0, point = np > 9 ? p[9] : (p[5] ? 1 : 0), trunc = np > 10 ? p[10] : 0, notch = np > 11 ? p[11] : 0,
+  ut = u * (1 - trunc),
+  len = p[0], cup = root > 0 ? p[2] * sin(90 * min(1, u / 0.3)) : p[2], curl = p[3], tip = p[4], wave = p[6], thick = p[7],
+  sharp = pow(max(0, sin(180 * pow(ut, 0.86))), 0.78), round = pow(max(0, sin(180 * pow(ut, 1.55))), 0.58),
+  s0 = point == 1 ? sharp : point == 0 ? round : round + (sharp - round) * point,
+  s = s0 + root * (1 - u) * (1 - u) * (1 - s0),
   w = max(p[1] / 2 * s, 0.05),
-  x = len * u * (1 - 0.25 * abs(curl) * u),
+  x = len * u * (1 - 0.25 * abs(curl) * u) * (1 - notch * (1 - cos(540 * v)) / 2 * pow(u, 8)),
   z = cup * v * v * w + curl * len * u * u - tip * len * pow(u, 5) + wave * sin(v * 7.5 * 180 / PI) * u * u,
   // the app measures thickness straight down; steep cupped edges get the slope back so they print thicker
   t = thick * (0.6 + 0.4 * (1 - u)) * sqrt(1 - 0.6 * v * v) * sqrt(1 + pow(2 * cup * v, 2))
@@ -116,18 +121,26 @@ DAISY_D = 17;
 DAISY_H = 8.5;
 DAISY_FOOT = 1.2;
 DAISY_ROOF_D = 1.6;
-module center(d = DAISY_D, h = DAISY_H) {
+// ring widens the foot by that much all round and stands a ring of stamen nubs on it (model.js centerSize()).
+// The seed rings scale with the dome, so the daisy's (d = DAISY_D) stay as they were.
+CENTER_D = DAISY_D;
+CENTER_H = DAISY_H;
+CENTER_RING = 0;
+module center(d = DAISY_D, h = DAISY_H, ring = 0) {
   foot = DAISY_FOOT;
+  k = d / DAISY_D;
   dome_z = function(p) foot + h * sqrt(max(0, 1 - pow(p / (d / 2), 2)));
   difference() {
     union() {
-      cylinder(d = d, h = foot);
+      cylinder(d = d + 2 * ring, h = foot);
+      if (ring > 0) for (i = [0 : 17]) rotate(i * 20) translate([d / 2 + ring / 2, 0, foot]) cylinder(d1 = 1.5, d2 = 0.9, h = 2.2, $fn = 10);
       translate([0, 0, foot]) intersection() {
         scale([1, 1, h / (d / 2)]) sphere(d = d);
         translate([-d, -d, 0]) cube(2 * d);
       }
-      for (ring = [[0, 1], [2.6, 6], [5.1, 11], [7.2, 15]], i = [0 : ring[1] - 1])
-        rotate(i * 360 / ring[1] + ring[0] * 9) translate([ring[0], 0, foot]) cylinder(d1 = 1.9, d2 = 1.3, h = dome_z(ring[0]) + 0.6 - foot, $fn = 10);
+      for (seeds = [[0, 1], [2.6, 6], [5.1, 11], [7.2, 15]], i = [0 : max(1, round(seeds[1] * k)) - 1])
+        let(r = seeds[0] * k, n = max(1, round(seeds[1] * k)))
+          rotate(i * 360 / n + r * 9) translate([r, 0, foot]) cylinder(d1 = 1.9, d2 = 1.3, h = dome_z(r) + 0.6 - foot, $fn = 10);
     }
     rib_hole(depth = PEG_L - LAYER + 0.4);
     translate([0,0,PEG_L-LAYER+0.39]) cylinder(d1=HOLE_D,d2=DAISY_ROOF_D,h=(HOLE_D-DAISY_ROOF_D)/2+0.01);
@@ -270,23 +283,33 @@ module flat_stem(len, bend) {
   if (!LOOSE) translate([-FLAT_W / 2 - TAB_X, -TAB, 0]) cube([FLAT_W, TAB + 0.5, FLAT_T]);
 }
 
-// Fuller tapered whorls, shared with model.js lavenderFlorets().
-LAVENDER_SPAN = 66;
-LAVENDER_NODES = 9;
-LAVENDER_REACH = 4.4;
-LAVENDER_RX = 2.55;
-LAVENDER_RY = 3;
+// Whorls of five domed florets, shared with model.js lavenderFlorets() and LAVENDER.
+LAVENDER_SPAN = 70;
+LAVENDER_NODES = 11;
+LAVENDER_REACH = 4.6;
+LAVENDER_RX = 1.6;
+LAVENDER_RY = 3.2;
 LAVENDER_THICK = 4;
-LAVENDER_TOP_SCALE = 0.65;
-function lavender_florets(len) = let(span=min(LAVENDER_SPAN,len-25)) concat(
-  [for(k=[0:LAVENDER_NODES-1]) let(t=k/LAVENDER_NODES,s=len-span+span*(1-pow(1-t,1.15)),taper=1-.48*t)
-    each concat([for(side=[-1,1]) [s+side*.7,side*LAVENDER_REACH*(1-.65*t),LAVENDER_RX*taper,LAVENDER_RY*(1-.3*t),side*24+(k%2?5:-5)]],
-      [[s+1,0,1.8*taper,2.6*(1-.3*t),k%2?8:-8]])], [[len-1,0,1.5,2.5,0]]);
+LAVENDER_SINK = 0.6;
+LAVENDER_FAN = [[1, 0.3, 34, 1], [0.5, 1.5, 12, 0.95], [0, 2.6, 0, 0.92]];
+function lavender_florets(len) = let(span = min(LAVENDER_SPAN, len - 25)) concat(
+  [for (k = [0 : LAVENDER_NODES - 1]) let(t = k / (LAVENDER_NODES - 1), s = len - span - 3 + span * (1 - pow(1 - t, 1.5)),
+      taper = 1 - 0.42 * t, lean = k % 2 ? 4 : -4, reach = LAVENDER_REACH * (1 - 0.5 * t))
+    each [for (f = LAVENDER_FAN, side = (f[0] > 0 ? [-1, 1] : [1]))
+      [s + f[1] * taper, side * f[0] * reach, LAVENDER_RX * taper * f[3], LAVENDER_RY * taper * f[3], -side * f[2] * (1 - 0.3 * t) + lean]]],
+  [[len - 2.6, 0, 1.15, 2.1, 0], [len - 0.9, 0, 0.95, 1.7, 0]]);
+// The cap of an ellipsoid centred LAVENDER_SINK below the bed: steep at its edge, LAVENDER_THICK at its peak.
+module lavender_floret(rx, ry) {
+  h = LAVENDER_THICK + LAVENDER_SINK;
+  intersection() {
+    scale([rx, ry, h]) translate([0, 0, -LAVENDER_SINK / h]) sphere(r = 1, $fn = 18);
+    translate([-10, -10, 0]) cube(20);
+  }
+}
 module thin_lavender(len, bend) {
   flat_stem(len, bend);
-  for (bud=lavender_florets(len))
-    translate(arc_pt(len,bend,bud[0])) rotate(arc_turn(len,bend,bud[0])) translate([bud[1],0,0]) rotate(bud[4])
-      scale([bud[2],bud[3],1]) cylinder(r1=1,r2=LAVENDER_TOP_SCALE,h=LAVENDER_THICK,$fn=20);
+  for (bud = lavender_florets(len))
+    translate(arc_pt(len, bend, bud[0])) rotate(arc_turn(len, bend, bud[0])) translate([bud[1], 0, 0]) rotate(bud[4]) lavender_floret(bud[2], bud[3]);
 }
 
 // Baby's breath as its own small round bouquet, a slotted X of n: the flat stem's tip pushes into a hub, and
@@ -431,7 +454,7 @@ else if (part == "slim_foliage") foliage(FOLIAGE_HUB, true);
 else if (part == "bucket") bucket();
 else if (part == "vase") vase();
 else if (part == "vase_neck") vase_neck();
-else if (part == "center") center();
+else if (part == "center") center(CENTER_D, CENTER_H, CENTER_RING);
 else if (part == "stem") stem(STEM_LEN, SOLID_BASE);
 else if (part == "slim_stem") slim_stem(STEM_LEN, SOLID_BASE);
 else if (part == "head_connector") head_connector();

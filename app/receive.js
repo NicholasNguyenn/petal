@@ -1,5 +1,6 @@
 import { naturalRoses } from './model.js';
 import { decodeGift, normalizeGift } from './gift-data.js';
+import { unpackLayout } from './settle.js';
 const $ = id => document.getElementById(id);
 let controller = null, gift = null, worker = null, ready = false, phase = 'loading', queuedSkip = false, focusOnArrival = false;
 const portable=window.PETAL_GIFT;
@@ -127,7 +128,8 @@ async function init() {
       control: $('open-card'), onPhase: setPhase, onNote: showNote,
       onReady: () => { ready = true; $('open-card').disabled = phase !== 'waiting'; if (queuedSkip) controller.open(true); },
     });
-    let posed=portable?.poses;
+    // A gift file, or a link that carries the sender's arrangement, shows exactly that without settling again.
+    let posed=portable?.poses||(gift.stems&&unpackLayout(gift.flowers,gift.stems));
     if(!posed&&preview){try{
       const saved=JSON.parse(sessionStorage.getItem('petal:export'))?.poses;
       if(Array.isArray(saved?.at)&&saved.at.length===gift.flowers.length&&gift.flowers.every(f=>saved.at.some(([id])=>id===f.id)))posed=saved;

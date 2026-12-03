@@ -34,7 +34,7 @@ FIT_TEST = [{"name": "Fit coupon", "detail": "print and test first", "color": "a
             {"name": "Test peg", "detail": "print and test first", "color": "any", "qty": 1, "geometry": {"piece": "test_peg"}}]
 # Head designs may come from a model, so every number is range-checked before OpenSCAD sees it.
 TIER = {"n": (1, 40), "r": (0, 20), "h": (0, 30), "tilt": (0, 90), "phase": (-3600, 3600)}
-PETAL = {"len": (3, 60), "width": (1, 60), "cup": (0, 1.5), "curl": (-0.3, 0.3), "tip": (-0.3, 0.3), "wave": (0, 1.5), "thick": (0.8, 4)}
+PETAL = {"len": (3, 60), "width": (1, 60), "cup": (0, 1.5), "curl": (-0.3, 0.5), "tip": (-0.3, 0.3), "wave": (0, 1.5), "thick": (0.8, 4), "root": (0, 0.9), "point": (0, 1), "trunc": (0, 0.5), "notch": (0, 0.2)}
 MIN_TILT = 48  # a lower petal shell hangs over air; it has to lie flat instead
 MAX_PETALS = 120  # keeps one render well inside OpenSCAD's 120 s limit
 
@@ -75,7 +75,12 @@ def scad_tiers(tiers):
         if (flat and tilt != 0) or (not flat and tilt < MIN_TILT):
             raise Rejected(f"a petal at {tilt}° has to lie flat (0°) or rise at least {MIN_TILT}° to print without supports")
         petal = [num(p, k, *PETAL[k]) for k in ("len", "width", "cup", "curl", "tip")]
-        out.append([int(n), r, h, tilt, phase, petal + [p.get("pointed") is True, num(p, "wave", *PETAL["wave"]), num(p, "thick", *PETAL["thick"])], flat])
+        pointed = p.get("pointed") is True
+        # root/point/trunc/notch (model.js petalShape, petalPoint) are sent only when a recipe sets one, so older
+        # parts keep their cache keys.
+        extra = ("root", "point", "trunc", "notch")
+        shape = [num(p, k, *PETAL[k]) if k in p else (int(pointed) if k == "point" else 0) for k in extra] if any(k in p for k in extra) else []
+        out.append([int(n), r, h, tilt, phase, petal + [pointed, num(p, "wave", *PETAL["wave"]), num(p, "thick", *PETAL["thick"])] + shape, flat])
     if sum(t[0] for t in out) > MAX_PETALS:
         raise Rejected(f"a head can have at most {MAX_PETALS} petals")
     return out
@@ -152,6 +157,11 @@ def defines(geo):
             if 2 * values["SLIM_SHOULDER"] < values["STEM_D"] - values["SLIM_D"]:
                 raise Rejected("slim stem shoulders must rise at least 45 degrees")
         return values
+    if piece == "center" and "d" in geo:  # a sized center (model.js centerSize); the daisy's uses the defaults
+        d, ring = num(geo, "d", 10, 17), num(geo, "ring", 0, 3)
+        if d / 2 + ring > 9.2:
+            raise Rejected("a center has to fit the flat middle of its petal layer (9.2 mm radius)")
+        return {"part": piece, "CENTER_D": d, "CENTER_H": num(geo, "h", 8.5, 10), "CENTER_RING": ring}
     if piece != "head":
         return {"part": piece}
     core = rows(geo["core"], 8, [(0, 20), (0, 30)]) if geo.get("core") else []

@@ -49,3 +49,22 @@ for (let t = 0; t <= 12; t += .017) {
 }
 for (let i=0;i<36;i++) assert.deepEqual(flowerRise(OPENING,i,36),{scale:1,lift:0,visible:true,settled:true});
 console.log(`Gift data and reveal: Unicode/self-contained links (${encoded.length} chars), bounded input, decompression limit, exact endpoints and opening order pass.`);
+
+// A link carries the sender's loose arrangement (settle.js packLayout), and the card rebuilds the same placements.
+{
+  const { settle, packLayout, unpackLayout } = await import('./settle.js');
+  const flowers = start('two roses, two daisies, one tulip and one lavender'), placed = settle(flowers), stems = packLayout(flowers, placed);
+  const card = { v: 1, flowers, loose: true, rounded: false, to: 'Mai', from: 'Nick', message: 'Hi', stems };
+  const link = await encodeGift(card), back = await decodeGift(link);
+  assert.deepEqual(back.stems, JSON.parse(JSON.stringify(stems)), 'the arrangement survives the link');
+  assert.ok(link.length < 3000, `a link with its arrangement stays short (${link.length} chars)`);
+  const rebuilt = unpackLayout(back.flowers, back.stems), d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+  for (const f of flowers) assert.ok(d(placed.at.get(f.id), rebuilt.at.get(f.id)) < 0.01 && d(placed.at.get(f.id).head, rebuilt.at.get(f.id).head) < 1e-4, `${f.species} lands where the sender saw it`);
+  assert.deepEqual(rebuilt.fillers.map(p => [p.kind, p.bend]), placed.fillers.map(p => [p.kind, p.bend]));
+  for (const p of placed.fillers) assert.ok(rebuilt.fillers.some(q => d(p, q) < 0.01), 'fillers land where the sender saw them');
+  // Out-of-range or mismatched arrangements are dropped (the card arranges itself), never trusted.
+  for (const bad of [{ s: stems.s.slice(1), f: [] }, { s: stems.s.map((q, i) => i ? q : [999, ...q.slice(1)]), f: [] }, { s: stems.s, f: [['tree', ...stems.s[0]]] }, { s: stems.s.map(q => [...q.slice(0, 5), 33]), f: [] }, 'x'])
+    assert.equal(normalizeGift({ ...card, stems: bad }).stems, undefined);
+  assert.equal(normalizeGift({ ...card, loose: false }).stems, undefined, 'a pegged bouquet arranges the same everywhere');
+  console.log(`ok gift link carries the arrangement (${link.length} chars)`);
+}
