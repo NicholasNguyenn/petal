@@ -422,14 +422,16 @@ module insert() {
   }
 }
 
-// ---- fit test, in every kit: print these first ----
-// Keyed holes with crush ribs of 0.3, 0.4 and 0.5 mm (labeled 3, 4, 5); the parts use 4.
+// ---- fit test: the small calibration kit, and any full kit that asks for it ----
+// Keyed holes with crush ribs of 0.1 to 0.5 mm (labeled 1 to 5); the parts use the hole you choose, 4 by default.
+// Against the 5 mm peg, hole 3 is a zero-clearance fit; holes 1 and 2 leave 0.2 and 0.1 mm of clearance per side
+// for printers that print holes small.
 module coupon() {
-  ribs = [0.3, 0.4, 0.5];
+  ribs = [0.1, 0.2, 0.3, 0.4, 0.5];
   difference() {
-    translate([-7, -7, 0]) cube([42, 14, 10]);
-    for (k = [0 : 2]) translate([k * 14, 0, 10]) mirror([0, 0, 1]) rib_hole(rib = ribs[k]);  // open on top
-    for (k = [0 : 2]) translate([k * 14, -6.2, 10 - 0.6]) linear_extrude(1) text(str(ribs[k] * 10), size = 3, halign = "center");
+    translate([-7, -7, 0]) cube([14 * len(ribs), 14, 10]);
+    for (k = [0 : len(ribs) - 1]) translate([k * 14, 0, 10]) mirror([0, 0, 1]) rib_hole(rib = ribs[k]);  // open on top
+    for (k = [0 : len(ribs) - 1]) translate([k * 14, -6.2, 10 - 0.6]) linear_extrude(1) text(str(round(ribs[k] * 10)), size = 3, halign = "center");
   }
 }
 

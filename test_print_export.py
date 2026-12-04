@@ -61,8 +61,10 @@ class ExportTests(unittest.TestCase):
     def test_joint_setting_and_neck_test(self):
         order = {**self.order, 'calibration': {'rib': 0.3}}
         self.assertTrue(all(r['geometry']['jointRib'] == 0.3 for r in serve.kit_rows(order)))
-        for bad in [0.2, 0.35, 0.6, True, '3']:
+        for bad in [0, 0.05, 0.35, 0.6, True, '3']:
             with self.assertRaises(serve.Rejected): serve.kit_rows({**order, 'calibration': {'rib': bad}})
+        for loose in [0.1, 0.2]:  # holes 1 and 2, for printers that print holes small
+            self.assertTrue(all(r['geometry']['jointRib'] == loose for r in serve.kit_rows({**order, 'calibration': {'rib': loose}})))
         vase = {'piece': 'vase', 'profile': [[45,0],[49,8],[49,25],[18,92],[18,105]], 'wall': .8, 'floor': 4, 'flutes': 16, 'fluteDepth': .025}
         with zipfile.ZipFile(io.BytesIO(serve.build_zip({**order, 'rows': self.order['rows'] + [{'name':'Vase','color':'slate','qty':1,'geometry':vase}]}))) as archive:
             self.assertIn('Add dry ballast',archive.read('parts-list.md').decode())

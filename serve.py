@@ -29,6 +29,8 @@ CACHE = ROOT / "out" / "parts"
 PROFILE = json.loads((ROOT / "profile.json").read_text(encoding="utf-8"))
 NO_SOCKETS = dict.fromkeys(b.CONNECTOR_FIELDS, 0)
 PIECES = {"head", "center", "stem", "slim_stem", "head_connector", "bend", "leaf", "foliage", "slim_foliage", "thin_lavender", "thin_sprig", "sprig_hub", "sprig_fin", "foot", "insert", "bucket", "vase", "coupon", "test_peg", "vase_neck"}
+# Crush-rib heights the coupon tests (holes 1 to 5) and the sockets can be made with. 0.4 is the standard.
+JOINT_RIBS = (0.1, 0.2, 0.3, 0.4, 0.5)
 # The fit test for the keyed joint. A full kit holds it only when the order turns it on (calibration.fitTest);
 # the small calibration kit always holds it.
 FIT_TEST = [{"name": "Fit coupon", "detail": "print and test first", "color": "any", "qty": 1, "geometry": {"piece": "coupon"}},
@@ -174,9 +176,9 @@ def defines(geo):
 def build_piece(geo):
     """Render one piece, cached by its source and inputs, and check the mesh. Returns (stl bytes, stats, warnings)."""
     d = defines(geo)
-    rib = num(geo, "jointRib", 0.3, 0.5) if "jointRib" in geo else 0.4
-    if rib not in (0.3, 0.4, 0.5):
-        raise Rejected("jointRib must be 0.3, 0.4 or 0.5")
+    rib = num(geo, "jointRib", 0.1, 0.5) if "jointRib" in geo else 0.4
+    if rib not in JOINT_RIBS:
+        raise Rejected("jointRib must be 0.1, 0.2, 0.3, 0.4 or 0.5")
     if geo.get("piece") != "coupon":
         d["RIB"] = rib
     stl = CACHE / f"{b.digest(PARTS_SCAD.read_text(encoding='utf-8'), d)}.stl"
@@ -226,7 +228,7 @@ def parts_list(m):
     out += ["", f"{sum(r['qty'] for r in m['rows'])} pieces in all.", "",
             "## Printing", "Print every piece as exported, flat side down, with no supports.", "",
             *(["## Fit test first",
-               "Push the test peg into each coupon hole. Holes 3, 4 and 5 have crush ribs of 0.3, 0.4 and 0.5 mm; the parts use 4. The peg should go in with firm thumb pressure, hold, and come back out. Its groove only fits one way: that's the key that keeps bent stems facing out.", ""] if m.get("fit_test") else NO_FIT_TEST),
+               "Push the test peg into each coupon hole. Holes 1 to 5 have crush ribs of 0.1 to 0.5 mm; the parts use hole " + str(round(m.get('calibration', {}).get('rib', 0.4) * 10)) + ". The peg should go in with firm thumb pressure, hold, and come back out. Its groove only fits one way: that's the key that keeps bent stems facing out.", ""] if m.get("fit_test") else NO_FIT_TEST),
             "## Putting it together",
             "1. Put some weight in the bucket (coins or sand), then press the insert in, pegs up. It wedges in the taper just below the rim.",
             "2. Build each stem up from its peg as listed under Stem by stem. Pegs push into ribbed holes, groove to key, so each piece only goes on one way, and the key turns every bent piece to curve outward; leaf rings slide over a peg.",
@@ -262,9 +264,9 @@ def kit_rows(order):
     if not isinstance(rows, list) or not 1 <= len(rows) <= 100:
         raise Rejected("send 1 to 100 kit rows")
     calibration = order.get("calibration") or {}
-    rib = num(calibration, "rib", 0.3, 0.5) if "rib" in calibration else 0.4
-    if rib not in (0.3, 0.4, 0.5):
-        raise Rejected("choose joint test 3, 4 or 5")
+    rib = num(calibration, "rib", 0.1, 0.5) if "rib" in calibration else 0.4
+    if rib not in JOINT_RIBS:
+        raise Rejected("choose joint test hole 1, 2, 3, 4 or 5")
     return [{**r, "geometry": {**(r.get("geometry") or {}), "jointRib": rib}} for r in (FIT_TEST if wants_fit_test(order) else []) + rows]
 
 
@@ -317,10 +319,10 @@ def calibration_guide(rib, sleeve):
            *(["- Print the vase-neck sleeve on its own in spiral-vase mode, with ZERO top and bottom layers and no infill. Use the nozzle, line width and flow planned for the vase."] if sleeve else []),
            "- Let everything cool completely before testing. Warm plastic fits looser than it will later.", "",
            "## 2. Test the joint",
-           "- Push the test peg into holes 3, 4 and 5. Their crush ribs are 0.3, 0.4 and 0.5 mm, from least grip to most; 4 is the standard.",
+           "- Push the test peg into holes 1 to 5. Their crush ribs are 0.1 to 0.5 mm, from least grip to most; 4 is the standard. If your printer makes holes a little small, a lower number will fit.",
            "- Choose the hole that takes firm thumb pressure, holds, and pulls back out without splitting or whitening.",
            "- The peg's groove fits only one way. That key keeps bent stems facing out.",
-           "- If even hole 3 is too tight, or hole 5 is still loose, fix the slicer rather than the hole: check flow and horizontal expansion, then print the coupon again. Never scale the kit to fix a joint.", ""]
+           "- If even hole 1 is too tight, or hole 5 is still loose, fix the slicer rather than the hole: check flow and horizontal expansion, then print the coupon again. Never scale the kit to fix a joint.", ""]
     if sleeve:
         out += ["## 3. Measure the vase neck",
                 "- Measure the sleeve's inner opening with calipers in several directions and note the smallest reading. Petal compares it with the designed opening.",

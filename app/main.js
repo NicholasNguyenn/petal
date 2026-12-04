@@ -642,7 +642,7 @@ $('calibration-kit').addEventListener('click',async()=>{
   button.disabled=true;status.textContent='Checking the small test parts…';
   try{
     const response=await fetch('api/calibration',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(300000),
-      body:JSON.stringify({request:[said,...changes].join(', then '),mode:'loose',rows,calibration:{rib:[.3,.4,.5].includes(fit.rib)?fit.rib:.4}})});
+      body:JSON.stringify({request:[said,...changes].join(', then '),mode:'loose',rows,calibration:{rib:[.1,.2,.3,.4,.5].includes(fit.rib)?fit.rib:.4}})});
     if(!response.ok)throw new Error((await response.json().catch(()=>({}))).error||`The server answered ${response.status}.`);
     const url=URL.createObjectURL(await response.blob()),a=document.createElement('a');
     a.href=url;a.download='petal-calibration.zip';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);

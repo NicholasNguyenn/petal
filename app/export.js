@@ -34,7 +34,7 @@ function init() {
   const getPlateViewer=()=>plateViewer ||= createPlateViewer($('plates'),colorHex);
   const modelPlate=()=>{if(!$('print-panel').hidden)getPlateViewer().sample();};
   const calibration=read(localStorage,'petal:fit')||{};
-  if([.3,.4,.5].includes(calibration.rib))$('joint-fit').value=calibration.rib;
+  if([.1,.2,.3,.4,.5].includes(calibration.rib))$('joint-fit').value=calibration.rib;
   $('test-filament').value=typeof calibration.filament==='string'?calibration.filament:'';
   const vaseRow=order.rows.find(r=>r.geometry.piece==='vase');
   $('vase-calibration').hidden=!vaseRow;

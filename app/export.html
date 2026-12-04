@@ -96,8 +96,8 @@
         </section>
 
         <section class="block calibration" aria-labelledby="fit-heading"><h2 id="fit-heading">Fit test first</h2>
-          <p class="note">Use the same printer, filament, layer height and cooling as your kit. The fit coupon has holes 3, 4 and 5. Pick the hole that holds the peg firmly by hand without forcing it.</p>
-          <label>Best-fitting test hole<select id="joint-fit"><option value="0.4">4 · standard</option><option value="0.3">3 · less grip</option><option value="0.5">5 · more grip</option></select></label>
+          <p class="note">Use the same printer, filament, layer height and cooling as your kit. The fit coupon has holes 1 to 5, from loosest to tightest. Pick the hole that holds the peg firmly by hand without forcing it.</p>
+          <label>Best-fitting test hole<select id="joint-fit"><option value="0.1">1 · loosest</option><option value="0.2">2 · looser</option><option value="0.3">3 · less grip</option><option value="0.4" selected>4 · standard</option><option value="0.5">5 · more grip</option></select></label>
           <label>Filament used for this test<input id="test-filament" maxlength="80" placeholder="For example, green PLA · 0.2 mm layers"></label>
           <label class="check"><input type="checkbox" id="joint-tested"> I tested this joint fit by hand</label>
           <div id="vase-calibration"><p class="note">The test kit also includes a 12 mm sleeve of this vase’s neck. Print it alone in spiral-vase mode, with zero top/bottom layers and no infill. Check the opening with calipers; it tests the neck, not the vase’s stability.</p><label>Measured inner neck diameter · mm<input id="neck-measured" type="number" step="0.1" min="1" max="200" placeholder="After printing the sleeve"></label><p id="neck-result" class="note" role="status"></p></div>

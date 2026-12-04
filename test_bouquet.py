@@ -258,12 +258,15 @@ def test_print_calibration():
     """Fit choice changes actual socket ribs, while the reference coupon stays fixed."""
     import serve
     volumes = []
-    for rib in (.3, .4, .5):
+    for rib in (.1, .2, .3, .4, .5):
         _, st, warnings = serve.build_piece({'piece':'slim_stem', 'length':40, 'jointRib':rib})
         assert not warnings, warnings
         volumes.append(st['volume_mm3'])
-    assert volumes[0] < volumes[1] < volumes[2], volumes
-    assert serve.build_piece({'piece':'coupon', 'jointRib':.3})[0] == serve.build_piece({'piece':'coupon', 'jointRib':.5})[0]
+    assert volumes == sorted(volumes) and len(set(volumes)) == 5, volumes
+    assert serve.build_piece({'piece':'coupon', 'jointRib':.1})[0] == serve.build_piece({'piece':'coupon', 'jointRib':.5})[0]
+    _, st, warnings = serve.build_piece({'piece':'coupon'})
+    assert not warnings and st['closed'] and st['bodies'] == 1, (st, warnings)
+    assert [round(b - a, 1) for a, b in zip(st['min'], st['max'])] == [70, 14, 10], st  # five holes, 1 to 5
     for flutes in (0, 16):
         _, st, warnings = serve.build_piece({'piece':'vase_neck', 'profile':[[45,0],[49,8],[49,25],[18,92],[18,105]], 'wall':.8, 'floor':4, 'flutes':flutes, 'fluteDepth':.025})
         assert not warnings and st['closed'] and st['bodies'] == 1, (st, warnings)
