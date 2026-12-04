@@ -13,7 +13,7 @@ python -m pip install -r requirements.txt
 python serve.py 8779
 ```
 
-Open <http://127.0.0.1:8779>. To use the default port 8770, run `python serve.py` instead. The server listens only on this computer.
+Open <http://127.0.0.1:8779>. To use the default port 8770, run `python serve.py` instead, or `npm start` from the repo root. The server listens only on this computer.
 On Windows, double-click `start.bat` (optionally `start.bat <port>`): it starts the server if it isn't running and opens the builder.
 
 For print export, install [OpenSCAD](https://openscad.org/downloads.html), put `openscad` on PATH, and restart Petal. Alternatively set the `OPENSCAD` environment variable to the executable. The optional ignored `tools/openscad/` folder is another supported installation location; no bundled tool is required. Printer assumptions in `profile.json` are geometry-check limits, not a calibrated physical printer profile.

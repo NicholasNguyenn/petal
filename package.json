@@ -1,0 +1,9 @@
+{
+  "name": "petal",
+  "private": true,
+  "description": "Petal: design a bouquet in 3D, then send it as a digital card or print it as a kit.",
+  "scripts": {
+    "start": "python serve.py",
+    "test": "npm test --prefix app"
+  }
+}
