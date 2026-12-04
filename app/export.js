@@ -29,7 +29,6 @@ function init() {
     return;
   }
   const order = bundle.order;
-  if(!order.rows.some(r=>r.geometry.piece==='vase'))document.querySelector('.kit-note').textContent='Print the joint test first. Assemble the stems bottom-up, then arrange the loose flowers by hand.';
   let measured = null, measuring = null, currentPlan = null, building = false, flow;
   let plateViewer;
   const getPlateViewer=()=>plateViewer ||= createPlateViewer($('plates'),colorHex);
@@ -39,7 +38,8 @@ function init() {
   $('test-filament').value=typeof calibration.filament==='string'?calibration.filament:'';
   const vaseRow=order.rows.find(r=>r.geometry.piece==='vase');
   $('vase-calibration').hidden=!vaseRow;
-  const fitSettings=()=>({rib:Number($('joint-fit').value),filament:$('test-filament').value, tested:$('joint-tested').checked, printer:$('printer').value, neckMeasured: vaseRow && Number($('neck-measured').value)>=1 && Number($('neck-measured').value)<=200 ? Number($('neck-measured').value) : null});
+  // The joint fit test (coupon and test peg) is opt-in: the box starts unticked on every visit and isn't remembered.
+  const fitSettings=()=>({fitTest:$('include-fit-test').checked,rib:Number($('joint-fit').value),filament:$('test-filament').value, tested:$('joint-tested').checked, printer:$('printer').value, neckMeasured: vaseRow && Number($('neck-measured').value)>=1 && Number($('neck-measured').value)<=200 ? Number($('neck-measured').value) : null});
   const printOrder=()=>({...order,calibration:fitSettings()});
   function fitStatus(){
     if(currentPlan)currentPlan.calibration=fitSettings();
@@ -55,6 +55,9 @@ function init() {
     if(id==='joint-fit'){measured=null;measure();}
   });
   fitStatus();
+  const kitNote=()=>{const fit=$('include-fit-test').checked;document.querySelector('.kit-note').textContent=(vaseRow?`The kit holds STLs and a parts list for your slicer. ${fit?'Print the joint test first, and the vase alone':'Print the vase alone'} with spiral-vase settings.`:`${fit?'Print the joint test first. ':''}Assemble the stems bottom-up, then arrange the loose flowers by hand.`)+(fit?' Physical fit still needs a small test print.':' It has no joint fit test unless you add one under Your build plates.');};
+  $('include-fit-test').addEventListener('input',()=>{kitNote();measured=null;measure();update();});
+  kitNote();
   $('download-calibration').addEventListener('click',async()=>{
     const button=$('download-calibration');button.disabled=true;$('calibration-status').textContent='Checking the small test parts…';
     try{
@@ -222,7 +225,7 @@ function init() {
     $('download-kit').disabled = true; $('download-plan').disabled = true;
     const selected = PRINTERS.find(p => p.id === $('printer').value), s = printerSettings();
     $('dimensions').disabled = !selected || building;
-    for (const id of ['printer', 'color-mode', 'color-slots', 'include-vase','joint-fit','test-filament','joint-tested','neck-measured','download-calibration']) $(id).disabled = building || (id==='joint-fit' && !!measuring);
+    for (const id of ['printer', 'color-mode', 'color-slots', 'include-vase','include-fit-test','joint-fit','test-filament','joint-tested','neck-measured','download-calibration']) $(id).disabled = building || ((id==='joint-fit'||id==='include-fit-test') && !!measuring);
     $('printer-source').replaceChildren();
     if (selected?.source) {
       const a = node('a', 'Manufacturer’s dimensions'); a.href = selected.source; a.target = '_blank'; a.rel = 'noopener';
@@ -251,7 +254,7 @@ function init() {
     try { currentPlan = planPlates(rows, s); }
     catch (error) { $('plan-status').textContent = error.message;modelPlate();return; }
     $('plate-count').textContent = currentPlan.blocked.length ? `${currentPlan.plates.length}+` : currentPlan.plates.length;
-    $('plan-status').textContent = currentPlan.blocked.length ? 'This count covers the parts that fit. Resolve the items below before downloading this printer’s kit.' : `${currentPlan.plates.length} estimated plates, including a separate joint test${rows.some(r => r.piece === 'vase') ? ' and vase' : ''}. Confirm the layout in your slicer.`;
+    $('plan-status').textContent = currentPlan.blocked.length ? 'This count covers the parts that fit. Resolve the items below before downloading this printer’s kit.' : `${currentPlan.plates.length} estimated plates${(apart => apart.length ? `, including a separate ${apart.join(' and ')}` : '')([rows.some(r => r.fit_test) && 'joint test', rows.some(r => r.piece === 'vase') && 'vase'].filter(Boolean))}. Confirm the layout in your slicer.`;
     $('plan-assumptions').hidden = false;
     if (currentPlan.blocked.length) {
       $('blocked').hidden = false; $('blocked').replaceChildren(node('strong', 'A few parts need more room.'));

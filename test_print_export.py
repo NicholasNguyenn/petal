@@ -12,15 +12,40 @@ class ExportTests(unittest.TestCase):
         self.mesh = patch.object(serve, 'build_piece', return_value=(b'STL', {'min': [-10, -10, 0], 'max': [10, 10, 30], 'overhang_mm2': 0}, []))
         self.mesh.start(); self.addCleanup(self.mesh.stop)
 
+    def test_fit_test_is_opt_in(self):
+        # Off unless the order turns it on with an explicit true.
+        for calibration in [None, {}, {'fitTest': False}, {'fitTest': 'yes'}, {'fitTest': 1}]:
+            order = {**self.order, 'calibration': calibration}
+            self.assertEqual([r['name'] for r in serve.kit_rows(order)], ['Rose head'], calibration)
+            self.assertEqual([r['fit_test'] for r in serve.measure_order(order)['rows']], [False])
+        with zipfile.ZipFile(io.BytesIO(serve.build_zip(self.order))) as archive:
+            manifest = json.loads(archive.read('manifest.json'))
+            self.assertEqual([r['name'] for r in manifest['rows']], ['Rose head'])
+            self.assertFalse(manifest['fit_test'])
+            notes = archive.read('parts-list.md').decode()
+            self.assertIn('This kit has no fit coupon or test peg.', notes)
+            self.assertNotIn('## Fit test first', notes)
+        on = {**self.order, 'calibration': {'fitTest': True, 'rib': 0.4}}
+        self.assertEqual([r['name'] for r in serve.kit_rows(on)], ['Fit coupon', 'Test peg', 'Rose head'])
+        with zipfile.ZipFile(io.BytesIO(serve.build_zip(on))) as archive:
+            self.assertTrue(json.loads(archive.read('manifest.json'))['fit_test'])
+            notes = archive.read('parts-list.md').decode()
+            self.assertIn('## Fit test first', notes)
+            self.assertNotIn('This kit has no fit coupon', notes)
+        # The small calibration kit is the fit test, so it always holds the coupon and peg.
+        self.assertEqual([r['name'] for r in serve.kit_rows(serve.calibration_order(self.order))][:2], ['Fit coupon', 'Test peg'])
+
     def test_measured_plan_matches_zip(self):
-        measured = serve.measure_order(self.order)['rows']
-        self.assertEqual([r['qty'] for r in measured], [1, 1, 3])
-        self.assertEqual([r['fit_test'] for r in measured], [True, True, False])
+        for fit, expected in [(False, [False]), (True, [True, True, False])]:
+            order = {**self.order, 'calibration': {'fitTest': fit}}
+            measured = serve.measure_order(order)['rows']
+            self.assertEqual([r['fit_test'] for r in measured], expected)
+            self.assertEqual([r['qty'] for r in measured], [1, 1, 3][-len(expected):])
+            with zipfile.ZipFile(io.BytesIO(serve.build_zip(order))) as archive:
+                self.assertEqual([r['file'] for r in measured], [r['file'] for r in json.loads(archive.read('manifest.json'))['rows']])
         self.assertEqual(measured[-1]['size_mm'], [20, 20, 30])
         guide = {'estimated': True, 'printer': {'width': 256}, 'plates': []}
         with zipfile.ZipFile(io.BytesIO(serve.build_zip({**self.order, 'print_plan': guide}))) as archive:
-            manifest = json.loads(archive.read('manifest.json'))
-            self.assertEqual([r['file'] for r in measured], [r['file'] for r in manifest['rows']])
             self.assertEqual(json.loads(archive.read('print-plan.json')), guide)
             self.assertIn('parts-list.md', archive.namelist())
             notes=archive.read('parts-list.md').decode()
@@ -31,7 +56,7 @@ class ExportTests(unittest.TestCase):
     def test_old_export_still_works(self):
         with zipfile.ZipFile(io.BytesIO(serve.build_zip(self.order))) as archive:
             self.assertNotIn('print-plan.json', archive.namelist())
-            self.assertEqual(len(json.loads(archive.read('manifest.json'))['rows']), 3)
+            self.assertEqual(len(json.loads(archive.read('manifest.json'))['rows']), 1)
 
     def test_joint_setting_and_neck_test(self):
         order = {**self.order, 'calibration': {'rib': 0.3}}
@@ -46,7 +71,9 @@ class ExportTests(unittest.TestCase):
         self.assertEqual(neck, {**vase, 'piece':'vase_neck'})
         self.assertEqual(serve.defines(neck)['part'], 'vase_neck')
         with zipfile.ZipFile(io.BytesIO(serve.build_zip(cal))) as archive:
-            self.assertIn('calibration.md', archive.namelist())
+            guide = archive.read('calibration.md').decode()
+            for step in ['## 1. Print', '## 2. Test the joint', '## 3. Measure the vase neck', '## 4. Enter the results in Petal', '## 5. Confirm before the full print', 'made at hole 3.']:
+                self.assertIn(step, guide)
             self.assertEqual(json.loads(archive.read('manifest.json'))['calibration']['rib'], 0.3)
 
     def test_bad_inputs_rejected(self):

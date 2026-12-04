@@ -132,10 +132,10 @@ def test_print_kit():
             {"name": "Stem segments", "color": "green", "qty": 2, "geometry": {"piece": "stem"}},
             {"name": "Bent stem segments", "color": "green", "qty": 1, "geometry": {"piece": "bend", "angle": 30}}]
     steps = [{"label": "Tulip 45 mm", "peg": 0, "lean": 0, "steps": ["30 mm stem piece", "leaf ring", "30 mm stem piece", "tulip head"]}]
-    z = zipfile.ZipFile(io.BytesIO(serve.build_zip({"request": "one tulip", "rows": rows, "builds": steps})))
+    z = zipfile.ZipFile(io.BytesIO(serve.build_zip({"request": "one tulip", "rows": rows, "builds": steps, "calibration": {"fitTest": True}})))
     assert "Peg 1 (leans 0°), Tulip 45 mm: 30 mm stem piece → leaf ring" in z.read("parts-list.md").decode()
     m = json.loads(z.read("manifest.json"))
-    assert [r["name"] for r in m["rows"][:2]] == ["Fit coupon", "Test peg"], "every kit starts with the fit test"
+    assert [r["name"] for r in m["rows"][:2]] == ["Fit coupon", "Test peg"], "a kit with the fit test turned on starts with it"
     assert [r["qty"] for r in m["rows"][2:]] == [1, 2, 1] and all(r["file"] in z.namelist() for r in m["rows"]), m
     assert "parts-list.md" in z.namelist()
     low = json.loads(json.dumps(rows))

@@ -33,7 +33,18 @@
         <button type="button" data-view="top" aria-pressed="false">Top</button>
         <button type="button" id="earlier-crown" hidden>Compare earlier</button>
       </nav>
-      <div class="file-options"><button id="save-bouquet" type="button">Save bouquet</button><button id="open-bouquet" type="button">Open bouquet</button><button id="start-over" type="button">New mixed bouquet</button><button id="open-help" type="button">Help and keys</button></div>
+      <div class="file-options"><button id="save-bouquet" type="button">Save bouquet</button><button id="open-bouquet" type="button">Open bouquet</button><button id="calibration-kit" type="button">Get small calibration kit</button><button id="start-over" type="button">New mixed bouquet</button><button id="open-help" type="button">Help and keys</button></div>
+      <details class="kit-details calibration-howto"><summary>How to use the calibration kit</summary>
+        <ol>
+          <li>Print the coupon, test peg and short stem with the printer, filament, layer height and cooling you’ll use for the bouquet, at their original scale. Print a vase-neck sleeve on its own in spiral-vase mode.</li>
+          <li>Let them cool, then push the peg into holes 3, 4 and 5. Pick the hole that takes firm thumb pressure, holds, and pulls out again without splitting or whitening.</li>
+          <li>If even hole 3 is too tight, or hole 5 is still loose, adjust flow or horizontal expansion in your slicer and print the coupon again. Don’t scale the parts.</li>
+          <li>Measure the sleeve’s opening with calipers in a few directions and note the smallest reading.</li>
+          <li>On the 3D print kit page, open “Already printed the test? Enter results” and enter the hole and the reading. Every joint in your full kit uses that hole.</li>
+          <li>Picked hole 3 or 5? Download this kit again and reprint the short stem. Its socket uses your choice, so it should feel like that hole.</li>
+        </ol>
+        <p>Test again when you change filament, nozzle, layer height or slicer settings. The ZIP’s calibration.md has these steps too.</p>
+      </details>
       <input id="bouquet-file" type="file" accept=".json,application/json" hidden>
       <p id="save-state" role="status"></p>
     </div></details>

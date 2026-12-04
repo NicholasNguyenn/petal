@@ -632,6 +632,24 @@ $('save-bouquet').addEventListener('click',()=>{
   const a=document.createElement('a');a.href=url;a.download='petal-bouquet.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 });
 $('open-bouquet').addEventListener('click',()=>$('bouquet-file').click());
+// The export page's small fit test, without leaving the builder: fit coupon, test peg, a short stem and, with a vase,
+// a sleeve of its neck. It uses the joint fit last chosen on the export page (hole 4 until one is chosen).
+$('calibration-kit').addEventListener('click',async()=>{
+  const button=$('calibration-kit'),status=$('save-state'),rows=kit(flowers).rows;
+  if(button.disabled)return;
+  if(!rows.length){status.textContent='Add a flower first: the kit matches its stems and vase.';return;}
+  let fit={};try{fit=JSON.parse(localStorage.getItem('petal:fit'))||{};}catch{/* Use the standard fit. */}
+  button.disabled=true;status.textContent='Checking the small test parts…';
+  try{
+    const response=await fetch('api/calibration',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(300000),
+      body:JSON.stringify({request:[said,...changes].join(', then '),mode:'loose',rows,calibration:{rib:[.3,.4,.5].includes(fit.rib)?fit.rib:.4}})});
+    if(!response.ok)throw new Error((await response.json().catch(()=>({}))).error||`The server answered ${response.status}.`);
+    const url=URL.createObjectURL(await response.blob()),a=document.createElement('a');
+    a.href=url;a.download='petal-calibration.zip';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    status.textContent=`Downloaded the fit coupon, test peg, short stem${rows.some(r=>r.geometry?.piece==='vase')?' and vase-neck sleeve':''}. Print and test them before the full kit, following the steps above.`;
+  }catch(error){status.textContent=`Couldn’t make the calibration kit: ${error.name==='TimeoutError'?'it took too long':error.message.replace(/\.$/,'')}.`;}
+  finally{button.disabled=false;}
+});
 $('bouquet-file').addEventListener('change',async e=>{
   const file=e.target.files[0];if(!file)return;
   try{if(file.size>100000)throw new Error('Choose a bouquet file smaller than 100 KB.');

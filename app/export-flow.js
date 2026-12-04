@@ -37,7 +37,7 @@ export function createExportFlow({order,onRoute,getPlan,isBusy,saveCard}){
   $('printer-dimensions').append($('printer-source'));
   $('gift-message').rows=3;
   const savedSetup=el('button','Use my saved setup · review plates','text-button');savedSetup.type='button';savedSetup.id='reuse-setup';printer.append(savedSetup);
-  const review=section('plates','Your build plates',[printSheet.querySelector('.facts'),$('plan-status'),$('blocked'),$('include-vase-label')]);
+  const review=section('plates','Your build plates',[printSheet.querySelector('.facts'),$('plan-status'),$('blocked'),$('include-vase-label'),$('include-fit-label')]);
   const result=el('details',undefined,'fit-results'),resultSummary=el('summary','Already printed the test? Enter results');result.append(resultSummary);
   const calTitle=calibration.querySelector('h2'),calButton=$('download-calibration'),calStatus=$('calibration-status');
   for(const n of [...calibration.children])if(![calTitle,calButton,calStatus].includes(n))result.append(n);
@@ -99,7 +99,7 @@ export function createExportFlow({order,onRoute,getPlan,isBusy,saveCard}){
     }
     print.dataset.files=String(!!state.print.kit);files.hidden=!state.print.kit;calIntro.hidden=calButton.hidden=result.hidden=full.hidden=!!state.print.kit;
     calButton.className=$('joint-tested').checked?'button outline':'button send';full.className=$('joint-tested').checked?'button send':'text-button';full.textContent=$('joint-tested').checked?'Get the full kit':'Continue without a fit test';
-    fullState.textContent=$('joint-tested').checked?'Hand-fit recorded. Confirm these layouts in your slicer.':'Physical fit is untested. Print the included joint test before the rest of the kit.';
+    fullState.textContent=$('joint-tested').checked?'Hand-fit recorded. Confirm these layouts in your slicer.':$('include-fit-test').checked?'Physical fit is untested. Print the included joint test before the rest of the kit.':'Physical fit is untested. Add the joint fit test under Your build plates to print it first.';
   }
   function go(index,{focus=true,mode='push'}={}){
     if(!route||isBusy())return;const r=route,i=Math.max(0,Math.min(names[r].length-1,index)),problem=gate(r,i),c=controls[r];
@@ -121,7 +121,7 @@ export function createExportFlow({order,onRoute,getPlan,isBusy,saveCard}){
   }
   savedSetup.onclick=()=>go(2);full.onclick=()=>{state.print.kit=true;refresh();writeURL();};testBack.onclick=()=>{state.print.kit=false;refresh();writeURL();};
   for(const root of [print,card])root.addEventListener('input',event=>{
-    if(root===print&&['printer','bed-width','bed-depth','bed-height','color-mode','color-slots','include-vase','joint-fit','test-filament'].includes(event.target.id))state.print.kit=false;
+    if(root===print&&['printer','bed-width','bed-depth','bed-height','color-mode','color-slots','include-vase','include-fit-test','joint-fit','test-filament'].includes(event.target.id))state.print.kit=false;
     controls[route]?.error.replaceChildren();refresh();remember();
   });
   window.addEventListener('pagehide',()=>{if(route==='digital')saveCard();remember();});

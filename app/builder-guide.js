@@ -3,6 +3,8 @@ import {COLORS,SPECIES,LIMITS,GLAZES,readRequest,pinkRoses} from './model.js';
 import {canRound} from './dome.js';
 import {VASE_SHAPES,designedShape,shapeVase} from './vase-shapes.js';
 import {styledVase} from './builder-state.js';
+// A changed count rolls to its new number: up when it grew, down when it shrank. Reduced motion just swaps it.
+const roll=(node,up)=>{if(!node.animate||matchMedia('(prefers-reduced-motion: reduce)').matches)return;node.animate([{transform:`translateY(${up?'':'-'}55%)`,opacity:0},{transform:'none',opacity:1}],{duration:220,easing:'cubic-bezier(.16,1,.3,1)'});};
 export const BUILDER_STEPS=['flowers','colors','arrangement'];
 export const PALETTES=[
   {id:'pink',name:'Pink & cream',swatches:['pink','blush','cream'],colors:{rose:['pink','blush','cream'],daisy:['white'],tulip:['pink'],dahlia:['blush'],lavender:['white'],ranunculus:['blush','pink'],anemone:['white'],cosmos:['pink','blush']}},
@@ -115,7 +117,7 @@ export function createBuilderGuide({snapshot,commit,onPick=()=>{},restored=false
     if(!f.length)step=0;
     document.body.dataset.builderStep=BUILDER_STEPS[step];title.textContent=titles[step];title.tabIndex=-1;groups.forEach((g,i)=>g.hidden=i!==step);
     navButtons.forEach((b,i)=>{b.disabled=i>0&&!f.length;if(i===step)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');});
-    for(const [species,input]of inputs){const count=f.filter(x=>x.species===species).length;if(document.activeElement!==input)input.value=count;input.max=40-(f.length-count);controls.get(species).minus.disabled=count===0;controls.get(species).plus.disabled=f.length>=40;controls.get(species).pick.disabled=f.length>=40;}
+    for(const [species,input]of inputs){const count=f.filter(x=>x.species===species).length;if(document.activeElement!==input&&input.value!==String(count)){const up=count>Number(input.value);input.value=count;if(input.dataset.shown)roll(input,up);}input.dataset.shown='1';input.max=40-(f.length-count);controls.get(species).minus.disabled=count===0;controls.get(species).plus.disabled=f.length>=40;controls.get(species).pick.disabled=f.length>=40;}
     total.textContent=`${f.length} ${f.length===1?'flower':'flowers'} · up to 40`;
     if(signature!==lastSignature){
       const previous=scope.value;scope.replaceChildren();for(const id of ['all',...new Set(f.map(x=>x.species))]){const o=el('option',id==='all'?'All flowers':cap(SPECIES[id].plural));o.value=id;scope.append(o);}if([...scope.options].some(o=>o.value===previous))scope.value=previous;

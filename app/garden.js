@@ -722,17 +722,29 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
   let reviewView = new URLSearchParams(location.search).get('view') || 'front';
   const viewAngles = {front:[.093,Math.PI/6],quarter:[.78,Math.PI/6],side:[Math.PI/2+.093,Math.PI/6],top:[.093,1.45]};
   const setView = name => {reviewView=name;controls.autoRotate=false;orbitTo=null;place();};
+  // Aim over halfway up the bouquet, so its top sits below the card row, and look down about 30° so the
+  // upright heads on top of a dome show their faces instead of their sides.
+  const aimFor = () => (stage.clientWidth / Math.max(stage.clientHeight, 1) < 1 ? 56 : 28) + 0.55 * Math.max(0, frameTop - 60);
+  let aimTo = null, frameD = null, refitting = false;
   const place = () => {
-    dollyTo = null;
-    const d = frameFor();
-    // Aim over halfway up the bouquet, so its top sits below the card row, and look down about 30° so the
-    // upright heads on top of a dome show their faces instead of their sides.
-    const aim = (stage.clientWidth / Math.max(stage.clientHeight, 1) < 1 ? 56 : 28) + 0.55 * Math.max(0, frameTop - 60);
+    dollyTo = null; aimTo = null; refitting = false;
+    const d = frameD = frameFor(), aim = aimFor();
     controls.target.set(0, aim, 0);
     const [az,el]=loose ? (viewAngles[reviewView] || viewAngles.front) : viewAngles.front;
     camera.position.set(d*Math.sin(az)*Math.cos(el),aim+d*Math.sin(el),d*Math.cos(az)*Math.cos(el));
     fitFrame();
   };
+  // A bouquet on show that grows or shrinks glides to its new framing instead of cutting back to the front view:
+  // the angle you were looking from stays, and so does how far you'd zoomed in or out. Reduced motion jumps there.
+  function glideFrame() {
+    const was = frameD, d = frameD = frameFor(), aim = aimFor();
+    const far = THREE.MathUtils.clamp(camera.position.distanceTo(controls.target) * (was ? d / was : 1), controls.minDistance, controls.maxDistance);
+    if (motion.matches) {
+      offset.copy(camera.position).sub(controls.target).setLength(far);
+      controls.target.y = aim; camera.position.copy(controls.target).add(offset); dollyTo = aimTo = null; fitFrame(); return;
+    }
+    dollyTo = far; aimTo = aim; refitting = true;
+  }
 
   // Keep the whole bouquet, crown top to vase base, between the cards over the stage's top (topInset px) and the
   // message area over its bottom (bottomInset px): when it doesn't fit, zoom out and shift as little as needed.
@@ -780,6 +792,7 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
   place();
 
   function discard(g) {
+    if (hovered === g) hover(null);
     g.traverse((o) => { if (o.userData.disposable) o.geometry.dispose(); });
     root.remove(g);
   }
@@ -813,6 +826,8 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
   }
   function leave(g, p) {
     if (marked === g) mark(null);
+    if (hovered === g) hover(null);
+    shed(headAt(g), g.userData.color, 5);
     sways.delete(g);   // it lets go from wherever it leans
     const up = tipOf(p).sub(footOf(p)).normalize().applyQuaternion(g.quaternion);
     g.traverse((o) => { if (o.isMesh) { o.material = Array.isArray(o.material) ? o.material.map((m) => m.clone()) : o.material.clone(); for (const m of [o.material].flat()) m.transparent = true; } });
@@ -824,7 +839,7 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
       if (m.t < 0) continue;
       g.visible = true;
       poseAt(g, m, ease(m.t));
-      if (m.t >= 1) { g.position.set(0, 0, 0); g.quaternion.identity(); glides.delete(g); }
+      if (m.t >= 1) { g.position.set(0, 0, 0); g.quaternion.identity(); glides.delete(g); if (m.head) shed(headAt(g), g.userData.color); }
     }
     for (const l of leaving) {
       l.t += dt / 0.42;
@@ -979,6 +994,113 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
     for (const g of sways.keys()) if (!seen.has(g)) { rest(g); sways.delete(g); }
   }
 
+  // Hover: the flower under the mouse warms a little and shows a pointer, so it reads as something to click. Its
+  // meshes swap to a warm copy of their shared material (one copy per material, kept for reuse) and the glow eases
+  // in. The chosen flower already glows and fillers can't be chosen, so neither warms.
+  const warm = new Map();
+  let hovered = null, hoverDue = false, hoverGlow = 0;
+  const warmOf = (m) => { if (!warm.has(m)) { const c = m.clone(); c.emissive.set('#ffd98a'); warm.set(m, c); } return warm.get(m); };
+  function hover(g) {
+    if (g === hovered) return;
+    hovered?.traverse((o) => { if (o.userData.unwarmed) { o.material = o.userData.unwarmed; delete o.userData.unwarmed; } });
+    hovered = g; hoverGlow = 0;
+    renderer.domElement.style.cursor = g ? 'pointer' : '';
+    if (!g || g.userData.fading) return;
+    g.traverse((o) => { if (o.isMesh && o.material?.emissive && !o.userData.shared) { o.userData.unwarmed = o.material; o.material = warmOf(o.material); } });
+  }
+  function pointedFlower() {
+    if (!brush.on) return null;
+    const canvas = renderer.domElement, vessel = loose ? (showVase ? looseVase : null) : pail;
+    swayAt.set((brush.x / canvas.clientWidth) * 2 - 1, 1 - (brush.y / canvas.clientHeight) * 2);
+    swayRay.setFromCamera(swayAt, camera);
+    const targets = [...live.values()].filter((g) => g.visible);
+    if (vessel?.visible) targets.push(vessel);
+    let g = swayRay.intersectObjects(targets, true)[0]?.object;
+    while (g && g.parent !== root) g = g.parent;
+    return g && g !== vessel ? g : null;
+  }
+  function glowHover(dt) {
+    if (hoverDue) { hoverDue = false; hover(pointedFlower()); }
+    if (!hovered || hoverGlow >= 1) return;
+    hoverGlow = Math.min(1, hoverGlow + dt / 0.15);
+    for (const [m, c] of warm) c.emissiveIntensity = m.emissiveIntensity + 0.16 * ease(hoverGlow);
+  }
+  renderer.domElement.addEventListener('pointermove', (e) => { if (brush.on) hoverDue = true; else if (e.buttons) hover(null); });
+  renderer.domElement.addEventListener('pointerleave', () => hover(null));
+  renderer.domElement.addEventListener('pointerdown', () => hover(null));
+
+  // Loose petals: a flower landing in the vase or lifted out sheds a few petals that tumble down from its head and
+  // shrink away. One instanced mesh holds every petal (SHED_MAX at most), so a burst costs a single draw call.
+  const SHED_MAX = 48, sheds = [];
+  const shedMesh = new THREE.InstancedMesh(petalGeo({ len: 13, width: 9, cup: 0.3, thick: 0.8 }), new THREE.MeshStandardMaterial({ roughness: 0.6, side: THREE.DoubleSide }), SHED_MAX);
+  shedMesh.count = 0; shedMesh.frustumCulled = false; shedMesh.setColorAt(0, new THREE.Color()); root.add(shedMesh);
+  const shedM = new THREE.Matrix4(), shedQ = new THREE.Quaternion(), shedS = new THREE.Vector3();
+  function shed(at, color, n = 7) {
+    if (motion.matches || document.hidden) return;
+    for (let k = 0; k < n; k++) {
+      if (sheds.length >= SHED_MAX) sheds.shift();
+      const a = Math.random() * TAU, r = 6 + Math.random() * 16, out = 18 + Math.random() * 22;
+      sheds.push({
+        p: new THREE.Vector3(at.x + Math.cos(a) * r, at.y + Math.sin(a) * r, at.z - Math.random() * 12),
+        v: new THREE.Vector3(Math.cos(a) * out, Math.sin(a) * out, 18 + Math.random() * 24),
+        spin: new THREE.Vector3(Math.random() * 6 - 3, Math.random() * 6 - 3, Math.random() * 4 - 2),
+        turn: new THREE.Euler(Math.random() * TAU, Math.random() * TAU, Math.random() * TAU),
+        t: 0, life: 1.5 + Math.random() * 0.7, sway: Math.random() * TAU, color: new THREE.Color(color),
+      });
+    }
+  }
+  function moveSheds(dt) {
+    if (!sheds.length) { shedMesh.count = 0; return; }
+    dt = Math.min(dt, 0.05);
+    for (let k = sheds.length - 1; k >= 0; k--) {
+      const s = sheds[k];
+      s.t += dt;
+      if (s.t >= s.life) { sheds.splice(k, 1); continue; }
+      // Gravity against strong air drag gives a slow fall (about 55 mm/s), with a sideways flutter.
+      s.v.z -= 120 * dt; s.v.multiplyScalar(Math.exp(-dt * 2.2));
+      s.p.addScaledVector(s.v, dt); s.p.x += Math.sin(s.t * 6 + s.sway) * 14 * dt;
+      s.turn.set(s.turn.x + s.spin.x * dt, s.turn.y + s.spin.y * dt, s.turn.z + s.spin.z * dt);
+    }
+    sheds.forEach((s, i) => {
+      const grow = Math.min(1, s.t / 0.12), fade = 1 - THREE.MathUtils.smoothstep(s.t / s.life, 0.55, 1);
+      shedMesh.setMatrixAt(i, shedM.compose(s.p, shedQ.setFromEuler(s.turn), shedS.setScalar(grow * fade)));
+      shedMesh.setColorAt(i, s.color);
+    });
+    shedMesh.count = sheds.length;
+    shedMesh.instanceMatrix.needsUpdate = true; shedMesh.instanceColor.needsUpdate = true;
+  }
+  const headAt = (g) => { g.updateMatrix(); return (g.userData.head ? g.userData.head.position.clone() : g.userData.anchor.clone()).applyMatrix4(g.matrix); };
+
+  // A recoloured flower's petals fade from the old colour to the new one instead of switching. Only the colour
+  // changed, so the rebuilt head has the same pieces in the same order as the old one; each piece whose colour
+  // differs gets a private copy of its material for the 0.4 s fade, then goes back to the shared one.
+  const fades = [];
+  const colorsOf = (g) => { const out = []; g.userData.head?.traverse((o) => { if (o.isMesh) out.push(o.material?.color?.clone()); }); return out; };
+  function fadeColors(g, from) {
+    let k = 0;
+    g.userData.head?.traverse((o) => {
+      if (!o.isMesh) return;
+      const was = from[k++];
+      if (!was || !o.material?.color || was.equals(o.material.color)) return;
+      const original = o.material, clone = original.clone();
+      clone.color.copy(was); o.material = clone;
+      fades.push({ g, mesh: o, from: was, to: original.color.clone(), clone, original, t: 0 });
+    });
+    g.userData.fading = fades.some((f) => f.g === g);
+  }
+  function moveFades(dt) {
+    for (let i = fades.length - 1; i >= 0; i--) {
+      const f = fades[i], m = f.mesh;
+      f.t += dt / 0.4;
+      m.material.color.lerpColors(f.from, f.to, ease(f.t));   // the chosen flower's glow copy fades too
+      if (f.t < 1) continue;
+      if (m.material === f.clone) m.material = f.original; else m.material.color.copy(f.to);
+      if (m.userData.shared === f.clone) m.userData.shared = f.original;
+      f.clone.dispose(); fades.splice(i, 1);
+      if (!fades.some((x) => x.g === f.g)) f.g.userData.fading = false;
+    }
+  }
+
   const photos=new Map();
   function previewFlower(f){
     const photoKey=JSON.stringify({...f,id:0});if(photos.has(photoKey))return photos.get(photoKey);
@@ -1032,11 +1154,12 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
     crop.getContext('2d').drawImage(renderer.domElement,x*ratio,y*ratio,width*ratio,height*ratio,0,0,crop.width,crop.height);
     for(const [m,write]of writes)m.colorWrite=write;for(const [o,visible]of visibility)o.visible=visible;
     const rect=stage.getBoundingClientRect();g.visible=false;flights.set(id,{g,ticket});stage.dataset.transferring=String(flights.size);
-    ticket.land({src:crop.toDataURL('image/png'),x:rect.left+x,y:rect.top+y,width,height},()=>{g.visible=true;if(flights.get(id)?.ticket===ticket)flights.delete(id);stage.dataset.transferring=String(flights.size);});
+    ticket.land({src:crop.toDataURL('image/png'),x:rect.left+x,y:rect.top+y,width,height},()=>{g.visible=true;shed(headAt(g),g.userData.color);if(flights.get(id)?.ticket===ticket)flights.delete(id);stage.dataset.transferring=String(flights.size);});
   }
   function setFlowers(flowers, at, { refit = false, fillers = [], vase: requestedVase, presentation = 'vase', arrivals = new Map() } = {}) {
     const key = JSON.stringify([loose, flowers, [...at], fillers, requestedVase, presentation]);
     if (assemblyKey === key) { if (refit) place(); return; }
+    const shown = live.size > 0;
     finishAssembly();assemblyKey = key;wake();
     const spec = requestedVase || vaseFor(flowers);
     if (spec !== vaseSpec) {
@@ -1055,9 +1178,14 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
       if (signature.get(f.id) === sig) return;
       const old = live.get(f.id), oldWidth = old?.userData.width, before = poses.get(f.id);
       const was = old && moving && before?.socket && p.socket ? standing(old, before) : null;
+      // The signature with its colour blanked: equal when a rebuild changes nothing but the colour.
+      const shape = sig.replace(`,${JSON.stringify(f.color)},`, ',"",');
+      const recolor = old && !motion.matches && old.userData.color !== COLORS[f.color] && old.userData.shape === shape ? colorsOf(old) : null;
       if (old) { glides.delete(old); discard(old); }
       const g = buildFlower(f, p, i);
-      g.userData.width = f.width;
+      g.userData.width = f.width; g.userData.color = COLORS[f.color] || COLORS.pink;
+      g.userData.shape = shape;
+      if (recolor) fadeColors(g, recolor);
       root.add(g);
       live.set(f.id, g);
       signature.set(f.id, sig);
@@ -1088,7 +1216,7 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
     root.add(fill);
     if(loose&&!showVase&&flowers.length)root.position.y=FLOOR-Math.min(...[...at.values(),...fillers].map(p=>p.socket.z))+4;
     const reach = Math.max(120, ...[...at.values()].map((p) => Math.hypot(p.x, p.y, p.z)));
-    if (refit || !flowers.length) { frameTo = reach; frameTop = Math.max(60, ...[...at.values()].map((p) => p.z + (loose ? FLOOR : 0))); place(); }
+    if (refit || !flowers.length) { frameTo = reach; frameTop = Math.max(60, ...[...at.values()].map((p) => p.z + (loose ? FLOOR : 0))); if (shown && flowers.length) glideFrame(); else place(); }
     if (chosen !== null) turning.add(chosen);
     if (chosen !== null && live.get(chosen) !== marked) mark(chosen);   // rebuilt or rejoined: glow again
     for(const [id,ticket]of arrivals)transferFlower(id,ticket);if(!arrivals.size&&!document.body.classList.contains('guided-builder'))replayAssembly();
@@ -1098,6 +1226,7 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
   // shows which bloom the tag is about, not only the string's tie.
   let marked = null;
   function mark(id) {
+    hover(null);
     if (marked) marked.traverse((o) => { if (o.userData.shared) { o.material.dispose(); o.material = o.userData.shared; delete o.userData.shared; } });
     marked = id === null ? null : live.get(id) || null;
     marked?.traverse((o) => {
@@ -1154,7 +1283,7 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
   const ease = (t) => 1 - Math.pow(1 - Math.min(Math.max(t, 0), 1), 4);
   renderer.setAnimationLoop(() => {
     const dt = clock.getDelta();
-    moveStems(dt);
+    moveStems(dt); moveSheds(dt); moveFades(dt);
     if (loose && !STILL && chosen === null && reviewView === 'front' && !controls.autoRotate && orbitTo === null && performance.now() - idleSince > 9000) controls.autoRotate = true;
     for (const [id, a] of grow) {
       a.t += dt / 0.9;
@@ -1196,6 +1325,12 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
       camera.position.copy(controls.target).addScaledVector(offset.normalize(), next);
       if (Math.abs(dollyTo - next) < 0.5) dollyTo = null;
     }
+    if (aimTo !== null) {   // a refit moving the view's centre up or down, the camera keeping its angle
+      const y = controls.target.y, next = y + (aimTo - y) * (1 - Math.exp(-dt * 6));
+      controls.target.y = next; camera.position.y += next - y;
+      if (Math.abs(aimTo - next) < 0.3) { camera.position.y += aimTo - next; controls.target.y = aimTo; aimTo = null; }
+    }
+    if (refitting && aimTo === null && dollyTo === null) { refitting = false; fitFrame(); }
     if (Math.abs(liftTo - lift) > 0.3 || Math.abs(zoomTo - camera.zoom) > 0.001 || Math.abs(shiftTo - shift) > 0.3) {
       const k = STILL ? 1 : 1 - Math.exp(-dt * 8);
       lift += (liftTo - lift) * k;
@@ -1206,6 +1341,7 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
     if (assembly) updateAssembly((performance.now() - assembly.start) * 1.25 / 1000);
     controls.update();
     swayStems(dt);
+    glowHover(dt);
     const reach = camera.position.distanceTo(controls.target);
     scene.fog.near = reach + HAZE_NEAR; scene.fog.far = reach + HAZE_FAR;
     renderer.render(scene, camera);
@@ -1225,9 +1361,9 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
     snapshot: () => {
       // The picture is the bouquet alone on a clear background, so the stall's floor and wall stay out of it.
       const inStall = world.visible;
-      finishAssembly(); calmStems(); world.visible = false; groundShadow.material.opacity = 0.3; renderer.render(scene, camera);
+      finishAssembly(); calmStems(); hover(null); moveFades(1); shedMesh.visible = false; world.visible = false; groundShadow.material.opacity = 0.3; renderer.render(scene, camera);
       const url = renderer.domElement.toDataURL('image/png');
-      world.visible = inStall; groundShadow.material.opacity = 1; renderer.render(scene, camera); return url;
+      world.visible = inStall; shedMesh.visible = true; groundShadow.material.opacity = 1; renderer.render(scene, camera); return url;
     } };
 }
 

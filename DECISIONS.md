@@ -276,3 +276,34 @@ These clear the to-do items in `TODO.md` that didn't need a printer or a decisio
     - A sweep through the heads moves the bunch and settles back to rest within 4 s, with no page errors.
     - With the bumps on, the frame rate held at 61 to 62 fps across two sweeps. A CPU profile puts hit-testing at about 11% of the time, with the bump maths too small to show.
     - With reduced motion, nothing moved.
+
+## 2026-12-03 — Stage feel: the camera glides, flowers warm under the pointer, petals fall, colours fade
+
+The five highest-ranked ideas from a list of ten for making the builder feel smoother and livelier, while keeping it light. The other five are in `TODO.md` under "Stage feel".
+
+- **The camera keeps your angle.** After a change that needs a new framing, the camera used to jump back to the default view. Now it keeps the angle you turned it to and glides its distance and height to the new bouquet. With reduced motion it moves there in one step, still at your angle. The view buttons and the first show still set the camera outright.
+- **Flowers warm under the pointer.** A flower under the mouse takes a faint warm glow (`#ffd98a`, up to 0.16 strength, eased in over 0.15 s) and the cursor turns to a hand, so you can tell what a click will choose. The vase hides what's behind it. The glow is cleared when you press, when the pointer leaves the stage, and when a flower is chosen or removed. It's off for touch.
+- **Petals fall when a flower lands or leaves.** Seven petals drop from a flower's head when it lands in the vase (from the stall or after a settle) and five when one is taken out. They fall, flutter, and shrink away within about 2 s. All of them share one instanced mesh of 48 petals, so they cost one draw call. They're off with reduced motion and on hidden pages, and are kept out of the share picture.
+- **Colour changes fade.** A flower that only changes colour fades from the old colour to the new one over 0.4 s, then goes back to the shared materials. With reduced motion it changes at once.
+- **Controls answer a press.** Buttons press in slightly (to 96% over 0.12 s), a flower count rolls up or down when it changes (not while you're typing in it), and a stall bunch lifts with a smoother ease. With reduced motion the buttons don't move and the counts don't roll.
+- **Checked.**
+  - In the browser pane, the cursor became a hand over the heads and stayed an arrow in the gaps between them.
+  - In headless Chromium on the GPU at 1280 × 800, with a 30-rose ready-made:
+    - Pressing + on roses ran one roll animation on the count.
+    - A palette change spread over several frames instead of landing in one.
+    - Red petals fell beside a red rose in the frames just after it landed.
+    - After turning the view 45° and changing the count twice, the settled view kept the turned angle (the shadows fall the same way) and only its distance changed for the shorter vase.
+    - The frame rate held at 59 fps both at rest and while the mouse swept through the heads for 3 s.
+  - All 27 `app/*.test.mjs` files and `test_bouquet.py` pass.
+
+## 2026-12-04 — The joint fit test is something you turn on
+
+- **What changed.** Every print kit used to start with the fit coupon and test peg, whether you wanted them or not. Now they're opt-in. Under "Your build plates" on the export page there's an unticked box: "Add a joint fit test: a fit coupon and test peg, on their own plate". Ticking it re-measures the kit and adds the two pieces on a plate of their own ("Joint test first"). The box starts unticked on every visit and isn't remembered, so a kit only holds the test when you ask for it that time.
+- **Server.** `serve.py` adds the pieces only when the order's `calibration.fitTest` is exactly `true` (`wants_fit_test`). Anything else, including a missing setting, `"yes"` or `1`, leaves them out. The small calibration kit ("Get small calibration kit") is the fit test itself, so it always holds them. The measured rows and the ZIP use the same rule, so file numbers and plate layouts still match. The manifest records `fit_test`, and a kit without the test says so in `parts-list.md` and points to the box and the small calibration kit.
+- **Wording.** The plate count, the kit note and the files step now mention the joint test only when it's included.
+- **Checked.**
+  - `test_print_export.py` has a new test covering the default (off), unexpected values, the box ticked, and the calibration kit always holding the pieces. The measured files match the ZIP both ways.
+  - `test_bouquet.py` still builds the real coupon and peg, now with the test turned on.
+  - In the browser, a 30-rose bouquet on a Bambu Lab A1 showed 10 plates with the box unticked and 11 with it ticked (plate 1, "Joint test first · 2 pieces", taking the count from 258 to 260 pieces), then 10 again when unticked. The box is greyed out while the plates re-measure, and it starts unticked after a reload.
+- **The small calibration kit from Tools.** The builder's Tools menu now has "Get small calibration kit" beside Save and Open bouquet, so you can download the fit test without going through the export page. It calls the same `api/calibration` route with the current bouquet, so the vase-neck sleeve matches your vase, and it uses the joint fit last chosen on the export page (hole 4 until one is chosen). In the browser it produced `petal-calibration.zip` (49 KB) with the fit coupon, test peg, short stem, vase-neck sleeve, `calibration.md` and the parts list, and the menu's status line confirmed it.
+- **How to use the kit.** Under the Tools buttons, "How to use the calibration kit" opens six short steps: print under the bouquet's own settings, test holes 3 to 5 by hand, fix the slicer (not the scale) if no hole fits, measure the neck sleeve, enter the results on the 3D print kit page, and reprint the short stem if you chose another hole. The `calibration.md` in the ZIP now gives the same steps as numbered sections (`calibration_guide` in `serve.py`). It names the hole the kit's short stem was made with and leaves out the sleeve steps when there's no vase. `test_print_export.py` checks the sections and the hole. In the browser, the menu showed the steps and a downloaded kit's `calibration.md` had them, naming hole 4.

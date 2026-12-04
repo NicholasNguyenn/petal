@@ -23,6 +23,21 @@ Started 2026-12-03, after the five design-review fixes (commit `78d9950`). Most 
 - [x] Let stems give way a little when the mouse touches them, and let heads bump. *Only a real touch counts: the pointer's path is hit-tested against the flowers. A touched stem follows the pointer a short way and springs back, by at most about 4.6°. Swaying heads bump their neighbours instead of passing through them, using one ball per head (`app/sway.js`, tested in `app/sway.test.mjs`). Off for touch screens and reduced motion. Lavender, baby's breath and the stems themselves don't bump yet.*
 - [ ] Settling after one add still takes 3 to 6 s. Show the stems moving while it settles, or make it faster.
 
+## Stage feel
+
+From a ranking of ten ideas on 2026-12-03. The top five were done that day (see `DECISIONS.md`).
+
+- [x] Keep the turned angle when the bouquet is reframed, and glide there.
+- [x] A warm glow and a hand cursor on the flower under the pointer.
+- [x] Petals fall when a flower lands in the vase or leaves it.
+- [x] Fade a flower from its old colour to its new one.
+- [x] Buttons press in, counts roll, and stall bunches lift smoothly.
+- [ ] Dappled light that drifts slowly across the table, as if under a tree. It must stay cheap and stop on hidden pages.
+- [ ] Faster settling, or showing the stems move while they settle (the item under "Builder" above).
+- [ ] A golden-hour lighting choice: a warmer, lower sun with longer shadows.
+- [ ] Let the awning and the stall bunches stir in a breeze now and then.
+- [ ] A glass vase. Not planned: the extra render pass would roughly double the cost of every frame.
+
 ## Share and gift pages
 
 - [x] Fix the older detector findings on `export.html`. *Nothing to fix. Both were checked earlier and are recorded in `.impeccable/config.json` as intentional: images that fill in once loaded, and the floor the vase stands on.*
@@ -37,6 +52,8 @@ Started 2026-12-03, after the five design-review fixes (commit `78d9950`). Most 
 - [ ] Print the demo bouquet and compare its sizes with the slicer's. Needs your printer.
 - [ ] Test joint strength. Socket walls on 9 mm stems are 1.85 mm, printed across layer lines. Needs a print.
 - [x] Check that no stem passes through another flower's head. *This was already covered: the collision check tests every part of every flower, stems included. `PLAN.md` was out of date.*
+- [x] Make the joint fit test opt-in. *2026-12-04: an unticked box under "Your build plates" adds the fit coupon and test peg on their own plate. Kits leave them out unless it's ticked; the small calibration kit always has them.*
+- [x] Download the small calibration kit from the builder's Tools menu. *2026-12-04: "Get small calibration kit" sits beside Save and Open bouquet.*
 - [x] Cap the OpenSCAD worker's memory. *It's 2 GB per render (`PETAL_OPENSCAD_MEMORY_MB`): a job object on Windows, RLIMIT_AS elsewhere. A render that runs out says so. Tested in `test_bouquet.py`.*
 
 ## Later: custom flowers with a local model

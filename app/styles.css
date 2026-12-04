@@ -403,6 +403,9 @@ body.rounded .demo { display: none; }
 .file-options { border-top:1px solid var(--paper-edge);padding-top:12px;display:flex;flex-wrap:wrap;gap:8px; }
 .file-options button { padding:9px 11px;min-height:44px;border:1px solid #37684f70;border-radius:7px;background:transparent; }
 #save-state,.request-help { font-size:13px;line-height:1.6;margin-top:14px; }
+.calibration-howto ol { margin:2px 0 0; padding-left:20px; font-size:13px; line-height:1.55; }
+.calibration-howto li+li { margin-top:6px; }
+.calibration-howto p { font-size:13px; line-height:1.55; margin:10px 0 4px; color:var(--ink-soft); }
 .request-help { color:var(--ink-soft); }
 .request-help summary { cursor:pointer;min-height:32px; }.request-help p { margin-top:8px; }
 .tools-paper :focus-visible { outline-color:var(--awning); }
@@ -527,3 +530,10 @@ body.dragging-bunch, body.dragging-bunch * { cursor:grabbing !important; user-se
 .tag-more[open] .tag-more-now { display:none; }
 .tag-more-rows { display:grid; grid-template-columns:52px minmax(0,1fr); align-items:center; gap:8px 12px; padding:4px 0 2px; }
 .tag-more > summary:focus-visible { outline:2px solid var(--awning); outline-offset:2px; border-radius:4px; }
+/* Tactile controls. A pressed button gives a little (scale composes with any transform a button already has), and a
+   count rolls to its new number (builder-guide.js). The bunches keep their own lift and swing. */
+button { transition: scale .12s cubic-bezier(.16,1,.3,1); }
+button:not(:disabled):not(.stall-pick):active { scale: .96; }
+.stall-bunch { transition: transform .32s cubic-bezier(.16,1,.3,1); }
+.guided-builder .flower-count { overflow: hidden; }
+@media (prefers-reduced-motion: reduce) { button { transition: none; } button:not(:disabled):active { scale: none; } }

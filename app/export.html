@@ -92,6 +92,7 @@
           <label id="slots-label" hidden>Loaded color slots<input id="color-slots" type="number" min="2" max="16" step="1" value="4"></label>
           <p class="note" id="color-explanation">No multicolor upgrade needed. Every piece is a single color; change spools between plates, then assemble.</p>
           <label class="check" id="include-vase-label"><input id="include-vase" type="checkbox" checked> Print the vase too</label>
+          <label class="check" id="include-fit-label"><input id="include-fit-test" type="checkbox"> Add a joint fit test: a fit coupon and test peg, on their own plate</label>
         </section>
 
         <section class="block calibration" aria-labelledby="fit-heading"><h2 id="fit-heading">Fit test first</h2>
@@ -108,7 +109,7 @@
           <details class="filaments"><summary>A good place to start with filament</summary><p>Choose standard PLA for the first fit test, stems and keyed joints. A matte finish is a lovely option for the petals and vase; test that filament’s fit before printing the whole kit.</p><p>Two options to compare: <a href="https://prusament.com/materials/pla/" target="_blank" rel="noopener">Prusament PLA</a> and <a href="https://bambu-lab-global.myshopify.com/products/pla-basic-filament" target="_blank" rel="noopener">Bambu Lab PLA Basic</a>. Match the filament diameter and slicer profile to your printer. The swatches are color references, not exact brand matches.</p><p><a href="https://help.prusa3d.com/article/pla_2062" target="_blank" rel="noopener">Read the PLA material guide</a></p></details>
         </section>
 
-        <p class="note kit-note">The kit holds STLs and a parts list for your slicer. Print the joint test first, and the vase alone with spiral-vase settings. Physical fit still needs a small test print.</p>
+        <p class="note kit-note">The kit holds STLs and a parts list for your slicer. Print the vase alone with spiral-vase settings. Physical fit still needs a small test print.</p>
         <div class="download-area">
           <div class="button-row"><button id="download-kit" class="button send" type="button" disabled>Get checked STL files</button><button id="download-plan" class="button outline" type="button" disabled>Save plate guide</button></div>
           <p id="download-status" role="status" class="note"></p><button id="retry-measure" class="text-button" type="button" hidden>Try measuring again</button>

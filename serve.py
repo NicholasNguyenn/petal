@@ -29,7 +29,8 @@ CACHE = ROOT / "out" / "parts"
 PROFILE = json.loads((ROOT / "profile.json").read_text(encoding="utf-8"))
 NO_SOCKETS = dict.fromkeys(b.CONNECTOR_FIELDS, 0)
 PIECES = {"head", "center", "stem", "slim_stem", "head_connector", "bend", "leaf", "foliage", "slim_foliage", "thin_lavender", "thin_sprig", "sprig_hub", "sprig_fin", "foot", "insert", "bucket", "vase", "coupon", "test_peg", "vase_neck"}
-# Every kit starts with a fit test for the keyed joint.
+# The fit test for the keyed joint. A full kit holds it only when the order turns it on (calibration.fitTest);
+# the small calibration kit always holds it.
 FIT_TEST = [{"name": "Fit coupon", "detail": "print and test first", "color": "any", "qty": 1, "geometry": {"piece": "coupon"}},
             {"name": "Test peg", "detail": "print and test first", "color": "any", "qty": 1, "geometry": {"piece": "test_peg"}}]
 # Head designs may come from a model, so every number is range-checked before OpenSCAD sees it.
@@ -195,6 +196,9 @@ def slug(text):
     return re.sub(r"[^a-z0-9]+", "-", str(text).lower()).strip("-")
 
 
+NO_FIT_TEST = ["## Fit test", "This kit has no fit coupon or test peg. To check the keyed joints before printing everything, turn on the joint fit test when you download the kit, or print the small calibration kit.", ""]
+
+
 def parts_list(m):
     out = ["# Petal print kit", "", f"Request: {m['request'] or '(none)'}", "",
            "Nothing in this kit has been printed. Each piece passed geometry checks (closed, one body, flat on the bed, fits the build volume); that doesn't prove it prints well or fits.", "",
@@ -208,7 +212,7 @@ def parts_list(m):
         leaf_note = "Slide each listed leaf ring over its stem peg and clamp it with the next piece; its 2 mm thickness leaves 6 mm of peg engaged." if any("leaf ring" in step for build in m["builds"] for step in build["steps"]) else "No leaf rings are included."
         out += ["", f"{sum(r['qty'] for r in m['rows'])} pieces in all.", "", "## Printing",
                 "Print the flower and stem pieces as exported, without supports. For the vase, use spiral-vase slicing, zero top layers, zero infill, and a 4 mm solid bottom. Match the single-wall width to your nozzle and check the sliced wall before printing.", "",
-                "## Fit test first", "Test the keyed joints with the coupon and test peg before printing all the stems. These joints join stem pieces and heads; there are no mounting pegs, insert or feet.", "",
+                *(["## Fit test first", "Test the keyed joints with the coupon and test peg before printing all the stems. These joints join stem pieces and heads; there are no mounting pegs, insert or feet.", ""] if m.get("fit_test") else NO_FIT_TEST),
                 "## Putting it together", f"Add dry ballast to the wide vase base. Build each slim stem bottom-up in the order below, then set its solid bottom on the vase floor. The shafts are 4.8 mm wide. Follow each stem’s own rod lengths and bend positions; rounded crowns use different bottom lengths. Join extensions with their keys aligned. Place each outward stem bend with its key facing away from the bouquet centre. On a 70-degree head connector, the stem groove faces inward and the bloom faces outward. The connector turns the flower head, not the lower stem. Let the loose stems rest against the neck and each other; the preview is one possible resting arrangement. {leaf_note} White sprigs and smaller foliage sprays are added only where they fit.", "",
                 "## Stem by stem", *[f"{i}. Stem {b['peg'] + 1}, {b['label']}: {' → '.join(b['steps'])}" for i, b in enumerate(m["builds"], 1)], "",
                 "## Collision check", "Loose mode reports actual capsule overlap, without the pegged mode's extra 1 mm clearance. Contact with the neck and other stems is expected; overlaps below 1 mm are the prototype's solver tolerance, not proof of a physical fit.",
@@ -221,8 +225,8 @@ def parts_list(m):
         return "\n".join(out) + "\n"
     out += ["", f"{sum(r['qty'] for r in m['rows'])} pieces in all.", "",
             "## Printing", "Print every piece as exported, flat side down, with no supports.", "",
-            "## Fit test first",
-            "Push the test peg into each coupon hole. Holes 3, 4 and 5 have crush ribs of 0.3, 0.4 and 0.5 mm; the parts use 4. The peg should go in with firm thumb pressure, hold, and come back out. Its groove only fits one way: that's the key that keeps bent stems facing out.", "",
+            *(["## Fit test first",
+               "Push the test peg into each coupon hole. Holes 3, 4 and 5 have crush ribs of 0.3, 0.4 and 0.5 mm; the parts use 4. The peg should go in with firm thumb pressure, hold, and come back out. Its groove only fits one way: that's the key that keeps bent stems facing out.", ""] if m.get("fit_test") else NO_FIT_TEST),
             "## Putting it together",
             "1. Put some weight in the bucket (coins or sand), then press the insert in, pegs up. It wedges in the taper just below the rim.",
             "2. Build each stem up from its peg as listed under Stem by stem. Pegs push into ribbed holes, groove to key, so each piece only goes on one way, and the key turns every bent piece to curve outward; leaf rings slide over a peg.",
@@ -261,7 +265,12 @@ def kit_rows(order):
     rib = num(calibration, "rib", 0.3, 0.5) if "rib" in calibration else 0.4
     if rib not in (0.3, 0.4, 0.5):
         raise Rejected("choose joint test 3, 4 or 5")
-    return [{**r, "geometry": {**(r.get("geometry") or {}), "jointRib": rib}} for r in FIT_TEST + rows]
+    return [{**r, "geometry": {**(r.get("geometry") or {}), "jointRib": rib}} for r in (FIT_TEST if wants_fit_test(order) else []) + rows]
+
+
+def wants_fit_test(order):
+    """The coupon and test peg are opt-in: only an explicit true adds them to a full kit."""
+    return order.get("calibration_only") is True or (order.get("calibration") or {}).get("fitTest") is True
 
 
 def calibration_order(order):
@@ -276,13 +285,13 @@ def calibration_order(order):
 
 
 def measure_order(order):
-    """Use checked mesh bounds, including the two real fit-test pieces."""
+    """Use checked mesh bounds, including the two real fit-test pieces when the kit holds them."""
     if not isinstance(order, dict):
         raise Rejected("send a bouquet object")
     rows = order.get("rows")
     if not isinstance(rows, list) or not 1 <= len(rows) <= 100:
         raise Rejected("send 1 to 100 kit rows")
-    measured = []
+    measured, fit = [], len(FIT_TEST) if wants_fit_test(order) else 0
     for i, row in enumerate(kit_rows(order), 1):
         name, color, detail = (str(row.get(k) or "")[:80] for k in ("name", "color", "detail"))
         geo = row.get("geometry") or {}
@@ -292,10 +301,40 @@ def measure_order(order):
             raise Rejected(f"{name or 'piece'}: {error}")
         measured.append({"file": part_filename(i, name, detail, color), "name": name,
                          "detail": detail, "color": color, "qty": whole(row, "qty", 1, 1000),
-                         "piece": geo["piece"], "fit_test": i <= len(FIT_TEST),
+                         "piece": geo["piece"], "fit_test": i <= fit,
                          "size_mm": np.subtract(st["max"], st["min"]).round(3).tolist(), "warnings": warnings,
                          "mesh": st.get("mesh")})
     return {"rows": measured}
+
+
+def calibration_guide(rib, sleeve):
+    """The steps that come with the small calibration kit. rib is the joint fit its short stem was made with."""
+    hole = round(rib * 10)
+    out = ["# Small calibration kit", "",
+           "Print these few parts before the full kit to find the joint fit that suits your printer and filament.", "",
+           "## 1. Print",
+           "- Print the fit coupon, test peg and short stem with the printer, nozzle, filament, layer height and cooling you'll use for the bouquet. Keep the original scale.",
+           *(["- Print the vase-neck sleeve on its own in spiral-vase mode, with ZERO top and bottom layers and no infill. Use the nozzle, line width and flow planned for the vase."] if sleeve else []),
+           "- Let everything cool completely before testing. Warm plastic fits looser than it will later.", "",
+           "## 2. Test the joint",
+           "- Push the test peg into holes 3, 4 and 5. Their crush ribs are 0.3, 0.4 and 0.5 mm, from least grip to most; 4 is the standard.",
+           "- Choose the hole that takes firm thumb pressure, holds, and pulls back out without splitting or whitening.",
+           "- The peg's groove fits only one way. That key keeps bent stems facing out.",
+           "- If even hole 3 is too tight, or hole 5 is still loose, fix the slicer rather than the hole: check flow and horizontal expansion, then print the coupon again. Never scale the kit to fix a joint.", ""]
+    if sleeve:
+        out += ["## 3. Measure the vase neck",
+                "- Measure the sleeve's inner opening with calipers in several directions and note the smallest reading. Petal compares it with the designed opening.",
+                "- If it's more than 0.5 mm too small, correct flow or horizontal expansion and print the sleeve again.",
+                "- The sleeve checks the opening and the wall only, not how the full vase stands.", ""]
+    n = 4 if sleeve else 3
+    out += [f"## {n}. Enter the results in Petal",
+            "On the 3D print kit page, open \"Already printed the test? Enter results\". Choose the hole, name the filament, tick \"I tested this joint fit by hand\"" + (" and enter the neck reading" if sleeve else "") + ". Every socket in the full kit is made at that hole.", "",
+            f"## {n + 1}. Confirm before the full print",
+            f"- This kit's short stem has a real bouquet socket made at hole {hole}. If you chose a different hole, download the kit again and reprint the short stem: it should feel like the hole you chose.",
+            "- Print a few full stems and try them in the full vase, with dry ballast if needed, to check lean, balance and tipping.",
+            "- Test again whenever you change filament, nozzle, layer height or slicer profile.", "",
+            "No physical fit or stability has been certified by this software."]
+    return "\n".join(out) + "\n"
 
 
 def build_zip(order):
@@ -312,7 +351,7 @@ def build_zip(order):
         raise Rejected("mode must be pegged or loose")
     m = {"request": str(order.get("request") or "")[:500], "rows": [], "builds": build_steps(order.get("builds")),
          "mode": mode, "has_vase": any(r.get("geometry", {}).get("piece") == "vase" for r in rows),
-         "calibration": order.get("calibration") or {"rib": 0.4},
+         "calibration": order.get("calibration") or {"rib": 0.4}, "fit_test": wants_fit_test(order),
          "collisions": [f"{str(c.get('a'))[:40]} and {str(c.get('b'))[:40]}: {num(c, 'depth', 0, 1000):.1f} mm" for c in clash[:40] if isinstance(c, dict)]}
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
@@ -334,13 +373,7 @@ def build_zip(order):
                 raise Rejected("print plan is too large")
             z.writestr("print-plan.json", guide)
         if order.get("calibration_only"):
-            z.writestr("calibration.md", """# Small physical tests
-Print the coupon, peg and short stem using the filament, layer height and cooling planned for the kit. Keep original scale. Let the parts cool completely. Try holes 3, 4 and 5; choose the hole that holds firmly by hand without forcing, splitting or whitening. Enter that number in Petal before exporting the full kit. The three holes always test 0.3, 0.4 and 0.5 mm crush ribs; only production sockets use the selected value.
-
-If included, print the vase-neck sleeve on its own in spiral-vase mode, with ZERO bottom/top layers and no infill. Use the same nozzle, line width and flow planned for the vase. Measure the inner opening in several directions with calipers, then record the smallest measurement in Petal. If tight, correct flow/XY compensation in the slicer and repeat. Never scale the whole kit to fix a joint.
-
-The sleeve checks opening and wall quality only. Print a few full stems and the full vase to test neck crowding, lean, balance and tip resistance. Use dry ballast if needed. No physical fit or stability has been certified by this software.
-""")
+            z.writestr("calibration.md", calibration_guide(m["calibration"].get("rib", 0.4), any(r.get("geometry", {}).get("piece") == "vase_neck" for r in rows)))
         z.writestr("parts-list.md", parts_list(m))
         z.writestr("manifest.json", json.dumps(m, indent=1))
     return buf.getvalue()
