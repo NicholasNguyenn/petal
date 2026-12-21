@@ -7,7 +7,7 @@ import { start, naturalRoses, arrange } from './model.js';
 const worker=readFileSync(new URL('./gift-worker-runtime.js',import.meta.url),'utf8');
 for(const data of [{flowers:start().slice(0,3),loose:false},{flowers:start().slice(0,3),loose:true},{flowers:naturalRoses(),loose:true,rounded:true}]) {
   let message;const self={postMessage:value=>message=structuredClone(value)};
-  const context=vm.createContext({self,performance,console,structuredClone});vm.runInContext(worker,context);self.onmessage({data});
+  const context=vm.createContext({self,performance,console,structuredClone,atob});vm.runInContext(worker,context);self.onmessage({data});
   assert.ok(message&&!message.error,message?.error);assert.equal(message.result.at.size,data.flowers.length);
   for(const pose of message.result.at.values())assert.ok([pose.x,pose.y,pose.z].every(Number.isFinite));
 }

@@ -1,7 +1,8 @@
 // node app/model.test.mjs  Expected quantities are hand-calculated from the flower recipes.
+import { gardenMesh } from './garden-rose.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { readRequest, kit, builds, start, layout, arrange, design, collisions, bodyOf, headShapes, stemShapes, petalPoint, stemPieces, FILLER, HOLDER, SPECIES, EXAMPLE, SPRIG } from './model.js';
+import { readRequest, kit, builds, start, layout, arrange, design, collisions, bodyOf, headShapes, stemShapes, petalPoint, petalGrid, stemPieces, FILLER, HOLDER, SPECIES, EXAMPLE, SPRIG } from './model.js';
 
 // The printed baby's breath (scad/parts.scad) uses the same numbers as the preview and collisions, and no
 // floret comes within 4 mm of the axis, where neighbouring fins could touch.
@@ -68,7 +69,7 @@ for (const text of ['two daisies and one tulip', EXAMPLE, 'three roses and two d
 const exAll = arrange(ex);
 for (const f of ex) { const p = exAll.at.get(f.id), e = stemShapes(p, Boolean(SPECIES[f.species].leaves), f.species).end; assert.ok(Math.hypot(e[0] - p.x, e[1] - p.y, e[2] - p.z) < 1e-6); }
 for (const p of exAll.fillers) { const e = stemShapes(p, false, p.kind).end; assert.ok(Math.hypot(e[0] - p.x, e[1] - p.y, e[2] - p.z) < 1e-6); }
-// ...and the head shapes contain the printed petals: every top and underside point of the 26 x 12 mesh that
+// ...and the head shapes contain the printed petals: every top and underside point of the mesh that
 // scad/parts.scad petal() prints, on every petal of each species and form. And they hug the petals: petal
 // capsules reach at most HEAD_EXCESS past the printed petals (roses about 3 mm; the old petal-wide balls about 11).
 const segGap = (q, b) => { const ab = b.b.map((v, k) => v - b.a[k]), t = Math.max(0, Math.min(1, ab.reduce((n, v, k) => n + v * (q[k] - b.a[k]), 0) / (ab.reduce((n, v) => n + v * v, 0) || 1))); return Math.hypot(...q.map((v, k) => v - b.a[k] - ab[k] * t)) - b.r; };
@@ -79,12 +80,22 @@ const headCases = ['rose', 'dahlia', 'tulip', 'daisy'].flatMap((species) => [
 for (const { species, stage, form, mm, width } of headCases) {
   const f = { id: 1, species, color: 'red', width, mm, stage, form }, balls = headShapes(f), r = (d) => (d * Math.PI) / 180;
   let printed = 0;
-  for (const piece of design(f)) for (const t of piece.tiers || []) for (let i = 0; i < t.n; i++) for (let u = 0; u <= 1 + 1e-9; u += 1 / 26) for (let v = -1; v <= 1 + 1e-9; v += 1 / 6) {
-    const top = petalPoint(t.petal, u, v), w = petalPoint(t.petal, u, 1)[1], ph = r((i * 360) / t.n + t.phase), s = piece.scale;
-    const thick = t.petal.thick * (0.6 + 0.4 * (1 - u)) * Math.sqrt(1 - 0.6 * v * v) * Math.sqrt(1 + (2 * t.petal.cup * v) ** 2);
-    for (const z of t.flat ? [-t.h, -t.h + t.petal.thick + t.petal.cup * v * v * w + t.petal.curl*t.petal.len*u*u] : [top[2], top[2] - thick]) {
-      const px = top[0] * Math.cos(r(t.tilt)) - z * Math.sin(r(t.tilt)) + t.r, pz = top[0] * Math.sin(r(t.tilt)) + z * Math.cos(r(t.tilt)) + t.h;
-      const q = [s * px * Math.cos(ph) - s * top[1] * Math.sin(ph), s * px * Math.sin(ph) + s * top[1] * Math.cos(ph), s * pz + piece.z];
+  const garden = design(f).find(piece => piece.dims?.garden);
+  if (garden) {
+    const { position } = gardenMesh(garden.dims);
+    for (let i = 0; i < position.length; i += 3) {
+      const q = [position[i], position[i+1], position[i+2] + garden.z];
+      assert.ok(balls.some(b => segGap(q, b) <= 1e-6), 'printed Garden surface stays inside its collision envelope');
+      printed = Math.max(printed, Math.hypot(q[0], q[1]));
+    }
+  }
+  for (const piece of design(f)) for (const t of piece.tiers || []) for (let i = 0; i < t.n; i++) {
+    const [nu, nv] = petalGrid(t.petal), ph = r((i * 360) / t.n + t.phase), s = piece.scale;
+    for (let a = 0; a <= nu; a++) for (let b = 0; b <= nv; b++) for (const under of [false, true]) {
+      const u = a / nu, v = 2 * b / nv - 1, [x, y, shell] = petalPoint(t.petal, u, v, under);
+      const z = !t.flat ? shell : under ? -t.h : -t.h + t.petal.thick + t.petal.cup * v * v * petalPoint(t.petal, u, 1)[1] + t.petal.curl*t.petal.len*u*u;
+      const px = x * Math.cos(r(t.tilt)) - z * Math.sin(r(t.tilt)) + t.r, pz = x * Math.sin(r(t.tilt)) + z * Math.cos(r(t.tilt)) + t.h;
+      const q = [s * px * Math.cos(ph) - s * y * Math.sin(ph), s * px * Math.sin(ph) + s * y * Math.cos(ph), s * pz + piece.z];
       assert.ok(balls.some((b) => segGap(q, b) <= 1e-9), `${species} ${stage} form ${form} ${mm} mm: a printed petal point is outside its head shapes`);
       printed = Math.max(printed, Math.hypot(q[0], q[1]));
     }
@@ -243,11 +254,16 @@ assert.equal(FULL_VASE.profile.at(-1)[1], VASE.profile.at(-1)[1]);
 const { FORMS, STAGES } = await import('./model.js');
 for (const stage of STAGES) assert.deepEqual(new Set(dozenRoses.filter((f) => f.stage === stage).map((f) => f.form)), new Set([0, 1, 2]), `${stage} roses show every form`);
 for (const species of ['rose', 'tulip', 'dahlia', 'daisy']) for (const stage of STAGES) for (const width of [0.75, 1.5]) for (const mm of [50, 110]) {
-  const classic = { species, stage, width, mm, form: 0 }, bloom = (f) => design(f).find((p) => p.role === 'bloom').tiers;
+  const classic = { species, stage, width, mm, form: 0 }, bloom = (f) => design(f).find((p) => p.role === 'bloom');
   for (const form of [1, 2]) {
     const f = { ...classic, form };
-    assert.notDeepEqual(bloom(f), bloom(classic), `${species} ${stage} ${FORMS[form]} differs`);
-    assert.ok(bloom(f).every((t) => t.flat || t.tilt >= 48), `${species} ${stage} ${FORMS[form]} prints`);
+    assert.notDeepEqual(bloom(f).dims || bloom(f).tiers, bloom(classic).dims || bloom(classic).tiers, `${species} ${stage} ${FORMS[form]} differs`);
+    if (bloom(f).dims?.garden) {
+      const [x, y, z] = bloom(f).dims.garden;
+      assert.ok(z >= Math.max(x, y), 'Garden rose scales preserve supported slopes');
+      continue;
+    }
+    assert.ok(bloom(f).tiers.every((t) => t.flat || t.tilt >= 48), `${species} ${stage} ${FORMS[form]} prints`);
   }
 }
 console.log('ok forms');

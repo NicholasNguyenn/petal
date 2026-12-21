@@ -11,9 +11,9 @@ assert.equal(loadLayout(s, 'missing'), null);
 for (let i = 0; i < 8; i++) saveLayout(s, `k${i}`, result(i));
 assert.equal(loadLayout(s, 'k0'), null, 'keeps only the newest six');
 assert.ok(loadLayout(s, 'k7'));
-s.setItem('petal:layouts:v1', '{not json');
+s.setItem('petal:layouts:v6', '{not json');
 assert.equal(loadLayout(s, 'k7'), null, 'corrupt storage falls back to settling');
-s.setItem('petal:layouts:v1', JSON.stringify([['bad', { at: 'nope', fillers: [] }]]));
+s.setItem('petal:layouts:v6', JSON.stringify([['bad', { at: 'nope', fillers: [] }]]));
 assert.equal(loadLayout(s, 'bad'), null, 'malformed entry is ignored');
 const full = { getItem: () => null, setItem: () => { throw new Error('quota'); }, removeItem: () => {} };
 saveLayout(full, 'a', result(1));  // must not throw

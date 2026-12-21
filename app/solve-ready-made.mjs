@@ -7,7 +7,7 @@ import { settle } from './settle.js';
 
 const layouts = {};
 for (const pick of READY_MADE) {
-  const flowers = pick.make(), started = Date.now(), result = settle(flowers), id = pick.rounded ? `${pick.id}:short` : pick.id;
+  const flowers = pick.make(), started = Date.now(), result = settle(flowers, { polish: true }), id = pick.rounded ? `${pick.id}:short` : pick.id;
   layouts[id] = { flowers, result: { ...result, at: [...result.at] } };
   console.log(`${id}: ${flowers.length} flowers in ${((Date.now() - started) / 1000).toFixed(1)} s`);
 }

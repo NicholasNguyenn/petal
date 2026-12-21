@@ -3,9 +3,10 @@
     python serve.py          then open http://127.0.0.1:8770
 
 POST /api/build takes the kit rows the app shows (app/model.js kit()), renders each distinct piece once
-with OpenSCAD (scad/parts.scad), checks every mesh, and returns a ZIP of STLs with a parts list.
+from OpenSCAD or the indexed Meshy rose, checks every mesh, and returns a ZIP of STLs with a parts list.
 The checks are geometry only: nothing exported here has been printed.
 """
+import base64
 import io
 import json
 import math
@@ -24,6 +25,9 @@ import numpy as np
 import bouquet as b
 
 ROOT = Path(__file__).resolve().parent
+GARDEN = ROOT / "app" / "garden-rose-data.js"
+ROSE_MASTERS = {"open": GARDEN, "half": GARDEN.with_name("garden-rose-half.js"),
+                "bud": GARDEN.with_name("garden-rose-bud.js")}
 PARTS_SCAD = ROOT / "scad" / "parts.scad"
 CACHE = ROOT / "out" / "parts"
 PROFILE = json.loads((ROOT / "profile.json").read_text(encoding="utf-8"))
@@ -83,6 +87,12 @@ def scad_tiers(tiers):
         # parts keep their cache keys.
         extra = ("root", "point", "trunc", "notch")
         shape = [num(p, k, *PETAL[k]) if k in p else (int(pointed) if k == "point" else 0) for k in extra] if any(k in p for k in extra) else []
+        if "rose" in p:
+            if tilt != 90 or not isinstance(p["rose"], dict):
+                raise Rejected("a rose ribbon needs a vertical tier and a profile")
+            limits = {"root": (1, 12), "radius": (1, 27), "arc": (25, 220), "bow": (0, 6),
+                      "tuck": (0, 4), "twist": (0, 20), "scallop": (0.1, 0.5)}
+            shape = [0, 0, 0, 0, [num(p["rose"], key, *bounds) for key, bounds in limits.items()]]
         out.append([int(n), r, h, tilt, phase, petal + [pointed, num(p, "wave", *PETAL["wave"]), num(p, "thick", *PETAL["thick"])] + shape, flat])
     if sum(t[0] for t in out) > MAX_PETALS:
         raise Rejected(f"a head can have at most {MAX_PETALS} petals")
@@ -167,10 +177,43 @@ def defines(geo):
         return {"part": piece, "CENTER_D": d, "CENTER_H": num(geo, "h", 8.5, 10), "CENTER_RING": ring}
     if piece != "head":
         return {"part": piece}
+    if "garden" in geo:
+        # The browser supplies three bounded scale factors, never triangulation or file paths.
+        x, y, z = rows([geo["garden"]], 1, [(0.68, 2), (0.64, 2), (0.8, 2.25)])[0]
+        if max(x, y) > z or min(x, y) < 0.85 * max(x, y):
+            raise Rejected("invalid Garden rose proportions")
+        stage = geo.get("roseStage", "open")
+        if not isinstance(stage, str) or stage not in ROSE_MASTERS:
+            raise Rejected("invalid rose stage")
+        return {"part": "head", "garden": [x, y, z], "roseStage": stage}
     core = rows(geo["core"], 8, [(0, 20), (0, 30)]) if geo.get("core") else []
     if core and (len(core) < 2 or core[0][1] != 0 or any(a[1] >= b[1] or b[0] - a[0] > b[1] - a[1] for a, b in zip(core, core[1:]))):
         raise Rejected("head core must rise from the bed with outward slopes at most 45 degrees")
     return {"part": "head", "TIERS": scad_tiers(geo.get("tiers")), "SCALE": num(geo, "scale", 0.5, 5), "CORE": core}  # the build-volume check is the real limit
+
+
+def garden_stl(source, scale, rib):
+    """Same little-endian indexed surface and fixed socket as app/garden-rose.js."""
+    data = base64.b64decode(source.split('"')[1], validate=True)
+    count, socket = np.frombuffer(data, "<u4", 2).tolist()
+    xyz = np.frombuffer(data, "<f4", 3 * count, 8).reshape(-1, 3).copy()
+    faces = np.frombuffer(data, "<u4", offset=8 + 12 * count).reshape(-1, 3)
+    xyz[socket:] *= np.array(scale, dtype=float)
+    if rib != 0.4:
+        # Move only the three flat contact faces, keeping their 0.9 mm width,
+        # keyed groove, entrance chamfer and conical socket roof unchanged.
+        xy = xyz[:socket, :2]
+        for angle in (60, 180, 300):
+            a = math.radians(angle)
+            axis = np.array([math.cos(a), math.sin(a)])
+            flat = (np.abs(xy @ axis - 2.4) < 1e-5) & (np.abs(xy @ [-axis[1], axis[0]]) < 0.451)
+            xy[flat] += (0.4 - rib) * axis
+    t = xyz[faces]
+    n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+    n /= np.linalg.norm(n, axis=1)[:, None]
+    records = np.zeros(len(t), dtype=[("n", "<f4", 3), ("v", "<f4", (3, 3)), ("a", "<u2")])
+    records["n"], records["v"] = n, t
+    return bytes(80) + len(t).to_bytes(4, "little") + records.tobytes()
 
 
 def build_piece(geo):
@@ -181,11 +224,15 @@ def build_piece(geo):
         raise Rejected("jointRib must be 0.1, 0.2, 0.3, 0.4 or 0.5")
     if geo.get("piece") != "coupon":
         d["RIB"] = rib
-    stl = CACHE / f"{b.digest(PARTS_SCAD.read_text(encoding='utf-8'), d)}.stl"
+    source = (ROSE_MASTERS[d["roseStage"]] if "garden" in d else PARTS_SCAD).read_text(encoding="utf-8")
+    stl = CACHE / f"{b.digest(source, d)}.stl"
     if not stl.exists():
         CACHE.mkdir(parents=True, exist_ok=True)
         tmp = stl.with_suffix(".part.stl")
-        b.run_openscad(PARTS_SCAD, tmp, d)
+        if "garden" in d:
+            tmp.write_bytes(garden_stl(source, d["garden"], rib))
+        else:
+            b.run_openscad(PARTS_SCAD, tmp, d)
         tmp.replace(stl)
     errors, warnings, st = b.validate_mesh(b.load_stl(stl), {}, NO_SOCKETS, PROFILE)
     if errors:
@@ -376,6 +423,10 @@ def build_zip(order):
             z.writestr("print-plan.json", guide)
         if order.get("calibration_only"):
             z.writestr("calibration.md", calibration_guide(m["calibration"].get("rib", 0.4), any(r.get("geometry", {}).get("piece") == "vase_neck" for r in rows)))
+        if any(r.get("geometry", {}).get("garden") for r in rows):
+            z.writestr("Rose-attribution.txt", "Pink Rose Spiral, Pink Rose Bloom and Pink Blooming Heart by Nicholas Nguyen, generated with Meshy 6 Lite (https://www.meshy.ai/). "
+                       "Adapted for Petal with reinforced folds, a flat base and a keyed socket. "
+                       "Licensed under CC BY 4.0 https://creativecommons.org/licenses/by/4.0/\n")
         z.writestr("parts-list.md", parts_list(m))
         z.writestr("manifest.json", json.dumps(m, indent=1))
     return buf.getvalue()

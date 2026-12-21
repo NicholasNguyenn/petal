@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {LAVENDER,lavenderFlorets,DAISY_CENTER,stemShapes,design,petalCup} from './model.js';
+import {LAVENDER,lavenderFlorets,DAISY_CENTER,stemShapes,design,petalCup,petalGrid,petalPoint} from './model.js';
 import {segDist} from './geometry.js';
 const scad=readFileSync(new URL('../scad/parts.scad',import.meta.url),'utf8');
 for(const [key,value]of Object.entries(LAVENDER)){
@@ -67,3 +67,20 @@ console.log('Actual preview mesh matches the printed floret taper and bed-backed
 
 const legacy={species:'tulip',mm:80,width:1,form:0};
 assert.deepEqual(design(legacy),design({...legacy,stage:'open'}),'omitted legacy stage still means open');
+
+// Exercise Three.js too: all three stages use their exact indexed print surfaces.
+for (const stage of ['open', 'half', 'bud']) {
+  const f = { id: 3, species: 'rose', stage, width: 1, mm: 55, form: 0, color: 'pink' };
+  const flower = buildFlower(f, { ...pose, thin: false, slim: true }, 0);
+  const bloom = design(f).find(p => p.role === 'bloom'), petals = [];
+  flower.traverse(o => { if (o.userData.petal) petals.push(o); });
+  const { gardenMesh } = await import('./garden-rose.js');
+  const { position, index } = gardenMesh(bloom.dims);
+  assert.equal(petals.length, 1);
+  const [m] = petals;
+  assert.equal(m.position.z, bloom.z);
+  assert.deepEqual(m.geometry.attributes.position.array, position);
+  assert.deepEqual(m.geometry.index.array, index);
+  assert.equal(index.length / 3, {open: 135346, half: 85412, bud: 56438}[stage]);
+}
+console.log('All three Meshy previews match their printable surfaces.');

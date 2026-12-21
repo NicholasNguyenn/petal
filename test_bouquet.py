@@ -299,6 +299,66 @@ console.log(JSON.stringify(cases));
         assert not warnings and st['overhang_mm2']<=10, (case['label'],warnings)
 
 
+def test_garden_rose():
+    for stage in ('open', 'half', 'bud'):
+        check_rose_surface(stage)
+
+
+def check_rose_surface(stage):
+    """Compare every exported triangle to the indexed surface used in the viewer."""
+    import subprocess
+    import serve
+    script = """
+import {design, pieceGeometry} from './app/model.js';
+import {gardenMesh} from './app/garden-rose.js';
+const [mm, form, width] = process.argv.slice(1).map(Number);
+const head = design({species:'rose', stage:process.argv[4], mm, form, width})[1];
+const {position,index} = gardenMesh(head.dims);
+process.stdout.write(JSON.stringify(pieceGeometry(head))+'\\n');
+process.stdout.write(Buffer.from(position.buffer));
+process.stdout.write(Buffer.from(index.buffer, index.byteOffset, index.byteLength));
+"""
+    for mm, form, width in [(55, 0, 1), (40, 1, .75), (65, 2, 1), (40, 0, .75), (55, 1, 1), (110, 2, 1.5)]:
+        raw = subprocess.check_output(['node', '--input-type=module', '-e', script, str(mm), str(form), str(width), stage], cwd=b.ROOT)
+        geo, buf = raw.split(b"\n", 1)
+        geo = json.loads(geo)
+        _, stats, warnings = serve.build_piece(geo)
+        assert stats["min"][2] == 0 and not warnings and stats["closed"] and stats["bodies"] == 1 and stats["voids"] == 0
+        mesh = b.load_stl(serve.CACHE / Path(stats["mesh"]).name)
+        offset = len(buf) - mesh.shape[0] * 12
+        points = np.frombuffer(buf[:offset], "<f4").reshape(-1, 3)
+        triangles = np.frombuffer(buf[offset:], "<u4").reshape(-1, 3)
+        assert np.array_equal(points[triangles], mesh)
+        socket = mesh[np.linalg.norm(mesh[:, :, :2], axis=2).max(1) < 3.6]
+        assert np.isclose(b.ray_hits(np.array([0., 0., 4.]), np.array([1., 0., 0.]), socket)[0], 1.9)
+        assert np.isclose(b.ray_hits(np.array([0., 0., 4.]), np.array([-1., 0., 0.]), socket)[0], 2.4)
+    for rib in serve.JOINT_RIBS:
+        _, stats, warnings = serve.build_piece(dict(geo, jointRib=rib))
+        mesh = b.load_stl(serve.CACHE / Path(stats["mesh"]).name)
+        assert not warnings
+        for angle in np.deg2rad([60, 180, 300]):
+            ray = np.array([np.cos(angle), np.sin(angle), 0.])
+            assert np.isclose(b.ray_hits(np.array([0., 0., 4.]), ray, mesh)[0], 2.8-rib)
+    raises(serve.defines, {"piece": "head", "garden": [2, 1, 1]}, match="proportions")
+    raises(serve.defines, {"piece": "head", "garden": [1, 1, 1], "roseStage": "other"}, match="stage")
+
+
+def test_rose_sepals():
+    import subprocess
+    import serve
+    script = """
+import {design, pieceGeometry} from './app/model.js';
+const cases = [];
+for (const stage of ['half','bud']) for (const [form, mm, width] of [[0,40,.75],[1,55,1],[2,110,1.5]]) {
+  cases.push(pieceGeometry(design({species:'rose', stage, form, mm, width})[0]));
+}
+console.log(JSON.stringify(cases));
+"""
+    for geo in json.loads(subprocess.check_output(['node','--input-type=module','-e',script], cwd=b.ROOT)):
+        _, st, warnings = serve.build_piece(geo)
+        assert st['closed'] and st['bodies'] == 1 and st['min'][2] == 0 and not warnings
+
+
 def test_openscad_memory_cap():
     """A child that tries to take more than the cap fails instead of growing without bound."""
     import subprocess as sp, sys as _sys

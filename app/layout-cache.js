@@ -1,7 +1,7 @@
 // Solved bouquet layouts kept on this device, so reopening a bouquet skips the 15-25 s settle.
 // Keys are main.js previewKey strings. `at` is a Map, so it is stored as its entries.
 // shortcut: entries outlive code changes to settling; bump KEY when settle.js or dome.js output changes.
-const KEY = 'petal:layouts:v1', MAX = 6;
+const KEY = 'petal:layouts:v6', MAX = 6;
 
 const read = (storage) => { try { const v = JSON.parse(storage.getItem(KEY)); return Array.isArray(v) ? v : []; } catch { return []; } };
 

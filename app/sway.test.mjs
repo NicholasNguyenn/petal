@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { SWAY_MAX, swayState, stepSway, turnFor, turned, bumpCrowns } from './sway.js';
+import { SWAY_MAX, swayState, swayPivot, stepSway, turnFor, turned, bumpCrowns } from './sway.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 // Two upright 300 mm stems with a 30 mm ball of a head on each, centres gap mm apart.
@@ -66,5 +66,21 @@ const fling = (b, speed = 1.2) => { wake(b); turnFor(b.s.spin, b.s.lever, V(spee
   for (let f = 0; f < 30; f++) { stepSway(s, 1 / 60, carry, 10); most = Math.max(most, s.turn.length()); }
   assert.ok(most > 0.05 && most <= SWAY_MAX + 1e-9, `turn peaked at ${most.toFixed(3)} rad`);
   assert.ok(turned(new THREE.Vector3(), V(0, 0, 300), s).x > 0, 'the tip moves the way the pointer does');
+}
+// A stem in a vase turns about where it passes the mouth, so at full sway it doesn't move there (it would cut
+// through the neck by about 8 mm if it turned about its foot). Without a vase, or below the mouth, the foot.
+{
+  const foot = V(10, 0, 4), tip = V(40, 0, 304), mouth = 105;
+  const pivot = swayPivot(foot, tip, mouth), atMouth = foot.clone().lerp(tip, (mouth - 4) / 300);
+  assert.ok(pivot.distanceTo(atMouth) < 1e-9 && pivot.z === mouth, 'the pivot is where the stem crosses the mouth');
+  for (const [from, label, limit] of [[pivot, 'mouth', 1e-6], [foot, 'foot', Infinity]]) {
+    const s = swayState(from, tip);
+    s.turn.set(0, SWAY_MAX, 0);   // the most a stem turns
+    const moved = turned(V(0, 0, 0), atMouth, s).distanceTo(atMouth);
+    if (limit === Infinity) assert.ok(moved > 7, `about the foot the stem moved ${moved.toFixed(2)} mm at the mouth`);
+    else assert.ok(moved < limit, `about the ${label} the stem moved ${moved.toFixed(4)} mm at the mouth`);
+  }
+  assert.deepEqual(swayPivot(foot, tip, null), foot, 'no vase: the foot');
+  assert.deepEqual(swayPivot(foot, V(40, 0, 90), mouth), foot, 'a stem that ends below the mouth: the foot');
 }
 console.log('Swaying stems settle upright, follow the pointer within SWAY_MAX, and bumped heads never pass through each other.');

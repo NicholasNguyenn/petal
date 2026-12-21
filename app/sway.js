@@ -20,6 +20,15 @@ export function swayState(foot, tip, i = 0) {
   return { turn: new THREE.Vector3(), spin: new THREE.Vector3(), k, c: 2 * 0.2 * Math.sqrt(k), foot: foot.clone(), lever, L2, held: false };
 }
 
+// Where a stem turns. A stem standing in a vase levers on its mouth, so a stem that crosses the mouth's height
+// (mouthZ) turns about the point where it crosses it: there it can't move, so it never cuts through the neck, and
+// the part below swings inside the vase out of sight. Without a vase (mouthZ null), or for a stem that doesn't
+// reach the mouth, it turns about its foot.
+export function swayPivot(foot, tip, mouthZ = null) {
+  if (mouthZ === null || !(foot.z < mouthZ && tip.z > mouthZ)) return foot.clone();
+  return foot.clone().lerp(tip, (mouthZ - foot.z) / (tip.z - foot.z));
+}
+
 // One spring step of dt seconds. A stem being touched is also drawn toward the turn rate carry (rad/s), as
 // strongly as grip. The turn never passes SWAY_MAX.
 export function stepSway(s, dt, carry = null, grip = 0) {

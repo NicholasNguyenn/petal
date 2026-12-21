@@ -3,12 +3,12 @@
 // flower's stems (a numbered list of every stem's pieces, left to right, beside one of them as an exploded stack)
 // and one step per handful of stems going into the vase. Stems printed in one piece skip straight to the vase.
 // Pure: no DOM, so node can check that every printed part is used exactly as often as the kit prints it.
-import { design } from './model.js';
+import { design, pieceGeometry } from './model.js';
 
 const cap = t => t[0].toUpperCase() + t.slice(1);
 const mm = v => String(Math.round(v * 10) / 10);  // fitted lengths can be 64.635: say 64.6
 const HEAD = new Set(['sepals', 'bloom', 'center']);
-const geometryKey = p => JSON.stringify([{ piece: p.piece, ...(p.tiers && { tiers: p.tiers, scale: p.scale }), ...(p.core && { core: p.core }) }, p.color]);
+const geometryKey = p => JSON.stringify([pieceGeometry(p), p.color]);
 const letter = i => String.fromCharCode(65 + (i % 26)) + (i >= 26 ? Math.floor(i / 26) + 1 : '');
 
 // The kit row each step's part comes from, and a short caption for its picture.

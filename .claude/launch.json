@@ -32,6 +32,14 @@
         "8784"
       ],
       "port": 8784
+    },
+    {
+      "name": "npm-start",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "start"
+      ],
+      "port": 8770
     }
   ]
 }

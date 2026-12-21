@@ -59,10 +59,20 @@ module slab(t, bevel = 0.6) {
 }
 
 // ---- petals ----
+// Local axes and winding match model.js rosePoint(). Angles here are in degrees.
+function rose_pt(p, u, v, under) = let(
+  f = p[12], a = 82*v, side = sin(a),
+  h = f[2] > 180 ? u*(0.96 + 0.064*cos(a) + 0.025*side) : u * (1 - f[6]*(1-cos(a)) + 0.052*side - 0.035*cos(5*side*180/PI) + 0.017*sin((8*side+f[5]/3)*180/PI)),
+  theta = f[2]*side*(0.72 + 0.28*h) + f[5]*h,
+  fold = f[2] > 180 ? 0 : f[1]*(0.243*side*side - 0.042*sin((5*side+f[5]/5-2)*180/PI)),
+  r = f[0] + (f[1]-f[0]+f[4]*side-fold)*h + 4*f[3]*h*(1-h) + (under ? p[7]*(1-0.21*u) : 0)
+) [p[0]*h, r*sin(theta), -r*cos(theta)];
+
+
 // The app's petal surface (garden.js petalGeo). u runs base to tip, v across.
 // floor = undef for a shell; for a petal printed flat, the local z of the bed, with the underside filled down to it.
 // Optional p[8] root and p[9] point (model.js petalShape()): absent, the outline is the plain rounded or pointed one.
-function petal_pt(p, u, v, under, floor) = let(
+function petal_pt(p, u, v, under, floor) = len(p) > 12 ? rose_pt(p, u, v, under) : let(
   np = len(p), root = np > 8 ? p[8] : 0, point = np > 9 ? p[9] : (p[5] ? 1 : 0), trunc = np > 10 ? p[10] : 0, notch = np > 11 ? p[11] : 0,
   ut = u * (1 - trunc),
   len = p[0], cup = root > 0 ? p[2] * sin(90 * min(1, u / 0.3)) : p[2], curl = p[3], tip = p[4], wave = p[6], thick = p[7],
@@ -76,18 +86,19 @@ function petal_pt(p, u, v, under, floor) = let(
   t = thick * (0.6 + 0.4 * (1 - u)) * sqrt(1 - 0.6 * v * v) * sqrt(1 + pow(2 * cup * v, 2))
 ) is_undef(floor) ? [x, v * w, under ? z - t : z] : [x, v * w, under ? floor : floor + thick + cup * v * v * w + curl * len * u * u];
 
-module petal(p, floor, nu = 26, nv = 12) {
+module petal(p, floor) {
+  nu = len(p) > 12 ? 16 : 26; nv = len(p) > 12 ? 24 : 12;
   n = (nu + 1) * (nv + 1);
   id = function(i, j, b = 0) i * (nv + 1) + j + b * n;
   polyhedron(
     [for (b = [0, 1], i = [0 : nu], j = [0 : nv]) petal_pt(p, i / nu, j / nv * 2 - 1, b == 1, floor)],
-    concat(
+    [for (face = concat(
       [for (i = [0 : nu - 1], j = [0 : nv - 1]) [id(i, j), id(i, j + 1), id(i + 1, j + 1), id(i + 1, j)]],
       [for (i = [0 : nu - 1], j = [0 : nv - 1]) [id(i, j, 1), id(i + 1, j, 1), id(i + 1, j + 1, 1), id(i, j + 1, 1)]],
       [for (i = [0 : nu - 1]) [id(i, 0), id(i + 1, 0), id(i + 1, 0, 1), id(i, 0, 1)]],
       [for (i = [0 : nu - 1]) [id(i, nv), id(i, nv, 1), id(i + 1, nv, 1), id(i + 1, nv)]],
       [for (j = [0 : nv - 1]) [id(0, j), id(0, j, 1), id(0, j + 1, 1), id(0, j + 1)]],
-      [for (j = [0 : nv - 1]) [id(nu, j), id(nu, j + 1), id(nu, j + 1, 1), id(nu, j, 1)]]));
+      [for (j = [0 : nv - 1]) [id(nu, j), id(nu, j + 1), id(nu, j + 1, 1), id(nu, j, 1)]])) each (len(p) > 12 ? [[face[0],face[1],face[2]], [face[0],face[2],face[3]]] : [face])]);
 }
 
 // Placed as garden.js bloom() places them.

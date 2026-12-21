@@ -1,13 +1,14 @@
+import { gardenMesh } from './garden-rose.js';
 import {createStemFlight} from './flower-stall.js';
 // The 3D stall: each flower's printed head pieces (model.js design()), on look-only stems, in a zinc bucket.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
-import { COLORS, SPECIES, HOLDER, VASE, vaseFor, SLIM, LAYER, FILLER, THIN, SPRIG, LAVENDER, lavenderFlorets, DAISY_CENTER, KINK, arrange, design, centerSize, petalPoint, petalCup, stemPieces, slimPieces, connectorPoint, connectorOffset, stemPlan, vaseFlutes, fluted, GLAZES } from './model.js';
+import { COLORS, SPECIES, HOLDER, VASE, vaseFor, SLIM, LAYER, FILLER, THIN, SPRIG, LAVENDER, lavenderFlorets, DAISY_CENTER, KINK, arrange, design, centerSize, petalPoint, petalCup, petalGrid, stemPieces, slimPieces, connectorPoint, connectorOffset, stemPlan, vaseFlutes, fluted, GLAZES } from './model.js';
 
 import { landing, stemTiming, pieceTiming } from './assembly.js';
-import { swayState, stepSway, turnFor, bumpCrowns } from './sway.js';
+import { swayState, swayPivot, stepSway, turnFor, bumpCrowns } from './sway.js';
 
 // Tag physical printed units, rather than each mesh used to draw them, with the name and size the specimen
 // plate shows for them (the same wording as the printed parts list).
@@ -22,11 +23,11 @@ const GREEN = '#245b3d', LEAF = '#246c46', SOIL = '#17352a';
 const mix = (hex, to, t) => `#${new THREE.Color(hex).lerp(new THREE.Color(to), t).getHexString()}`;
 
 const mats = new Map();
-function plastic(color, roughness = 0.52) {
-  const k = color + roughness;
+function plastic(color, roughness = 0.52, vertexColors = false) {
+  const k = color + roughness + vertexColors;
   if (!mats.has(k)) {
     mats.set(k, new THREE.MeshPhysicalMaterial({
-      color, roughness, clearcoat: 0.16, clearcoatRoughness: 0.5, envMapIntensity: 0.72,
+      color, roughness, vertexColors, clearcoat: 0.16, clearcoatRoughness: 0.5, envMapIntensity: 0.72,
       emissive: color, emissiveIntensity: 0.08, side: THREE.DoubleSide,
     }));
   }
@@ -61,7 +62,7 @@ const geos = new Map();
 function petalGeo(p, floor) {
   const k = JSON.stringify([p,floor]);
   if (geos.has(k)) return geos.get(k);
-  const nu = 26, nv = 12, pos = [], idx = [];
+  const [nu, nv] = petalGrid(p), pos = [], idx = [];
   for (const under of [false, true]) for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) {
     const u=i/nu,v=j/nv*2-1,point=petalPoint(p,u,v,under);
     if(floor!==undefined)point[2]=under?floor:floor+p.thick+petalCup(p,u)*v*v*petalPoint(p,u,1)[1]+p.curl*p.len*u*u;
@@ -83,6 +84,16 @@ function petalGeo(p, floor) {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  if (p.rose) {
+    // Recesses between overlapping petals get less ambient light. Keep the
+    // tint neutral so recolouring still uses one filament colour per head.
+    const light = [];
+    for (const outside of [false, true]) for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) {
+      const exposure = (outside ? 0.53 : 0.22) + (outside ? 0.47 : 0.78) * (i / nu) ** 4;
+      light.push(exposure, exposure, exposure);
+    }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(light, 3));
+  }
   g.setIndex(idx);
   g.computeVertexNormals();
   geos.set(k, g);
@@ -113,6 +124,25 @@ function daisyEye({ d, h, ring } = centerSize({}), color = COLORS.yellow) {
   return g;
 }
 
+// Use the actual indexed print surface, including the keyed underside.
+function gardenGeo(dims) {
+  const key = JSON.stringify(dims);
+  if (geos.has(key)) return geos.get(key);
+  const { position, index } = gardenMesh(dims), g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(position, 3));
+  g.setIndex(new THREE.BufferAttribute(index, 1));
+  g.computeVertexNormals();
+  const light = new Float32Array(position.length);
+  for (let i = 0; i < position.length; i += 3) {
+    const h = position[i+2] / dims.garden[2], r = Math.hypot(position[i] / dims.garden[0], position[i+1] / dims.garden[1]);
+    const exposure = THREE.MathUtils.smoothstep(h + .34 * r, 19, 31);
+    light.fill(.36 + .64 * exposure, i, i+3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(light, 3));
+  geos.set(key, g);
+  return g;
+}
+
 // The flower's printed head pieces, stacked as they assemble (model.js design()).
 function bloom(f) {
   const g = new THREE.Group();
@@ -121,6 +151,13 @@ function bloom(f) {
       const size = centerSize(piece), eye = daisyEye(size, COLORS[piece.color]);
       eye.position.z = piece.z;
       g.add(printed(eye, { name: `${cap(f.species)} center`, detail: `${size.d} mm across, ${piece.color}` }));
+    }
+    if (piece.dims?.garden) {
+      const m = shadow(new THREE.Mesh(gardenGeo(piece.dims), plastic(COLORS[piece.color] || LEAF, .52, true)));
+      m.position.z = piece.z;
+      m.userData.petal = true;
+      g.add(printed(m, { name: ({half: 'Pink Rose Bloom', bud: 'Pink Blooming Heart'})[f.stage] || 'Pink Rose Spiral', detail: f.mm + ' mm ' + (f.stage || 'open') + ' bloom, ' + f.color }));
+      continue;
     }
     if (!piece.tiers) continue;
     const layer = new THREE.Group();
@@ -135,7 +172,7 @@ function bloom(f) {
       for (let i = 0; i < t.n; i++) {
         const holder = new THREE.Group();
         holder.rotation.z = (i / t.n) * TAU + deg(t.phase);
-        const m = shadow(new THREE.Mesh(petalGeo(t.petal,t.flat?-t.h:undefined), plastic(COLORS[piece.color] || LEAF)));
+        const m = shadow(new THREE.Mesh(petalGeo(t.petal,t.flat?-t.h:undefined), plastic(COLORS[piece.color] || LEAF, 0.52, !!t.petal.rose)));
         m.position.set(t.r, 0, t.h);
         m.rotation.y = -deg(t.tilt);
         m.userData.petal = piece.role === 'bloom';
@@ -903,9 +940,11 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
     }
     return touched;
   }
-  // Give a stem its spring (sway.js) the first time it's touched or bumped.
+  // Give a stem its spring (sway.js) the first time it's touched or bumped. In the vase it turns about the point
+  // where it passes the mouth, so it can't swing through the neck; the vase's own z is the root frame's.
   function wakeStem(st) {
-    const s = swayState(footOf(st.p), tipOf(st.p), st.i);
+    const mouth = loose && looseVase.visible ? vaseSpec.profile.at(-1)[1] : null, tip = tipOf(st.p);
+    const s = swayState(swayPivot(footOf(st.p), tip, mouth), tip, st.i);
     if (s) sways.set(st.g, s);
     return s;
   }

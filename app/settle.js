@@ -178,7 +178,7 @@ function push(s, point, normal, distance) {
 // Dome composition (after the LEGO 10374 pink roses): heads sit on a cap and face its normal, upright
 // and tallest at the centre, lower and DOME_EDGE from vertical at the rim. A stem's place on the cap is
 // where it crosses z = 200, relative to the crown's centre, so its length cannot move it. Connectors
-// print at 45-70° (smaller turns lose the bed or overhang): gentler aims stay straight, and a small
+// print at 45-70Â° (smaller turns lose the bed or overhang): gentler aims stay straight, and a small
 // wobble varies the rest.
 const DOME_EDGE = 80, TURNS = [0, 45, 50, 55, 60, 65, 70];
 const across = (p) => { const h = (200 - p.socket.z) / p.dir.z; return [p.socket.x + p.dir.x * h, p.socket.y + p.dir.y * h]; };
@@ -197,11 +197,11 @@ export function domeNormal(p, dome, i) {
 // starts on the line from the neck to its spot, with its head base half a bloom short of the spot.
 // Found by scanning 0.70-0.80 against the dome tests (settle.test.mjs): the densest that passes for 12 and 18 roses.
 // More than 18 roses stand in the wide-neck vase with a taller crown (245 mm top) and looser packing, scanned the same way;
-// more than 24 in the wide-mouthed jar with a 235 mm top and looser packing still (the user accepted a 22° dome-aim
-// mean for 30, where 20° couldn't be met cleanly).
+// more than 24 in the wide-mouthed jar with a 235 mm top and looser packing still (the user accepted a 22Â° dome-aim
+// mean for 30, where 20Â° couldn't be met cleanly).
 // Bent outer stems (KINK_RING: spot tilt that gets one) are a prototype, off for now: at 50 they make 18 and 30 roses
 // dome-shaped, but heads still miss the dome aim and a few stick out (docs/agent-log.md, 2026-11-14).
-const PACK = 0.79, PACK_WIDE = 0.7, PACK_JAR = 0.65, KINK_RING = 90, KINK_ANGLE = 30;
+const PACK = 0.79, PACK_WIDE = 0.7, PACK_JAR = 0.665, KINK_RING = 90, KINK_ANGLE = 30;
 function packSpots(heads) {
   const cap = 1 - Math.cos(rad(DOME_EDGE)), R = Math.sqrt(heads.reduce((n, s) => n + (s.item.mm / 2) ** 2, 0) / ((heads.length > 24 ? PACK_JAR : heads.length > 18 ? PACK_WIDE : PACK) * 2 * cap));
   [...heads].sort((a, b) => a.item.mm - b.item.mm || a.index - b.index).forEach((s, k) => {
@@ -209,7 +209,7 @@ function packSpots(heads) {
     s.normal = [Math.cos(a) * Math.sin(t), Math.sin(a) * Math.sin(t), Math.cos(t)];
     // The outer ring gets bent stems, so its roses reach out low instead of climbing the cone above the neck.
     s.kink = t > rad(KINK_RING + 15) ? KINK_ANGLE : t > rad(KINK_RING) ? KINK_ANGLE / 2 : 0;
-    // Straight stems through the neck fan out at most 24°, so a round ball low enough to hide the stems is
+    // Straight stems through the neck fan out at most 24Â°, so a round ball low enough to hide the stems is
     // out of reach at its rim: heights follow the dome's own top-to-rim curve instead.
     s.spot = [...mul(s.normal, R - 0.35 * s.item.mm).slice(0, 2), s.top - (s.top - 160) * (1 - Math.cos(t)) / cap];
     const tN = rad(20), q0 = mul(s.spot, 0.85 * (s.vase.profile.at(-1)[0] - s.vase.wall) / R), q = [q0[0] * Math.cos(tN) - q0[1] * Math.sin(tN), q0[0] * Math.sin(tN) + q0[1] * Math.cos(tN)], slope = (z) => (s.spot[z] - q[z]) / (s.spot[2] - height);
@@ -310,7 +310,7 @@ const resume = (p) => ({ x: p.socket.x, y: p.socket.y, sx: p.dir.x / p.dir.z, sy
 export const WARM_STEPS = 60;
 
 // onProgress(fraction, phase) reports along the way (the app's blooming loader): seed, settle, fill, finish.
-export function settle(flowers, { iterations = 200, initial = seedPegs(flowers), onProgress = () => {}, previous = null } = {}) {
+export function settle(flowers, { iterations = 200, initial = seedPegs(flowers), polish = false, onProgress = () => {}, previous = null } = {}) {
   onProgress(0, 'seed');
   // Requested flowers settle first; optional fillers are fitted into real remaining gaps afterwards.
   const entries = flowers.map((f) => [f, initial.at.get(f.id)]);
@@ -337,7 +337,7 @@ export function settle(flowers, { iterations = 200, initial = seedPegs(flowers),
     contain(s); return s;
   });
   if (front) packSpots(stems);
-  // Warm, a new flower starts where it touches least: its own peg's direction first, then every 15° around,
+  // Warm, a new flower starts where it touches least: its own peg's direction first, then every 15Â° around,
   // at three distances out from the middle of the vase floor.
   if (warm) {
     const placed = stems.filter((s) => s.settled).map(world);
@@ -403,12 +403,13 @@ export function settle(flowers, { iterations = 200, initial = seedPegs(flowers),
     if (left > 0.1) return settle(flowers, { iterations: coldIterations, initial, onProgress });
   }
   stems.forEach(contain);
-  // A spray that still touches anything is dropped, worst first, and refitted with the foliage into any
-  // remaining real space. Requested flowers are never dropped.
+  // Drop colliding sprays worst first and refit them with the foliage into any
+  // remaining real space. Dense crowns get a final joint length/angle pass, so give shallow
+  // contacts a chance to settle before losing a spray. Requested flowers are never dropped.
   for (;;) {
     const worlds = stems.map(world), depth = (i) => Math.max(vaseContact(worlds[i].B)?.depth || 0, ...worlds.map((o, j) => (j === i ? 0 : contact(worlds[i].B, o.B)?.depth || 0)));
     const worst = stems.map((s, i) => [i, s.item.kind ? depth(i) : 0]).sort((a, b) => b[1] - a[1])[0];
-    if (!worst || worst[1] < 0.1) break;
+    if (!worst || worst[1] < (front && flowers.length > 18 ? 0.8 : 0.1)) break;
     stems.splice(worst[0], 1);
   }
   const kept = { sprig: 0, foliage: 0 };
@@ -429,7 +430,23 @@ export function settle(flowers, { iterations = 200, initial = seedPegs(flowers),
   }
   if (front) reaim(stems);
   if (front && flowers.length > 24) raiseUpright(stems);  // the user asked for this on the 30-rose dome
+  if (front && flowers.length > 18) {
+    for (let pass = 0; pass < 6 && worst(stems.map(world)) > 1e-6; pass++) {
+      freeCrowdedHeads(stems);
+      for (let step = 0; step < 32; step++) if (!relax(stems)) break;
+    }
+    // Revisit cuts freed by the last contact pass. Preserve the raised center on large crowns.
+    if (flowers.length > 24) refineCrown(stems);
+    else trimLengths(stems);
+  }
+  // In the crowded narrow vase, refit the neighbouring turns together before adding leaves.
+  if (front && flowers.length > 12 && flowers.length <= 18) {
+    refineCrown(stems, 20);
+    trimLengths(stems);
+  }
   if (front) addCollarLeaves(stems);
+  // Precomputed bouquets have time to clear even sub-tolerance contacts after the last fitting.
+  if (polish) for (let pass = 0; pass < 64 && worst(stems.map(world)) > 1e-6; pass++) relax(stems);
   const at = new Map(), fillers = [], bodies = stems.map(world), collisions = [];
   stems.forEach((s, i) => { const p = bodies[i].p; if (s.item.kind) fillers.push(p); else at.set(s.item.id, p); });
   bodies.forEach(({ B }, i) => {
@@ -490,8 +507,8 @@ export function looseKit(flowers, placed = looseArrangement(flowers)) {
         }
       });
       if (p.bend) {
-        addRow({ part: 'head_connector', name: 'Angled flower connectors', detail: `${p.bend}° turn`, color: 'green', geometry: { piece: 'head_connector', angle: p.bend, dimensions: SLIM } });
-        steps.push(`${p.bend}° connector, stem groove inward, flower facing outward`);
+        addRow({ part: 'head_connector', name: 'Angled flower connectors', detail: `${p.bend}Â° turn`, color: 'green', geometry: { piece: 'head_connector', angle: p.bend, dimensions: SLIM } });
+        steps.push(`${p.bend}Â° connector, stem groove inward, flower facing outward`);
       }
       let variant='';
       if(item.kind&&p.foliageLeaves){
@@ -606,6 +623,53 @@ const worst = (worlds) => Math.max(0, ...worlds.map(({ B }, i) => Math.max(vaseC
   ...worlds.slice(i + 1).map((o) => contact(B, o.B)?.depth || 0))));
 
 
+// A packed short vase can wedge two blooms together even after the positions
+// converge. Adjust the final stem cuts in millimetres before fitting leaf rings.
+function freeCrowdedHeads(stems) {
+  const placed = stems.map(world);
+  for (const [i, s] of stems.entries()) {
+    if (s.item.kind) continue;
+    const others = placed.filter((_, j) => i !== j);
+    let best = deepest(placed[i], others);
+    if (!best) continue;
+    const original = s.length;
+    for (const delta of [-1, 1, -2, 2, -3, 3, -5, 5, -8, 8]) {
+      const length = original + delta;
+      if (length < 150 || length > 300 || slimPieces(length).some(n => n < 30 || n > 120)) continue;
+      const w = world({ ...s, length }), depth = deepest(w, others, best);
+      if (depth < best) { s.length = length; placed[i] = w; best = depth; }
+      if (!best) break;
+    }
+  }
+}
+
+// A tight canopy can force a connector far off its original aim. Try a nearby
+// cut and a printable turn together, keeping the whole stem clear.
+function refineCrown(stems, minError = 38) {
+  const placed = stems.map(world), dome = crown(placed.filter((_, i) => stems[i].spot).map(w => w.p));
+  for (const [i, s] of stems.entries()) {
+    if (!s.spot) continue;
+    const n = domeNormal(placed[i].p, dome);
+    const error = ({head}) => Math.acos(Math.min(1, n[0]*head.x + n[1]*head.y + n[2]*head.z)) * 180 / Math.PI;
+    if (error(placed[i].p) < minError) continue;
+    const others = placed.filter((_, j) => j !== i);
+    const from = vec3(placed[i].p.head);
+    let best = error(placed[i].p), pick;
+    for (const delta of [0, -3, 3, -6, 6, -9, 9, -12, 12, -15, 15]) {
+      const length = s.length + delta;
+      if (length < 150 || length > 300 || slimPieces(length).some(x => x < 30 || x > 120)) continue;
+      for (const t of [1, 0.75, 0.5, 0.25, 0]) for (const angle of TURNS) {
+        const trial = { ...s, length, angle, aim: norm(n.map((v, k) => t*v + (1-t)*from[k])) }, cost = error(placement(trial)) + Math.abs(delta) * 0.5;
+        if (cost >= best) continue;
+        const w = world(trial);
+        if (deepest(w, others)) continue;
+        best = cost; pick = trial; placed[i] = w;
+      }
+    }
+    if (pick) Object.assign(s, pick);
+  }
+}
+
 // Frame the rose canopy using proven flat leaf rings on existing joints, without adding rods in the neck.
 // A ring raises the rest of its stem by LAYER and leaves 6 mm of the 8 mm peg engaged. Fit whole bodies.
 function addCollarLeaves(stems) {
@@ -628,7 +692,7 @@ function addCollarLeaves(stems) {
   }
 }
 
-// Last, the roses facing up stand tallest, as the crown of a dome does. Each head within 30° of upright grows, in
+// Last, the roses facing up stand tallest, as the crown of a dome does. Each head within 30Â° of upright grows, in
 // 3 mm steps up to 45 mm (stems to 300 mm, still printed in pieces of 120 mm or less), until its bloom stands 5 mm
 // over every tilted head's, keeping the highest step that stays clear of everything. Nothing is above the crown,
 // so this rarely collides, where cutting the outer heads down drove them into the heads below.
