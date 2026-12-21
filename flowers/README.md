@@ -74,16 +74,28 @@ Scale, flatten the seat, enforce the print rules and cut the joint. Code only to
 sees: pegs, holes, pockets, seats and floors.
 
 ```
-python -I flowers/fit/fit_daisy.py flowers/out/Meshy_AI_Ivory_Daisy_Dish_20261221_generate.stl flowers/out/daisy-ring-55mm.stl 55
+# daisy, sculpted whole then cut into ring + centre (current)
+python -I flowers/fit/fit_daisy_whole.py flowers/out/Meshy_daisy_whole.stl flowers/out 55 --probe   # pick cut + centre radius
+python -I flowers/fit/fit_daisy_whole.py flowers/out/Meshy_daisy_whole.stl flowers/out 55 2.8 11.5
+openscad -o ../out/daisy-whole-centre-55mm.stl daisy-centre-joint.scad               # run from flowers/scad
+# tulips: cups, then the stamens from their own sculpt
 python -I flowers/fit/fit_tulips.py flowers/out
-openscad -o flowers/out/tulip-half-36mm.stl flowers/scad/tulip-half-joint.scad      # run from flowers/scad
+openscad -o ../out/tulip-half-36mm.stl tulip-half-joint.scad                         # run from flowers/scad
+python -I flowers/fit/fit_stamens.py flowers/out/Meshy_tulip_stamens.stl flowers/out/tulip-stamens-core.stl
+openscad -o ../out/tulip-stamens.stl tulip-stamens-joint.scad                       # run from flowers/scad
+# first daisy (petal ring only, code-made centre), kept for comparison
+python -I flowers/fit/fit_daisy.py flowers/out/Meshy_AI_Ivory_Daisy_Dish_20261221_generate.stl flowers/out/daisy-ring-55mm.stl 55
 ```
+
+Meshes over 90k faces are reduced to 80k first: Meshy gives about 300k, and 80k keeps every bead at
+55 mm. Under cupped petals, fill at 45° (`fill45`) rather than straight down; straight down turns a
+cupped daisy into a solid 16 g puck.
 
 The scripts need trimesh, manifold3d, numpy and scipy (`PETAL_MESH_LIB` points at a folder that has them).
 
 ### 6. Render (OpenSCAD, free)
 
-`scad/daisy.scad` and `scad/tulips.scad` show each flower assembled and exploded with its connector and
+`scad/daisy-whole.scad` and `scad/tulips.scad` show each flower assembled and exploded with its connector and
 cap parts. `--backend manifold --render` keeps the colours. Renders go in `renders/`.
 
 ### 7. Slice and print (Bambu Studio)
@@ -103,8 +115,8 @@ and that heads don't collide. **Not done yet for the daisy or tulips.**
 
 Everything you can see comes out of the same image → Meshy path, with the same STYLE block, so it all
 looks sculpted from the same smooth porcelain. Parts drawn from code primitives (spheres, hulls,
-cylinders) look like a different toy next to a Meshy petal. That is what's wrong with the current
-stamens, the daisy centre and the bract connector. Code only makes what you can't see. For small
+cylinders) look like a different toy next to a Meshy petal. That was wrong with the first stamens and
+daisy centre (both now sculpted) and is still wrong with the bracts. Code only makes what you can't see. For small
 visible parts there are two ways to stay in style:
 
 1. **Sculpt whole, then cut** (default): prompt the flower *with* its centre or stamens, run one Meshy
@@ -144,12 +156,14 @@ pocket in the floor lets the cap sit down into the petal part.
 
 | Part | Prompt | Images used | Meshy | Fitted | Size, weight | Status |
 |---|---|---|---|---|---|---|
-| Daisy petal ring | `prompts/daisy-ring.txt` (v3) | 3 | 10 cr | `daisy-ring-55mm.stl` | 55 × 4.2 mm, 6.9 g | Fitted. A white band about 3 mm wide shows around the 17 mm centre; a 20 mm centre would cover it |
-| Open tulip cup | `prompts/tulip-open-cup.txt` (v4) | 2 | 10 cr | `tulip-open-45mm.stl` | 45 × 41 mm, 15.3 g | Fitted. Small ledge where the base meets the cup |
+| **Daisy, whole** → white ring + yellow centre | `prompts/daisy-whole.txt` | 1 | 10 cr | `daisy-whole-ring-55mm.stl`, `daisy-whole-centre-55mm.stl` | ring 55 × 7.4 mm, 10.9 g; centre 22.7 × 9.2 mm, 3.1 g | **Current daisy.** One sculpt cut along the colour line; the beaded centre covers the old white band |
+| Daisy petal ring (first try) | `prompts/daisy-ring.txt` (v3) | 3 | 10 cr | `daisy-ring-55mm.stl` | 55 × 4.2 mm, 6.9 g | Replaced: its code-made centre was off-style |
+| Open tulip cup | `prompts/tulip-open-cup.txt` (v4) | 2 | 10 cr | `tulip-open-45mm.stl` | 45 × 41 mm, 15.1 g | Fitted; well r 6.0 for the stamen plug. Small ledge where the base meets the cup |
+| Tulip stamens | `prompts/tulip-stamens.txt` | 1 (+2 failed whole-tulip tries, `prompts/tulip-open-whole.txt`) | 10 cr | `tulip-stamens.stl` | 12.7 × 18.9 mm, 1.1 g | Fitted. 8 stamens (asked for 6); filaments about 1.05 mm, fragile but printable; the 3 front stamens come out as stubs |
 | Half-open tulip | `prompts/tulip-half-cup.txt` (v3) | 1 | 10 cr | `tulip-half-36mm.stl` | 36 × 50 mm, 15.7 g | Fitted. About 500 mm² of inner roof overhang above z 28 needs a slice check |
-| Stamens, daisy centre, bracts | code (`scad/new-parts.scad`, `center()`) | 0 | 0 | | | Off-style; redo by sculpting whole then cutting |
+| Bracts on the daisy connector | code (`scad/new-parts.scad`) | 0 | 0 | | | Still code-made and off-style; needs a sculpted calyx sleeve |
 
-Total so far: 6 images (about 3% of a weekly Gemini limit) and 30 Meshy credits (190 → 160).
+Total so far: 10 images (about 5% of a weekly Gemini limit) and 50 Meshy credits (190 → 140).
 
 ## Lessons
 
@@ -161,6 +175,11 @@ Total so far: 6 images (about 3% of a weekly Gemini limit) and 30 Meshy credits 
 | The open tulip's base was dished underneath (64 mm² of bed contact); the first stamen pocket became a sealed void | Add a solid 2 mm base disc, cut the pocket from the floor up into the cup, and check the axis profile |
 | The half tulip came in as 28 bodies | Keep the largest body; check again after every boolean |
 | `trimesh` ray casting needs rtree (not installed) | Use manifold3d `slice`/`project` instead |
+| Whole tulip with stamens, twice: 7–8 petals, wide lotus cup, a low lumpy front petal | A tall cup hides its stamens, so the image model opens the cup to show them. Sculpt whole works for parts you see in the same view (daisy centre); for parts inside a cup, sculpt the part alone |
+| The stamen plug came out 6.4 mm tall at the planned 9.8 mm width: no room for a socket | The plug height sets the socket. Widen the well (r 6.0), so the 11.6 mm plug is 7.6 mm tall and the plug hides in the cup floor |
+| `fill45` with round joins ran for over 20 minutes | Round joins add arc points to the outline every layer; use mitre joins, `simplify(0.02)` and one `batch_boolean` (7 s) |
+| `find -newer` picked up the reference image Antigravity copied into its brain folder | Take the file name Antigravity prints, not the first new `.jpg` |
+| The old Meshy tab could not be driven after the session restarted | Open a new tab of your own; it shares the signed-in profile |
 
 ## Critique of this process
 
@@ -173,7 +192,8 @@ colour to the filament, where we want it.
 
 1. **Two art styles by construction.** Meshy sculpts the petals while OpenSCAD primitives make the
    stamens, centres and bracts, so every flower mixes realistic porcelain with blocky toy parts. Fixed
-   by the "one art style" rule above: Meshy makes everything you see.
+   by the "one art style" rule above: Meshy makes everything you see. Done for the daisy centre and the
+   tulip stamens; the bracts are still code-made.
 2. **"1 to N parts in one prompt" can't work literally.** Image-to-3D turns one picture into one fused
    mesh; an exploded picture would come back as one lump. N parts means one sculpt cut into N, or N
    anchored jobs.

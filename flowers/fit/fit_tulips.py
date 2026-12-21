@@ -21,7 +21,7 @@ def save(a,name):
   return t
 op=load('Meshy_AI_Pink_Petal_Vase_20261221_generate.stl',45)
 # solid 2 mm foot disc (Meshy foot is dished underneath), then a well from the 2 mm floor up into the cup for the stamens cap
-op=op+cyl(10,2.0)-cyl(5.2,12,2.0)-cyl(2.7,10,-5)-md.Manifold.cylinder(0.5,3.2,2.7,96).translate((0,0,-0.01))
+op=op+cyl(10,2.0)-cyl(6.0,12,2.0)-cyl(2.7,10,-5)-md.Manifold.cylinder(0.5,3.2,2.7,96).translate((0,0,-0.01))
 save(op,'tulip-open-45mm.stl')
 hf=load('Meshy_AI_Blush_Tulip_Vessel_20261221_generate.stl',36)
 cav=next(z for z in np.arange(0.5,30,0.25) if not axis_solid(hf,z)); print('half cup cavity starts at z',cav)
