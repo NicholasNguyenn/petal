@@ -3,12 +3,16 @@ use <../../scad/parts.scad>
 PEG_L = 8; LAYER = 2; HOLE_D = 5.6;
 $fn = 32;
 
-// Angled connector + a ring of green bracts under the petal layer. Bracts rise ~49° so they print without supports,
-// and stop below the connector top (z = 20) so the petal layer still sits flat on it.
-module bract_connector(n = 10) {
+// Angled connector + the daisy's sculpted calyx cup (Meshy; fit/fit_bracts.py puts its seat on the connector top,
+// z 20, with its underside filled at 45 degrees). The cup is cut back around the socket and the incoming stem's
+// path, so it can't block the joint at any head angle (the mouth is at x = -15 tan(angle / 2), z 5).
+module bract_connector() {  // head_connector() uses HEAD_ANGLE = 70 from parts.scad; the cut below assumes the same angle
+  angle = 70;
   head_connector();
-  for (i = [0 : n - 1]) rotate(i * 360 / n + 15)
-    hull() { translate([3.6, 0, 12.6]) scale([0.7, 2.6, 1]) sphere(0.9); translate([7, 0, 16.6]) scale([0.7, 2.2, 1]) sphere(0.9); translate([9.6, 0, 19.4]) sphere(0.5); }
+  difference() {
+    import("../out/daisy-bracts-cup.stl");
+    translate([-15 * tan(angle / 2), 0, 5]) rotate([0, angle, 0]) translate([0, 0, -60]) cylinder(r = 4.4, h = 60 + 8.9);
+  }
 }
 
 // Angled connector whose column swells into the bloom's foot, so the green under a tulip reads as the

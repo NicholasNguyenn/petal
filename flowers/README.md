@@ -116,7 +116,7 @@ and that heads don't collide. **Not done yet for the daisy or tulips.**
 Everything you can see comes out of the same image → Meshy path, with the same STYLE block, so it all
 looks sculpted from the same smooth porcelain. Parts drawn from code primitives (spheres, hulls,
 cylinders) look like a different toy next to a Meshy petal. That was wrong with the first stamens and
-daisy centre (both now sculpted) and is still wrong with the bracts. Code only makes what you can't see. For small
+daisy centre and the bracts (all now sculpted). Code only makes what you can't see, plus plain stem. For small
 visible parts there are two ways to stay in style:
 
 1. **Sculpt whole, then cut** (default): prompt the flower *with* its centre or stamens, run one Meshy
@@ -134,7 +134,7 @@ visible parts there are two ways to stay in style:
   no peg shows from above.
 - **Holes and seats sit under the bloom.** Better still: recess the connector's top into the bloom's
   underside so the joint line disappears into the flower's own shape.
-- **What stays visible must read as a flower part**: bracts under a daisy (done), sepals under a rose,
+- **What stays visible must read as a flower part**: a sculpted calyx cup under a daisy (done), sepals under a rose,
   a smooth stem flare under a tulip. Tulips have no sepals, so `flare_connector(R)` (`scad/new-parts.scad`)
   swells the green column into the bloom's foot (R 9.8 for the open cup, 8.4 for the half cup; slope ends
   at 45°, no supports). The shared `head_connector` itself is now a round stem bend (a tube along the
@@ -164,14 +164,14 @@ pocket in the floor lets the cap sit down into the petal part.
 | Open tulip cup | `prompts/tulip-open-cup.txt` (v4) | 2 | 10 cr | `tulip-open-45mm.stl` | 45 × 41 mm, 15.1 g | Fitted; well r 6.0 for the stamen plug. Slices clean: 11.3 g, 28 min |
 | Tulip stamens | `prompts/tulip-stamens.txt` | 1 (+2 failed whole-tulip tries, `prompts/tulip-open-whole.txt`) | 10 cr | `tulip-stamens.stl` | 12.7 × 18.9 mm, 1.1 g | Fitted; slices clean (0.9 g, 8 min). 8 stamens (asked for 6); filaments about 1.05 mm, fragile; the 3 front stamens come out as stubs |
 | Half-open tulip | `prompts/tulip-half-cup.txt` (v3) | 1 | 10 cr | `tulip-half-36mm.stl` | 36 × 50 mm, 15.7 g | Fitted; slices clean (12.1 g, 43 min). About 500 mm² of inner roof above z 28 may sag: first test print |
-| Bracts on the daisy connector | code (`scad/new-parts.scad`) | 0 | 0 | | | Still code-made and off-style; needs a sculpted calyx sleeve |
+| Daisy calyx cup (bracts) | `prompts/daisy-bracts.txt` (anchored on `refs/daisy-whole.jpg`) | 1 | 10 cr | `daisy-bracts-cup.stl` (`fit/fit_bracts.py`) | 25.8 × 16.6 mm; with the connector 3.0 g sliced, 14 min | Fused onto the connector (`bract_connector()`): seat on the connector top, tips cut 0.3 mm under the ring, cut back around the socket and stem path. Small bed contact (about 50 mm²): use a brim |
 
 Slice check (Bambu Studio engine, `print_tests/round1/slice/slice.py`: X1C, 0.2 mm, PLA, supports off):
 every part slices with no warnings. Daisy ring 8.2 g / 31 min, daisy centre 1.9 g / 9 min, flare
 connectors 1.8–2.1 g / 10 min. The engine flags floating islands, not sag, so the half tulip's inner
 roof still needs a real print.
 
-Total so far: 10 images (about 5% of a weekly Gemini limit) and 50 Meshy credits (190 → 140).
+Total so far: 11 images (about 6% of a weekly Gemini limit) and 60 Meshy credits (190 → 130).
 
 ## Lessons
 
@@ -186,6 +186,7 @@ Total so far: 10 images (about 5% of a weekly Gemini limit) and 50 Meshy credits
 | Whole tulip with stamens, twice: 7–8 petals, wide lotus cup, a low lumpy front petal | A tall cup hides its stamens, so the image model opens the cup to show them. Sculpt whole works for parts you see in the same view (daisy centre); for parts inside a cup, sculpt the part alone |
 | The stamen plug came out 6.4 mm tall at the planned 9.8 mm width: no room for a socket | The plug height sets the socket. Widen the well (r 6.0), so the 11.6 mm plug is 7.6 mm tall and the plug hides in the cup floor |
 | `fill45` with round joins ran for over 20 minutes | Round joins add arc points to the outline every layer; use mitre joins, `simplify(0.02)` and one `batch_boolean` (7 s) |
+| `fit_bracts.py` crashed (access violation) in the 45° fill | manifold3d crashes on empty cross-sections; stop the fill once a layer below the part is empty |
 | `find -newer` picked up the reference image Antigravity copied into its brain folder | Take the file name Antigravity prints, not the first new `.jpg` |
 | The old Meshy tab could not be driven after the session restarted | Open a new tab of your own; it shares the signed-in profile |
 
@@ -201,7 +202,7 @@ colour to the filament, where we want it.
 1. **Two art styles by construction.** Meshy sculpts the petals while OpenSCAD primitives make the
    stamens, centres and bracts, so every flower mixes realistic porcelain with blocky toy parts. Fixed
    by the "one art style" rule above: Meshy makes everything you see. Done for the daisy centre and the
-   tulip stamens; the bracts are still code-made.
+   tulip stamens and the daisy's bracts.
 2. **"1 to N parts in one prompt" can't work literally.** Image-to-3D turns one picture into one fused
    mesh; an exploded picture would come back as one lump. N parts means one sculpt cut into N, or N
    anchored jobs.
