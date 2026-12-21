@@ -135,8 +135,10 @@ visible parts there are two ways to stay in style:
 - **Holes and seats sit under the bloom.** Better still: recess the connector's top into the bloom's
   underside so the joint line disappears into the flower's own shape.
 - **What stays visible must read as a flower part**: bracts under a daisy (done), sepals under a rose,
-  a smooth stem flare under a tulip. Tulips have no sepals, so the angled `head_connector` block shows
-  plainly under both tulips. That is the biggest gap right now.
+  a smooth stem flare under a tulip. Tulips have no sepals, so `flare_connector(R)` (`scad/new-parts.scad`)
+  swells the green column into the bloom's foot (R 9.8 for the open cup, 8.4 for the half cup; slope ends
+  at 45°, no supports). The angled wing where the stem plugs in still reads as a block from the side; only a
+  rounded elbow in the shared `head_connector` or a sculpted leaf sleeve would hide it.
 - **Seams go where the colour changes anyway**, so a part line reads as a natural boundary.
 
 ### Print rules (same as `scad/parts.scad`)
@@ -158,10 +160,15 @@ pocket in the floor lets the cap sit down into the petal part.
 |---|---|---|---|---|---|---|
 | **Daisy, whole** → white ring + yellow centre | `prompts/daisy-whole.txt` | 1 | 10 cr | `daisy-whole-ring-55mm.stl`, `daisy-whole-centre-55mm.stl` | ring 55 × 7.4 mm, 10.9 g; centre 22.7 × 9.2 mm, 3.1 g | **Current daisy.** One sculpt cut along the colour line; the beaded centre covers the old white band |
 | Daisy petal ring (first try) | `prompts/daisy-ring.txt` (v3) | 3 | 10 cr | `daisy-ring-55mm.stl` | 55 × 4.2 mm, 6.9 g | Replaced: its code-made centre was off-style |
-| Open tulip cup | `prompts/tulip-open-cup.txt` (v4) | 2 | 10 cr | `tulip-open-45mm.stl` | 45 × 41 mm, 15.1 g | Fitted; well r 6.0 for the stamen plug. Small ledge where the base meets the cup |
-| Tulip stamens | `prompts/tulip-stamens.txt` | 1 (+2 failed whole-tulip tries, `prompts/tulip-open-whole.txt`) | 10 cr | `tulip-stamens.stl` | 12.7 × 18.9 mm, 1.1 g | Fitted. 8 stamens (asked for 6); filaments about 1.05 mm, fragile but printable; the 3 front stamens come out as stubs |
-| Half-open tulip | `prompts/tulip-half-cup.txt` (v3) | 1 | 10 cr | `tulip-half-36mm.stl` | 36 × 50 mm, 15.7 g | Fitted. About 500 mm² of inner roof overhang above z 28 needs a slice check |
+| Open tulip cup | `prompts/tulip-open-cup.txt` (v4) | 2 | 10 cr | `tulip-open-45mm.stl` | 45 × 41 mm, 15.1 g | Fitted; well r 6.0 for the stamen plug. Slices clean: 11.3 g, 28 min |
+| Tulip stamens | `prompts/tulip-stamens.txt` | 1 (+2 failed whole-tulip tries, `prompts/tulip-open-whole.txt`) | 10 cr | `tulip-stamens.stl` | 12.7 × 18.9 mm, 1.1 g | Fitted; slices clean (0.9 g, 8 min). 8 stamens (asked for 6); filaments about 1.05 mm, fragile; the 3 front stamens come out as stubs |
+| Half-open tulip | `prompts/tulip-half-cup.txt` (v3) | 1 | 10 cr | `tulip-half-36mm.stl` | 36 × 50 mm, 15.7 g | Fitted; slices clean (12.1 g, 43 min). About 500 mm² of inner roof above z 28 may sag: first test print |
 | Bracts on the daisy connector | code (`scad/new-parts.scad`) | 0 | 0 | | | Still code-made and off-style; needs a sculpted calyx sleeve |
+
+Slice check (Bambu Studio engine, `print_tests/round1/slice/slice.py`: X1C, 0.2 mm, PLA, supports off):
+every part slices with no warnings. Daisy ring 8.2 g / 31 min, daisy centre 1.9 g / 9 min, flare
+connectors 1.8–2.1 g / 10 min. The engine flags floating islands, not sag, so the half tulip's inner
+roof still needs a real print.
 
 Total so far: 10 images (about 5% of a weekly Gemini limit) and 50 Meshy credits (190 → 140).
 
