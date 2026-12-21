@@ -1,0 +1,195 @@
+# Making a flower
+
+Goal: multicolour printable flowers made of parts. Each colour is its own printed part, and the parts
+snap together on the Petal peg joint (`scad/parts.scad`). Colour comes from the filament, never from
+a texture, so Meshy only has to get the shape right.
+
+```
+0 plan parts ─► 1 prompt ─► 2 image ─► 3 Meshy ─► 4 check ─► 5 fit + joints ─► 4 check ─► 6 render ─► 7 slice/print ─► 8 app
+   Claude        Claude     Antigravity  Meshy 6 Lite  script     Claude + scripts      script    OpenSCAD     Bambu Studio    Claude
+```
+
+Nothing is spent (image quota or Meshy credits) until step 0 is written down and agreed.
+
+## The steps
+
+### 0. Plan the parts (Claude, free)
+
+Write a short table per flower: each part, its colour, where it attaches, which surfaces are visible,
+and whether it is **made by Meshy** (anything you can see) or **made in code** (only what you can't see).
+Decide how each joint is hidden (see the rules below) before writing a prompt, because the prompt has
+to leave room for the next part ("left plain where a separate stamen piece fits later").
+
+### 1. Prompt (Claude, free)
+
+Build it from the fixed blocks below. Only the SUBJECT, VIEW and SPECIES blocks change per flower; never
+reword STYLE or NEG for one flower, or the art styles drift apart. Save every prompt in `prompts/`.
+
+| Block | Text |
+|---|---|
+| HEAD | `Generate exactly one image and nothing else: no variations, no retries, no code, no files. A product design modelling reference, square photograph.` |
+| SUBJECT | `ONE single <part>, one separate part of a flower kit, sculpted from solid monochrome satin <colour> porcelain.` |
+| VIEW | Flat radial parts: `Perfectly ORTHOGRAPHIC TOP VIEW down the flower's central axis`. Open cups: `ORTHOGRAPHIC three-quarter view from about 35 degrees above, flower axis vertical`. Closed buds: `ORTHOGRAPHIC SIDE VIEW from about 20 degrees above, flower axis vertical`. Then always: `, no perspective, entire silhouette visible with 9 percent clear margin on each side against pure matte charcoal near-black.` |
+| SPECIES | Shape, counts and guards against the wrong flower (`Exactly six petals and no more, a true tulip and not a lotus or water lily`), organic irregularity, the flat seat, and where the next part fits. |
+| STYLE | `Simplified for a 55 mm print: bold clean forms that still read at arm's length, petals at least 1.2 mm thick with crisp rounded rims, every petal root fused into the base as one cohesive solid, no gaps, no floating pieces, no fine ruffles, no detail smaller than 1 mm, silky smooth surfaces. The feel of a premium snap-together botanical kit piece or designer porcelain toy: realistic proportions, chunky toy-like build. Balanced soft studio light, soft contact shadows, darker occlusion between petals so every petal edge separates clearly.` |
+| NEG | `No stem, no leaves, no text, no painted lines, no veins, no texture, no dew, no colour pattern.` plus the parts that belong to other pieces (`No stamens, no pistil.`) |
+
+The style descends from the Codex prompt behind the original rose ("open English garden rose head,
+sculpted from solid monochrome satin mid-rose-pink porcelain … ORTHOGRAPHIC TOP VIEW … 1 mm substantial
+petal thickness at a 55mm flower size … No painted lines, no texture, no dew, no color pattern").
+
+### 2. Reference image (Antigravity, about 0.6% of the weekly Gemini limit per image)
+
+```
+agy --sandbox --mode accept-edits --model gemini-helium-low --print="$(cat flowers/prompts/<part>.txt)"
+```
+
+The image lands in `~/.gemini/antigravity-cli/brain/<id>/*.jpg`. One image per call; stop at the first
+refusal. The image quota is separate from `agy usage` and only shows up as a 429. A 503 "no capacity"
+is transient: wait a minute and retry once. Avoid the hydrogen models (they try to run commands).
+
+**Gate:** count the petals, look for rims, dishes, gaps between petals and floating bits. Rejecting an
+image costs about 0.6%; rejecting a mesh costs 10 credits. Save the approved image in `refs/`.
+
+### 3. Mesh (Meshy 6 Lite, 10 credits per part)
+
+meshy.ai/workspace → Image to 3D → **Meshy 6 Lite** (no texture: we colour with filament), pose off,
+licence CC BY 4.0. Download **STL, units cm, origin Bottom** into `flowers/out/`. Meshy keeps every
+model in the workspace, so a lost download costs nothing to fetch again. `out/` is gitignored.
+
+### 4. Check the mesh (script, free)
+
+```
+python -I flowers/fit/check_mesh.py flowers/out/<file>.stl
+```
+
+Prints bodies, watertightness, size, grams, bed contact, overhang area by height and an axis profile
+(`#` solid, `+` partly, `.` empty, one character per mm from the bed). Run it on every Meshy download
+and again on every fitted part. **Never judge a mesh by its render alone**: each of the three meshes
+so far had a defect that no render showed (see Lessons).
+
+### 5. Fit and add joints (Claude + scripts, free)
+
+Scale, flatten the seat, enforce the print rules and cut the joint. Code only touches geometry nobody
+sees: pegs, holes, pockets, seats and floors.
+
+```
+python -I flowers/fit/fit_daisy.py flowers/out/Meshy_AI_Ivory_Daisy_Dish_20261221_generate.stl flowers/out/daisy-ring-55mm.stl 55
+python -I flowers/fit/fit_tulips.py flowers/out
+openscad -o flowers/out/tulip-half-36mm.stl flowers/scad/tulip-half-joint.scad      # run from flowers/scad
+```
+
+The scripts need trimesh, manifold3d, numpy and scipy (`PETAL_MESH_LIB` points at a folder that has them).
+
+### 6. Render (OpenSCAD, free)
+
+`scad/daisy.scad` and `scad/tulips.scad` show each flower assembled and exploded with its connector and
+cap parts. `--backend manifold --render` keeps the colours. Renders go in `renders/`.
+
+### 7. Slice and print (Bambu Studio)
+
+Slice each part on its own at the flower's real size. Look at the overhang and support preview, then print
+one flower and test the joint fit with the fit coupon in Tools.
+
+### 8. Into the app
+
+As with the roses: decimate the mesh, embed it like `app/garden-rose-*.js` with the CC BY 4.0 header
+naming the Meshy model, add the species to `app/model.js`, and check that the preview matches the export
+and that heads don't collide. **Not done yet for the daisy or tulips.**
+
+## Rules
+
+### One art style
+
+Everything you can see comes out of the same image → Meshy path, with the same STYLE block, so it all
+looks sculpted from the same smooth porcelain. Parts drawn from code primitives (spheres, hulls,
+cylinders) look like a different toy next to a Meshy petal. That is what's wrong with the current
+stamens, the daisy centre and the bract connector. Code only makes what you can't see. For small
+visible parts there are two ways to stay in style:
+
+1. **Sculpt whole, then cut** (default): prompt the flower *with* its centre or stamens, run one Meshy
+   job, then cut the colour regions apart in code (a cylinder around the stamens, a disc under the
+   centre) and put the joint on the cut faces, which end up hidden. One job per flower, and the styles
+   match because they are one sculpt.
+2. **One job per part** from a style-anchored image: give the image model the approved flower image as
+   a reference ("same material, light and simplification; show only the stamen cluster"). Costs one
+   image and 10 credits per part. Use it when a part is hidden in the single view (stamens deep in a cup)
+   or too thin for Meshy to keep separate.
+
+### Hide the connectors
+
+- **Peg tips end under a cap.** The daisy centre and the tulip stamens sit on the last 6 mm of peg, so
+  no peg shows from above.
+- **Holes and seats sit under the bloom.** Better still: recess the connector's top into the bloom's
+  underside so the joint line disappears into the flower's own shape.
+- **What stays visible must read as a flower part**: bracts under a daisy (done), sepals under a rose,
+  a smooth stem flare under a tulip. Tulips have no sepals, so the angled `head_connector` block shows
+  plainly under both tulips. That is the biggest gap right now.
+- **Seams go where the colour changes anyway**, so a part line reads as a natural boundary.
+
+### Print rules (same as `scad/parts.scad`)
+
+A petal shell rises at least 48° from the bed or lies flat on it. Walls and petals at least 1.2 mm. One
+body, watertight, no sealed voids, a flat seat with real bed contact.
+
+### Joint numbers (`scad/parts.scad`)
+
+Peg 5 mm × 8 mm; rib hole 5.6 mm with 0.4 mm crush ribs and a 1.4 × 0.8 mm key; slide hole 5.4 mm for
+thin layers; a thin layer is 2 mm, so a peg through one still engages 6 mm. The bloom sits on the
+connector top at z 20, and the peg tip is at z 28. Layer stack: green connector → petal part (2 mm
+floor, slide hole) → cap pressed onto the remaining 6 mm (daisy centre, tulip stamens). A 0.6 mm
+pocket in the floor lets the cap sit down into the petal part.
+
+## Ledger
+
+| Part | Prompt | Images used | Meshy | Fitted | Size, weight | Status |
+|---|---|---|---|---|---|---|
+| Daisy petal ring | `prompts/daisy-ring.txt` (v3) | 3 | 10 cr | `daisy-ring-55mm.stl` | 55 × 4.2 mm, 6.9 g | Fitted. A white band about 3 mm wide shows around the 17 mm centre; a 20 mm centre would cover it |
+| Open tulip cup | `prompts/tulip-open-cup.txt` (v4) | 2 | 10 cr | `tulip-open-45mm.stl` | 45 × 41 mm, 15.3 g | Fitted. Small ledge where the base meets the cup |
+| Half-open tulip | `prompts/tulip-half-cup.txt` (v3) | 1 | 10 cr | `tulip-half-36mm.stl` | 36 × 50 mm, 15.7 g | Fitted. About 500 mm² of inner roof overhang above z 28 needs a slice check |
+| Stamens, daisy centre, bracts | code (`scad/new-parts.scad`, `center()`) | 0 | 0 | | | Off-style; redo by sculpting whole then cutting |
+
+Total so far: 6 images (about 3% of a weekly Gemini limit) and 30 Meshy credits (190 → 160).
+
+## Lessons
+
+| What went wrong | Fix |
+|---|---|
+| Daisy v1 got a golf-ball centre; v2 was a ribbed sunburst with gaps and a dish rim | Say what the centre is ("low flat floor, flush, no rim or lip") and what the flower is *not* ("not a sunburst or medallion") |
+| Tulip v3 came back as a lotus with heart-shaped tips | Count and identity guards: "exactly six petals … not a lotus … single pointed tip, no notch" |
+| Daisy petals floated 3.3 mm above the bed and touched it only in a ring | Cut flat at the petal undersides, then fill straight down (height-field) so nothing overhangs |
+| The open tulip's base was dished underneath (64 mm² of bed contact); the first stamen pocket became a sealed void | Add a solid 2 mm base disc, cut the pocket from the floor up into the cup, and check the axis profile |
+| The half tulip came in as 28 bodies | Keep the largest body; check again after every boolean |
+| `trimesh` ray casting needs rtree (not installed) | Use manifold3d `slice`/`project` instead |
+
+## Critique of this process
+
+**What works.** It's cheap: about 0.6% of a weekly limit per image and 10 credits per part. A flower
+goes from prompt to fitted part in about an hour. The joint is parametric and shared with the roses,
+so the fit is known before printing. Skipping textures keeps Meshy at its cheapest tier and moves
+colour to the filament, where we want it.
+
+**What's wrong with it, worst first:**
+
+1. **Two art styles by construction.** Meshy sculpts the petals while OpenSCAD primitives make the
+   stamens, centres and bracts, so every flower mixes realistic porcelain with blocky toy parts. Fixed
+   by the "one art style" rule above: Meshy makes everything you see.
+2. **"1 to N parts in one prompt" can't work literally.** Image-to-3D turns one picture into one fused
+   mesh; an exploded picture would come back as one lump. N parts means one sculpt cut into N, or N
+   anchored jobs.
+3. **Meshy guesses the back from one view.** All three meshes had hidden defects (floating petals, a
+   dished foot, 28 bodies) that the image and Meshy's preview didn't show. The check script is the gate
+   that catches them; it was ad hoc before and is now `fit/check_mesh.py`.
+4. **Free-form prompts drift.** Each species took 1 to 3 images to land. Fixed blocks plus species guards
+   cut that, and keeping every prompt here stops relearning the same failure words.
+5. **The connector shows.** The angled green block is plainly visible under the tulips. The bloom should
+   swallow the connector top, and the visible green should look like stem or calyx.
+6. **The slicer check comes last.** Overhang problems (the half tulip's inner roof) only show at the
+   end. Slice before showing renders.
+7. **Fit numbers are tuned by hand per flower** (daisy cut 3.35 mm, half-tulip core r 5.5 × 12.5 mm,
+   tulip base disc r 10 mm). That's fine for three flowers. At the fourth, pull them into one fit script
+   with a small per-part table.
+8. **Costs are hard to see.** The Antigravity image quota only appears as a 429, and Meshy credits only
+   on its site. The ledger above is the record.
+9. **Licences.** Meshy models are CC BY 4.0 and need the attribution header, as the rose has. Check
+   Google's terms for the generated reference images before selling kits.
