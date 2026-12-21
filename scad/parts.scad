@@ -190,20 +190,32 @@ module slim_stem(len, solid = false) {
   translate([0, 0, len]) peg();
 }
 
-// A 70-degree head adapter. The permanent gusset supports the socket; the head peg prints upright.
-// The angled socket has a 45-degree teardrop roof instead of a horizontal unsupported ceiling.
+// A 70-degree head adapter, shaped as a round stem bend so it reads as stem, not block: the incoming tube
+// runs into the upright column, and the head peg prints upright. The angled socket has a 45-degree teardrop
+// roof instead of a horizontal unsupported ceiling; the tube's roof keeps 1.2 mm of wall over it, and a
+// 45-degree keel under the tube replaces the old gusset so nothing overhangs.
 HEAD_ANGLE = 70;
 CONNECTOR_RISE = 15;
 CONNECTOR_TOP = 20;
 CONNECTOR_MOUTH = 5;
 CONNECTOR_INPUT_TOP = 12;
+// Tube cross-section in the socket's frame: round, raised 1.4 mm on the roof (-x) side, 45-degree keel below (+x).
+module elbow_section(r = STEM_D / 2) {
+  hull() { circle(r); translate([-1.4, 0]) circle(r); polygon([[r / sqrt(2), -r / sqrt(2)], [r * sqrt(2), 0], [r / sqrt(2), r / sqrt(2)]]); }
+}
 module head_connector() {
   d = CONNECTOR_RISE * tan(HEAD_ANGLE / 2);
   mouth = [-d, 0, CONNECTOR_MOUTH];
   difference() {
-    hull() {
-      translate([-d, 0, 0]) cylinder(d = STEM_D, h = CONNECTOR_INPUT_TOP);
-      cylinder(d = STEM_D, h = CONNECTOR_TOP);
+    intersection() {
+      union() {
+        cylinder(d = STEM_D, h = CONNECTOR_TOP);
+        translate(mouth) rotate([0, HEAD_ANGLE, 0]) hull() {
+          for (z = [-1, HOLE_DEPTH + 1]) translate([0, 0, z]) linear_extrude(0.01) elbow_section();
+          translate([0, 0, d / sin(HEAD_ANGLE)]) sphere(d = STEM_D);  // where the stem axis meets the column axis
+        }
+      }
+      translate([-50, -50, 0]) cube([50 + STEM_D / 2, 100, 100]);  // bed below, and never wider than the column (app collision shape)
     }
     // Open the whole input face square to the incoming stem, so no hidden skin blocks its peg.
     translate(mouth) rotate([0, HEAD_ANGLE, 0]) translate([-100, -100, -100]) cube([200, 200, 100.01]);

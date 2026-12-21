@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { COLORS, SPECIES, HOLDER, VASE, vaseFor, SLIM, LAYER, FILLER, THIN, SPRIG, LAVENDER, lavenderFlorets, DAISY_CENTER, KINK, arrange, design, centerSize, petalPoint, petalCup, petalGrid, stemPieces, slimPieces, connectorPoint, connectorOffset, stemPlan, vaseFlutes, fluted, GLAZES } from './model.js';
 
 import { landing, stemTiming, pieceTiming } from './assembly.js';
@@ -206,19 +207,31 @@ const jointRingShape = new THREE.Shape().absarc(0, 0, 5.5, 0, TAU, false);
 jointRingShape.holes.push(new THREE.Path().absarc(0, 0, 2.7, 0, TAU, true));
 const jointRing = new THREE.ExtrudeGeometry(jointRingShape, { depth: LAYER, bevelEnabled: false });
 
+// Matches head_connector() in scad/parts.scad: an upright column plus a round tube along the incoming stem axis
+// (raised 1.4 mm over the socket roof, 45-degree keel below) that ends in a ball where the two axes meet. Both
+// are cut square at the input face.
 function connectorGeo(angle) {
   const key = `connector|${angle}`;
   if (geos.has(key)) return geos.get(key);
-  const d = connectorOffset(angle).x, a = deg(angle), R = SLIM.collarD / 2, points = [];
-  for (const [x, h] of [[-d, SLIM.inputTop], [0, SLIM.printTop]]) for (const z of [0, h]) for (let k = 0; k < 24; k++)
-    points.push([x + R * Math.cos(k * TAU / 24), R * Math.sin(k * TAU / 24), z]);
+  const d = connectorOffset(angle).x, a = deg(angle), R = SLIM.collarD / 2;
+  const ring = (cx, r) => Array.from({ length: 24 }, (_, k) => [cx + r * Math.cos(k * TAU / 24), r * Math.sin(k * TAU / 24)]);
+  const section = [...ring(0, R), ...ring(-1.4, R), [R * Math.SQRT2, 0]];
+  // socket frame (u across, w along the stem axis from the mouth) -> print coordinates
+  const socket = ([u, v, w]) => [-d + u * Math.cos(a) + w * Math.sin(a), v, SLIM.mouthZ - u * Math.sin(a) + w * Math.cos(a)];
+  const tube = [-1, 9.4].flatMap((w) => section.map(([u, v]) => socket([u, v, w])));  // 9.4 = HOLE_DEPTH + 1
+  for (let i = 0; i <= 6; i++) for (const [u, v] of ring(0, R * Math.sin(i * Math.PI / 6)))
+    tube.push(socket([u, v, d / Math.sin(a) + R * Math.cos(i * Math.PI / 6)]));
+  const column = [0, SLIM.printTop].flatMap((z) => ring(0, R).map(([x, y]) => [x, y, z]));
   const side = (p) => (p[0] + d) * Math.sin(a) + (p[2] - SLIM.mouthZ) * Math.cos(a) - 0.01;
-  const clipped = points.filter((p) => side(p) >= 0);
-  for (let i = 0; i < points.length; i++) for (let j = i + 1; j < points.length; j++) {
-    const A = points[i], B = points[j], u = side(A), v = side(B);
-    if (u * v < 0) clipped.push(A.map((n, k) => n + (B[k] - n) * u / (u - v)));
-  }
-  const geometry = new ConvexGeometry(clipped.map((p) => new THREE.Vector3(...connectorPoint(p, angle))));
+  const hull = (points) => {
+    const clipped = points.filter((p) => side(p) >= 0);
+    for (let i = 0; i < points.length; i++) for (let j = i + 1; j < points.length; j++) {
+      const A = points[i], B = points[j], u = side(A), v = side(B);
+      if (u * v < 0) clipped.push(A.map((n, k) => n + (B[k] - n) * u / (u - v)));
+    }
+    return new ConvexGeometry(clipped.map((p) => new THREE.Vector3(...connectorPoint(p, angle))));
+  };
+  const geometry = mergeGeometries([hull(column), hull(tube)]);
   geos.set(key, geometry);
   return geometry;
 }

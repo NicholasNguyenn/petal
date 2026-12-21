@@ -137,8 +137,9 @@ visible parts there are two ways to stay in style:
 - **What stays visible must read as a flower part**: bracts under a daisy (done), sepals under a rose,
   a smooth stem flare under a tulip. Tulips have no sepals, so `flare_connector(R)` (`scad/new-parts.scad`)
   swells the green column into the bloom's foot (R 9.8 for the open cup, 8.4 for the half cup; slope ends
-  at 45°, no supports). The angled wing where the stem plugs in still reads as a block from the side; only a
-  rounded elbow in the shared `head_connector` or a sculpted leaf sleeve would hide it.
+  at 45°, no supports). The shared `head_connector` itself is now a round stem bend (a tube along the
+  incoming stem that runs into the column, with a 45° keel underneath) instead of a hull-shaped block.
+  Its base still makes a short spur, which points into the bouquet. That spur is the part's bed contact.
 - **Seams go where the colour changes anyway**, so a part line reads as a natural boundary.
 
 ### Print rules (same as `scad/parts.scad`)
