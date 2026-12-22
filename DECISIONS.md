@@ -395,3 +395,30 @@ Results on `localhost`:
 Building a flower in the browser takes 4–15 ms, so that was never the bottleneck.
 
 Tried and dropped: caching by content hash. The browser panel never kept the multi-megabyte mesh responses, and hashing slowed every request. Static files stay `no-store`.
+
+## 2026-12-21 — Faster stem settling
+
+A mixed bouquet's settle took 1–13 s in the worker. Profiling showed most of the time going to the contact checks. Bounding balls around long, upright stems are as wide as the stem run is long, so two neighbouring stems ran about 200 exact capsule-distance solves per comparison. The stem bodies were also rebuilt about 57,000 times per settle.
+
+The fixes leave every layout exactly as before:
+
+- **Boxes as well as balls.** Each capsule, each run of 8 and each run of 32 has a box beside its ball. Around an upright stem the box is a thin column.
+- **Depth pruning.** Two touching shapes overlap by at least the contact depth on every box axis and in their balls. Once a contact is found, a pair that overlaps by less can't be the deepest, so it is skipped.
+- **Flat arrays.** The bounds live in `Float64Array`s (`B.F`, `B.G`, `B.U`) built with `sqrt`, instead of objects built with `hypot`. They only decide what to skip, so rounding in the last digit can't change a result.
+- **Memos.** A pair of bodies or a vase check already compared is not computed again (`contact()`, `vaseContact()`), and `wallContact` skips shapes that are entirely above the rim.
+- **Loops.** The hot paths use plain loops instead of `reduce`, spreads and `add`/`mul` arrays, with the sums kept in the same order.
+
+Settle times in node, before → after. Every layout and collision list is byte-identical:
+
+| Bouquet | Before | After |
+|---|---|---|
+| three roses, four daisies, two tulips | 1.24 s | 0.49 s |
+| the 13-flower example | 2.69 s | 1.10 s |
+| garden-mix | 2.64 s | 0.88 s |
+| twelve daisies | 3.13 s | 1.03 s |
+| ten roses, ten daisies and five tulips | 12.9 s | 3.8 s |
+| 12 roses (packed dome) | 8.2 s | 2.6 s |
+| 26 roses (packed dome) | 14.3 s | 2.6 s |
+| warm edit (add a tulip) | 0.51 s | 0.14 s |
+
+What remains is the solver's schedule. It runs 200 passes, and a crowded bouquet still has contacts on every pass, so each pass costs 11–17 ms. Running fewer passes would be faster, but it would change the layouts.

@@ -80,46 +80,84 @@ function world(s) {
   poseCache.set(s, { pose: POSE.map((k) => s[k]), w });
   return w;
 }
+function runs(F, size) {
+  const n = F.length / 10, out = new Float64Array(Math.ceil(n / size) * 10);
+  for (let i = 0, o = 0; i < n; i += size, o += 10) {
+    const end = Math.min(n, i + size);
+    let x = 0, y = 0, z = 0, bound = -Infinity, x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+    for (let j = i * 10; j < end * 10; j += 10) {
+      x += F[j]; y += F[j + 1]; z += F[j + 2];
+      if (F[j + 4] < x0) x0 = F[j + 4]; if (F[j + 5] < y0) y0 = F[j + 5]; if (F[j + 6] < z0) z0 = F[j + 6];
+      if (F[j + 7] > x1) x1 = F[j + 7]; if (F[j + 8] > y1) y1 = F[j + 8]; if (F[j + 9] > z1) z1 = F[j + 9];
+    }
+    const k = 1 / (end - i), mx = x * k, my = y * k, mz = z * k;
+    for (let j = i * 10; j < end * 10; j += 10) {
+      const dx = F[j] - mx, dy = F[j + 1] - my, dz = F[j + 2] - mz, d = Math.sqrt(dx * dx + dy * dy + dz * dz) + F[j + 3];
+      if (d > bound) bound = d;
+    }
+    out[o] = mx; out[o + 1] = my; out[o + 2] = mz; out[o + 3] = bound;
+    out[o + 4] = x0; out[o + 5] = y0; out[o + 6] = z0; out[o + 7] = x1; out[o + 8] = y1; out[o + 9] = z1;
+  }
+  return out;
+}
 function build(s) {
   const p = placement(s), B = bodyOf(s.item, p);
   B.vase = s.vase || VASE;
-  for (const c of B.shapes) {
-    c.mid = mul(add(c.a, c.b), 0.5);
-    c.bound = c.r + Math.hypot(...sub(c.a, c.b)) / 2;
+  // Each shape gets a bounding ball and box in B.F, 10 numbers apiece: ball centre (0-2) and radius (3), box
+  // corners (4-6, 7-9). Around a near-upright stem the box is a thin column where the ball is as wide as the
+  // capsule is long, so neighbouring stems' boxes are clear far more often. Runs of 8 neighbouring shapes (along
+  // a stem, across a petal) share a ball and box in B.G, and runs of 4 of those groups (32 shapes) in B.U.
+  // (Flat arrays and sqrt, not objects and hypot: this runs on every move of every stem, and bounds only skip.)
+  const n = B.shapes.length, F = new Float64Array(n * 10);
+  for (let i = 0; i < n; i++) {
+    const { a, b, r } = B.shapes[i], o = i * 10, dx = a[0] - b[0], dy = a[1] - b[1], dz = a[2] - b[2];
+    F[o] = (a[0] + b[0]) * 0.5; F[o + 1] = (a[1] + b[1]) * 0.5; F[o + 2] = (a[2] + b[2]) * 0.5;
+    F[o + 3] = r + Math.sqrt(dx * dx + dy * dy + dz * dz) / 2;
+    F[o + 4] = Math.min(a[0], b[0]) - r; F[o + 5] = Math.min(a[1], b[1]) - r; F[o + 6] = Math.min(a[2], b[2]) - r;
+    F[o + 7] = Math.max(a[0], b[0]) + r; F[o + 8] = Math.max(a[1], b[1]) + r; F[o + 9] = Math.max(a[2], b[2]) + r;
   }
-  // Runs of 8 neighbouring shapes (along a stem, across a petal) share a bounding ball too, and runs of 4 of
-  // those groups (32 shapes) another.
-  const runs = (items, size) => {
-    const out = [];
-    for (let i = 0; i < items.length; i += size) {
-      const members = items.slice(i, i + size), mid = mul(members.reduce((n, c) => add(n, c.mid), [0, 0, 0]), 1 / members.length);
-      out.push({ members, mid, bound: Math.max(...members.map((c) => Math.hypot(...sub(c.mid, mid)) + c.bound)) });
-    }
-    return out;
-  };
-  B.groups = runs(B.shapes, 8).map(({ members, mid, bound }) => ({ shapes: members, mid, bound }));
-  B.supers = runs(B.groups, 4);
+  B.F = F; B.G = runs(F, 8); B.U = runs(B.G, 4);
   return { p, B };
 }
 
-// Deepest capsule contact. Balls nest (body, 32 shapes, 8 shapes, one shape), and a pair is skipped as soon
-// as one side's ball is clear of the other's: nothing inside can touch then. Pairs are still visited in the
+// Deepest capsule contact. Balls and boxes nest (body, 32 shapes, 8 shapes, one shape), and a pair is skipped as soon
+// as one side's ball or box is clear of the other's: nothing inside can touch then. Pairs are still visited in the
 // order of the full double loop over groups and shapes, so equally deep contacts resolve the same way.
-const apart = (a, b) => { const dx = a.mid[0] - b.mid[0], dy = a.mid[1] - b.mid[1], dz = a.mid[2] - b.mid[2]; return dx * dx + dy * dy + dz * dz > (a.bound + b.bound) ** 2; };
-const ST = new Float64Array(2);
+// Two shapes that touch overlap by at least their contact depth in each box axis and in their balls, so once a
+// contact of depth h is found (passed less a hair for rounding), a pair overlapping by less can't beat it.
+const apart = (P, i, Q, j, h) => {
+  if (P[i + 4] + h > Q[j + 7] || Q[j + 4] + h > P[i + 7] || P[i + 5] + h > Q[j + 8] || Q[j + 5] + h > P[i + 8] || P[i + 6] + h > Q[j + 9] || Q[j + 6] + h > P[i + 9]) return true;
+  const dx = P[i] - Q[j], dy = P[i + 1] - Q[j + 1], dz = P[i + 2] - Q[j + 2], R = P[i + 3] + Q[j + 3] - h;
+  return R < 0 || dx * dx + dy * dy + dz * dz > R * R;
+};
+const ST = new Float64Array(2), NEAR = [], AS = [], BS = [];  // scratch lists: contact() is the settle's hot loop
+// A body is rebuilt whenever its stem moves, so a pair of bodies already compared gives the same answer again:
+// late in a settle most stems have stopped moving.
 function contact(A, B) {
-  if (Math.hypot(...sub(A.c, B.c)) > A.r + B.r) return null;
-  let hit = null;
-  for (const sa of A.supers) {
-    const near = B.supers.filter((sb) => !apart(sa, sb));
-    if (near.length) for (const ga of sa.members) for (const sb of near) if (!apart(ga, sb)) for (const gb of sb.members) {
-      if (apart(ga, gb)) continue;
-      const as = ga.shapes.filter((a) => !apart(a, gb));
-      if (!as.length) continue;
-      const bs = gb.shapes.filter((b) => !apart(b, ga));
-      for (const a of as) for (const b of bs) {
+  const known = (A.hits ||= new WeakMap()).get(B);
+  if (known !== undefined) return known;
+  const hit = deepestPair(A, B);
+  A.hits.set(B, hit);
+  return hit;
+}
+function deepestPair(A, B) {
+  const cx = A.c[0] - B.c[0], cy = A.c[1] - B.c[1], cz = A.c[2] - B.c[2];
+  if (cx * cx + cy * cy + cz * cz > (A.r + B.r) ** 2) return null;
+  let hit = null, h = 0;
+  const FA = A.F, GA = A.G, UA = A.U, FB = B.F, GB = B.G, UB = B.U, SA = A.shapes, SB = B.shapes;
+  for (let sa = 0; sa < UA.length; sa += 10) {
+    let nn = 0;
+    for (let sb = 0; sb < UB.length; sb += 10) if (!apart(UA, sa, UB, sb, h)) NEAR[nn++] = sb;
+    if (nn) for (let ga = sa * 4, gaEnd = Math.min(GA.length, ga + 40); ga < gaEnd; ga += 10) for (let k = 0; k < nn; k++) {
+      const sb = NEAR[k]; if (!apart(GA, ga, UB, sb, h)) for (let gb = sb * 4, gbEnd = Math.min(GB.length, gb + 40); gb < gbEnd; gb += 10) {
+      if (apart(GA, ga, GB, gb, h)) continue;
+      let na = 0, nb = 0;
+      for (let i = ga * 8, e = Math.min(FA.length, i + 80); i < e; i += 10) if (!apart(FA, i, GB, gb, h)) AS[na++] = i;
+      if (!na) continue;
+      for (let j = gb * 8, e = Math.min(FB.length, j + 80); j < e; j += 10) if (!apart(FB, j, GA, ga, h)) BS[nb++] = j;
+      for (let ia = 0; ia < na; ia++) for (let ib = 0; ib < nb; ib++) { const ia10 = AS[ia], ib10 = BS[ib], a = SA[ia10 / 10], b = SB[ib10 / 10];
+        if (apart(FA, ia10, FB, ib10, h)) continue;
         const r = a.r + b.r;
-        if (apart(a, b)) continue;
         // Only a contact deeper than the deepest so far counts; a squared distance rules most out before the root.
         const most = hit ? r - hit.depth : r;
         if (most <= 0) continue;
@@ -130,19 +168,25 @@ function contact(A, B) {
         const vx = pax - pbx, vy = pay - pby, vz = paz - pbz;
         if (vx * vx + vy * vy + vz * vz > most * most * (1 + 1e-9)) continue;
         const len = Math.hypot(vx, vy, vz), depth = r - len;
-        if (depth > 0 && (!hit || depth > hit.depth)) { const k = 1 / len; hit = { depth, pa: [pax, pay, paz], pb: [pbx, pby, pbz], n: len > 1e-8 ? [vx * k, vy * k, vz * k] : [1, 0, 0] }; }
+        if (depth > 0 && (!hit || depth > hit.depth)) { const k = 1 / len; h = depth - 1e-9; hit = { depth, pa: [pax, pay, paz], pb: [pbx, pby, pbz], n: len > 1e-8 ? [vx * k, vy * k, vz * k] : [1, 0, 0] }; }
       }
-    }
+    } }
   }
   return hit;
 }
 
 // Distance to the vase wall in a radial section. Sample capsules at <=4 mm intervals and at the
 // profile corners; this also catches a bloom or thin-flower branch touching the shoulder or rim.
-export function vaseContact(B, vase = B.vase || VASE) {
+export function vaseContact(B, vase) {
+  if (vase) return wallContact(B, vase);
+  if (B.wall === undefined) B.wall = wallContact(B, B.vase || VASE);  // as contact(): a body that hasn't moved
+  return B.wall;
+}
+function wallContact(B, vase) {
   const lip = vase.profile.at(-1)[1];
   let hit = null;
   for (const s of B.shapes) {
+    if (Math.min(s.a[2], s.b[2]) - s.r > lip || Math.max(s.a[2], s.b[2]) + s.r < vase.floor) continue;  // every sample would be skipped
     const steps = Math.max(1, Math.ceil(Math.hypot(...sub(s.a, s.b)) / 4));
     for (let k = 0; k <= steps; k++) {
       const p = add(s.a, mul(sub(s.b, s.a), k / steps)), rho = Math.hypot(p[0], p[1]);
@@ -548,9 +592,13 @@ function neckGaps(placed, z = 100, limit = 4) {
 // A run of 8 shapes whose bounding ball is clear by more than the smallest gap so far can't lower it.
 function clearance(A, B, placed) {
   let room = Infinity;
-  for (const w of placed) for (const g of w.B.groups) {
-    if (segDist(A, B, g.mid, g.mid) - g.bound > room + 1e-6) continue;
-    for (const c of g.shapes) room = Math.min(room, segDist(A, B, c.a, c.b) - c.r);
+  for (const w of placed) {
+    const { G, shapes } = w.B;
+    for (let o = 0; o < G.length; o += 10) {
+      const mid = [G[o], G[o + 1], G[o + 2]];
+      if (segDist(A, B, mid, mid) - G[o + 3] > room + 1e-6) continue;
+      for (let i = o / 10 * 8, e = Math.min(shapes.length, i + 8); i < e; i++) room = Math.min(room, segDist(A, B, shapes[i].a, shapes[i].b) - shapes[i].r);
+    }
   }
   return room;
 }

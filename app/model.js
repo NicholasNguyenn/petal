@@ -747,7 +747,8 @@ export function stemShapes(p, leaves, kind, withLeaves = true) {
 function onTop(p, local) {
   const out = vec(p.out), dir = vec(p.dir), b = rad(p.bend + (p.kink || 0)), P = vec(p);
   const hx = add(mul(out, Math.cos(b)), mul(dir, -Math.sin(b))), hy = cross(dir, out), hz = vec(p.head);
-  const T = (q) => add(add(add(P, mul(hx, q[0])), mul(hy, q[1])), mul(hz, q[2]));
+  const T = (q) => [P[0] + hx[0] * q[0] + hy[0] * q[1] + hz[0] * q[2], P[1] + hx[1] * q[0] + hy[1] * q[1] + hz[1] * q[2],
+    P[2] + hx[2] * q[0] + hy[2] * q[1] + hz[2] * q[2]];  // ((P + hx q0) + hy q1) + hz q2, as add/mul did it
   return local.map((s) => capsule(T(s.a), T(s.b), s.r));
 }
 

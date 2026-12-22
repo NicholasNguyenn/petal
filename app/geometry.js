@@ -50,9 +50,17 @@ const dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
 export const depth = (A, B, gap = 0) => A.r + B.r + gap - segDist(A.a, A.b, B.a, B.b);
 
 // A set of shapes with a bounding ball, so far-apart parts are skipped cheaply.
+// Plain loops and sqrt (settling builds bodies hundreds of thousands of times; the ball only skips pairs).
 export function body(shapes, label = '') {
-  const pts = shapes.flatMap((s) => [s.a, s.b]), c = mul(pts.reduce(add, [0, 0, 0]), 1 / pts.length);
-  return { label, shapes, c, r: Math.max(...shapes.map((s) => Math.max(dist(s.a, c), dist(s.b, c)) + s.r)) };
+  let x = 0, y = 0, z = 0, r = -Infinity;
+  for (const { a, b } of shapes) { x += a[0]; y += a[1]; z += a[2]; x += b[0]; y += b[1]; z += b[2]; }
+  const k = 1 / (2 * shapes.length), cx = x * k, cy = y * k, cz = z * k, c = [cx, cy, cz];
+  for (const { a, b, r: sr } of shapes) {
+    const ax = a[0] - cx, ay = a[1] - cy, az = a[2] - cz, bx = b[0] - cx, by = b[1] - cy, bz = b[2] - cz;
+    const d = Math.sqrt(Math.max(ax * ax + ay * ay + az * az, bx * bx + by * by + bz * bz)) + sr;
+    if (d > r) r = d;
+  }
+  return { label, shapes, c, r };
 }
 
 // The deepest overlap between two bodies (or -Infinity when their bounding balls are clear).
