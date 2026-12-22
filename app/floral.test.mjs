@@ -68,7 +68,8 @@ for (const stage of ['open', 'half', 'bud']) {
   const flower = buildFlower(f, { ...pose, thin: false, slim: true }, 0);
   const bloom = design(f).find(p => p.role === 'bloom'), petals = [];
   flower.traverse(o => { if (o.userData.petal) petals.push(o); });
-  const { gardenMesh } = await import('./garden-rose.js');
+  const { gardenMesh, sources, fitGarden } = await import('./garden-rose.js'), { default: envelopes } = await import('./garden-envelopes.js');
+  for (const mesh of Object.keys(sources)) assert.deepEqual(envelopes[mesh], JSON.parse(JSON.stringify(fitGarden(mesh))), `${mesh}: stored envelope is stale; run node app/fit-gardens.mjs`);
   const { position, index } = gardenMesh(bloom.dims);
   assert.equal(petals.length, 1);
   const [m] = petals;

@@ -375,3 +375,23 @@ The app's per-face check reports 200–1400 mm² of overhang on these parts. It 
 Costs: the fill adds about 2% plastic, and the gift runtime grows from 7.3 to 11.5 MB because it carries the five meshes.
 
 Still to do: the flare and calyx connectors exist only in OpenSCAD, so the app puts the plain round-bend connector under these heads.
+
+## 2026-12-21 — Faster flower loading
+
+On `localhost`, which is what T3's browser panel opens, the flower meshes took 6.2 s to arrive. Three causes, three fixes:
+
+- **The server listened only on 127.0.0.1.** The browser tries `::1` first and waits 300 ms before falling back. The server closes each connection, so that wait came back on every one of the module chain's requests. `serve.py` now also listens on `::1`.
+- **The layout code imported the meshes.** It needs only their collision capsules, so the page script and each settle worker downloaded all 10.8 MB, three loads per page. The capsules now live in `app/garden-envelopes.js` (116 KB, written by `app/fit-gardens.mjs`; `floral.test.mjs` fails if they go stale), and `model.js` imports `garden-shape.js`. Only the 3D view loads the meshes.
+- **The 3D view and its meshes started loading only after `main.js` ran.** `index.html` now preloads them.
+
+Results on `localhost`:
+
+| | Before | After |
+|---|---|---|
+| All meshes downloaded | 6.2 s | 44–77 ms |
+| Settle worker ready | 1.3–1.6 s | 44 ms |
+| Data per page load | 31.7 MB | 10.6 MB |
+
+Building a flower in the browser takes 4–15 ms, so that was never the bottleneck.
+
+Tried and dropped: caching by content hash. The browser panel never kept the multi-megabyte mesh responses, and hashing slowed every request. Static files stay `no-store`.

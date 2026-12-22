@@ -12,8 +12,8 @@ import tulipOpen from './garden-tulip-open.js';
 import tulipStamens from './garden-tulip-stamens.js';
 import tulipHalf from './garden-tulip-half.js';
 
-const sources = { open: data, half, bud, 'daisy-ring': daisyRing, 'daisy-centre': daisyCentre,
-  'tulip-open': tulipOpen, 'tulip-stamens': tulipStamens, 'tulip-half': tulipHalf }, masters = {}, envelopes = {};
+export const sources = { open: data, half, bud, 'daisy-ring': daisyRing, 'daisy-centre': daisyCentre,
+  'tulip-open': tulipOpen, 'tulip-stamens': tulipStamens, 'tulip-half': tulipHalf }, masters = {};
 function decode(data) {
   const raw = atob(data), bytes = new Uint8Array(raw.length);
   for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
@@ -22,18 +22,6 @@ function decode(data) {
     index: new Uint32Array(bytes.buffer, 8 + count * 12) };
 }
 
-export function gardenRose(mm, width, form, stage = 'open') {
-  const s = mm / 55;
-  // Vary the aspect of the opening while holding its widest dimension and
-  // keeping every outward slope at least as steep as on the reference print.
-  return { ...(stage !== 'open' && { roseStage: stage }), garden: [s * (form === 2 ? .94 : 1), s * (form === 1 ? .96 : 1) * (1 - .28 * Math.max(0, 1 - width)),
-    Math.max(.8, s * (1 + (form === 2 ? .045 : 0) + .15 * Math.max(0, width - 1)))] };
-}
-
-// A Meshy daisy or tulip part (mesh: a sources key above), sized by bloom size against its fitted size ref.
-// Its height never shrinks, so the fixed socket keeps its roof and small blooms only get steeper slopes.
-export const meshDims = (mesh, mm, ref) => ({ mesh, garden: [mm / ref, mm / ref, Math.max(1, mm / ref)] });
-
 export function gardenMesh({ garden, roseStage = 'open', mesh = roseStage }) {
   const { points, index, socket } = masters[mesh] ||= decode(sources[mesh]);
   const position = points.slice();
@@ -41,19 +29,10 @@ export function gardenMesh({ garden, roseStage = 'open', mesh = roseStage }) {
   return { position, index };
 }
 
-// Fit each triangle to one convex capsule so its entire surface is enclosed.
-// Fit once in master coordinates. Stretch the radii by the largest axis scale.
-// The unscaled socket sits inside the much larger base and is never exposed
-// to neighbouring blooms.
-export function gardenCapsules({ roseStage = 'open', mesh = roseStage, garden: [sx, sy, sz] }, z, pad) {
-  const envelope = envelopes[mesh] ||= fitGarden(mesh);
-  const scale = Math.max(sx, sy, sz);
-  return envelope.map(({ x, y, h, r }) => ({
-    a: [0, 0, z + h * sz], b: [x * sx, y * sy, z + h * sz], r: r * scale + pad,
-  }));
-}
-
-function fitGarden(mesh) {
+// The collision envelope of a mesh: one convex capsule per angle and height band, fitted in master coordinates.
+// garden-envelopes.js stores the result for every mesh (node fit-gardens.mjs), so the layout code and its workers
+// never load the meshes; floral.test.mjs checks the stored copy against this.
+export function fitGarden(mesh) {
   const { points: p, index } = masters[mesh] ||= decode(sources[mesh]);
   const bands = new Map(), step = 2 * Math.PI / 24;
   for (let i = 0; i < index.length; i += 3) {

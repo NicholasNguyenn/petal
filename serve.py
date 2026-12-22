@@ -13,6 +13,7 @@ import math
 import re
 import shutil
 import sys
+import socket
 import threading
 import zipfile
 from http import HTTPStatus
@@ -535,4 +536,10 @@ class Handler(SimpleHTTPRequestHandler):
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8770
     print(f"Petal on http://127.0.0.1:{port}", flush=True)
+    # Also answer on ::1. Browsers try "localhost" there first and wait 300 ms before 127.0.0.1, on every connection.
+    try:
+        v6 = type("V6", (ThreadingHTTPServer,), {"address_family": socket.AF_INET6})(("::1", port), Handler)
+        threading.Thread(target=v6.serve_forever, daemon=True).start()
+    except OSError:
+        pass
     ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()

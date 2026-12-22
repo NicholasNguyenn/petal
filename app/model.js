@@ -1,5 +1,5 @@
 // Bouquet state, the scripted request reader, printable designs and kit counting. No DOM, so it can be tested alone.
-import { gardenRose, gardenCapsules, meshDims } from './garden-rose.js';
+import { gardenRose, gardenCapsules, meshDims } from './garden-shape.js';
 import { add, sub, mul, capsule, ball as orb, body, overlap, closestPoints } from './geometry.js';
 // ponytail: a small phrase reader stands in for the AI until model access exists; replace readRequest.
 

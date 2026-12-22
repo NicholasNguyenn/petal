@@ -116,7 +116,8 @@ into `app/garden-<part>.js`, in the same format as the roses, with the CC BY 4.0
 
 Then:
 
-1. Add the part to `SCULPTED` in `serve.py` and to `design()` in `app/model.js`.
+1. Add the part to `sources` in `app/garden-rose.js`, `SCULPTED` in `serve.py` and `design()` in `app/model.js`. Then
+   run `node app/fit-gardens.mjs` to store its collision capsules (layout never loads the meshes).
 2. Re-solve the ready-made layouts that use the species: `node app/solve-ready-made.mjs <id> ...`.
 3. Rebuild the gift runtime: `node app/build.mjs`.
 

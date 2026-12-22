@@ -15,6 +15,18 @@
   "three/addons/":"./vendor/addons/"
 }}
 </script>
+<!-- The 3D view and its flower meshes (10 MB) load after main.js asks for them; start them now. -->
+<link rel="modulepreload" href="garden.js">
+<link rel="modulepreload" href="vendor/three.module.js">
+<link rel="modulepreload" href="garden-rose.js">
+<link rel="modulepreload" href="garden-rose-data.js">
+<link rel="modulepreload" href="garden-rose-half.js">
+<link rel="modulepreload" href="garden-rose-bud.js">
+<link rel="modulepreload" href="garden-daisy-ring.js">
+<link rel="modulepreload" href="garden-daisy-centre.js">
+<link rel="modulepreload" href="garden-tulip-open.js">
+<link rel="modulepreload" href="garden-tulip-stamens.js">
+<link rel="modulepreload" href="garden-tulip-half.js">
 </head>
 <body>
 <a class="skip-link" href="#kit-title">Skip to bouquet choices</a>
