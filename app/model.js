@@ -1,5 +1,5 @@
 // Bouquet state, the scripted request reader, printable designs and kit counting. No DOM, so it can be tested alone.
-import { gardenRose, gardenCapsules } from './garden-rose.js';
+import { gardenRose, gardenCapsules, meshDims } from './garden-rose.js';
 import { add, sub, mul, capsule, ball as orb, body, overlap, closestPoints } from './geometry.js';
 // ponytail: a small phrase reader stands in for the AI until model access exists; replace readRequest.
 
@@ -860,8 +860,8 @@ export function readRequest(raw, flowers, selectedId = null) {
     const step = /wider|broader|fuller/.test(widen[1]) ? 0.25 : -0.25;
     for (const f of targets) {
       const next = f.width + step;
-      // Tulip petals print without supports only up to their designed width (HEADS.tulip): wider closed cups fold over.
-      if (f.species === 'tulip' && next > 1) return fail('Tulip petals are already as wide as they can print without supports. Try narrower, or another flower.');
+      // Daisies and tulips are sculpted (Meshy) parts: their petals keep the sculpt's width.
+      if (f.species === 'daisy' || f.species === 'tulip') return fail(`${cap(f.species)} petals are sculpted and keep their width. Try a bigger or smaller ${f.species}, or another flower.`);
       if (next > LIMITS.maxWidth || next < LIMITS.minWidth) return fail(`Those petals are already as ${step > 0 ? 'wide' : 'narrow'} as this demo allows. Try the opposite, or another flower.`);
       find(f).width = next;
     }
@@ -1097,6 +1097,19 @@ export function design(f) {
     { piece: 'head', role: 'sepals', color: 'green', tiers: ROSE_SEPALS, scale: f.mm / { open: 55, half: 49, bud: 40 }[stage], z: 0 },
     { piece: 'head', role: 'bloom', color: f.color, dims: gardenRose(f.mm, f.width ?? 1, form, stage), z: LAYER },
   ];
+  // Meshy daisies and tulips (flowers/README.md): each colour is its own printed part, stacked on the head peg.
+  // The petal part's 2 mm floor grows with the bloom's height scale, and the cap above sits on it.
+  if (f.species === 'daisy') {
+    const ring = meshDims('daisy-ring', f.mm, 55);
+    return [{ piece: 'head', role: 'bloom', color: f.color, dims: ring, z: 0 },
+      { piece: 'head', role: 'center', color: 'yellow', dims: meshDims('daisy-centre', f.mm, 55), z: LAYER * ring.garden[2] }];
+  }
+  if (f.species === 'tulip') {
+    if (stage !== 'open') return [{ piece: 'head', role: 'bloom', color: f.color, dims: meshDims('tulip-half', f.mm, 45), z: 0 }];
+    const cup = meshDims('tulip-open', f.mm, 45);
+    return [{ piece: 'head', role: 'bloom', color: f.color, dims: cup, z: 0 },
+      { piece: 'head', role: 'stamens', color: 'yellow', dims: meshDims('tulip-stamens', f.mm, 45), z: LAYER * cup.garden[2] }];
+  }
   const base = HEADS[f.species](f.width, stage, 0, f.mm);
   // A rose is sized to its widest outer wall. Other forms retain their classic scale.
   const tiers = form ? vary(HEADS[f.species](f.width, stage, FORM[form].extra, f.mm), form) : base;
@@ -1147,7 +1160,8 @@ export function kit(flowers) {
     const varied = [f.stage && STAGE_NAME[f.species][f.stage], f.form && FORMS[f.form], f.width !== 1 && `${Math.round(f.width * 100)}% width`, sized].filter(Boolean).join(', ');
     for (const p of design(f)) {
       const geometry = pieceGeometry(p);
-      if (p.role === 'bloom') add(`head|${f.species}|${f.color}|${f.width}|${f.mm}|${f.stage || 'open'}|${f.form || 0}`, { part: 'head', name: p.tiers?.every((t) => t.flat) ? `${cap(f.species)} petal layers` : `${cap(f.species)} heads`, detail: varied, color: f.color, shape: s.shape, width: f.width, geometry }, 1);
+      if (p.role === 'bloom') add(`head|${f.species}|${f.color}|${f.width}|${f.mm}|${f.stage || 'open'}|${f.form || 0}`, { part: 'head', name: p.tiers?.every((t) => t.flat) ? `${cap(f.species)} petal layers` : p.dims?.mesh === 'daisy-ring' ? 'Daisy petal rings' : `${cap(f.species)} heads`, detail: varied, color: f.color, shape: s.shape, width: f.width, geometry }, 1);
+      else if (p.dims?.mesh) add(`${p.role}|${p.dims.mesh}|${f.mm}|${p.color}`, { part: 'center', name: p.role === 'stamens' ? 'Tulip stamens' : `${cap(f.species)} centers`, detail: sized, color: p.color, geometry }, 1);
       else if (p.role === 'sepals') add(`sepals|${f.species}|${f.mm}|${p.scale}`, { part: 'sepals', name: `${cap(f.species)} sepal stars`, detail: sized, color: 'green', geometry }, 1);
       else if (p.piece === 'center') add(p.dims ? `center|${f.species}` : 'center', { part: 'center', name: `${cap(f.species)} centers`, detail: '', color: p.color, geometry }, 1);
     }
@@ -1177,8 +1191,8 @@ export function builds(flowers) {
   const stemSteps = (p, leaves) => stemPieces(p.segments, p.bend, leaves).flatMap((q) => [
     ...((q.start === 1 && leaves) || (q.start === 2 && leafRings(p.segments, leaves) > 1) ? ['leaf ring'] : []),
     q.bent ? `${p.bend}° bent stem piece, curving outward` : `${q.units * HOLDER.segment} mm stem piece`]);
-  const head = (f) => design(f).map((q) => (q.piece === 'center' ? `${f.species} center` : q.piece === 'lavender' ? 'lavender spike'
-    : q.role === 'sepals' ? 'sepal star' : f.species === 'daisy' ? 'daisy petal layer' : `${f.species} head`));
+  const head = (f) => design(f).map((q) => (q.piece === 'center' || q.role === 'center' ? `${f.species} center` : q.role === 'stamens' ? 'tulip stamens, pressed into the cup'
+    : q.piece === 'lavender' ? 'lavender spike' : q.role === 'sepals' ? 'sepal star' : f.species === 'daisy' ? 'daisy petal ring' : `${f.species} head`));
   const thinSteps = (name, p) => ['stem foot', `flat ${name}, ${p.len} mm, its tab into the foot so it curves outward`, ...(name === "baby's breath" ? SPRIG_STEPS : [])];
   const label = (f) => `${cap(f.species)}${f.mm ? ` ${f.mm} mm` : ''}${f.width !== 1 ? `, ${Math.round(f.width * 100)}% width` : ''}`;
   return [

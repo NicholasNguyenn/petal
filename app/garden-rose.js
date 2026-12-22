@@ -5,8 +5,15 @@ import data from './garden-rose-data.js';
 
 import half from './garden-rose-half.js';
 import bud from './garden-rose-bud.js';
+// The Meshy daisy and tulip parts, packed by flowers/fit/pack_app.py in the same format.
+import daisyRing from './garden-daisy-ring.js';
+import daisyCentre from './garden-daisy-centre.js';
+import tulipOpen from './garden-tulip-open.js';
+import tulipStamens from './garden-tulip-stamens.js';
+import tulipHalf from './garden-tulip-half.js';
 
-const sources = { open: data, half, bud }, masters = {}, envelopes = {};
+const sources = { open: data, half, bud, 'daisy-ring': daisyRing, 'daisy-centre': daisyCentre,
+  'tulip-open': tulipOpen, 'tulip-stamens': tulipStamens, 'tulip-half': tulipHalf }, masters = {}, envelopes = {};
 function decode(data) {
   const raw = atob(data), bytes = new Uint8Array(raw.length);
   for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
@@ -23,8 +30,12 @@ export function gardenRose(mm, width, form, stage = 'open') {
     Math.max(.8, s * (1 + (form === 2 ? .045 : 0) + .15 * Math.max(0, width - 1)))] };
 }
 
-export function gardenMesh({ garden, roseStage = 'open' }) {
-  const { points, index, socket } = masters[roseStage] ||= decode(sources[roseStage]);
+// A Meshy daisy or tulip part (mesh: a sources key above), sized by bloom size against its fitted size ref.
+// Its height never shrinks, so the fixed socket keeps its roof and small blooms only get steeper slopes.
+export const meshDims = (mesh, mm, ref) => ({ mesh, garden: [mm / ref, mm / ref, Math.max(1, mm / ref)] });
+
+export function gardenMesh({ garden, roseStage = 'open', mesh = roseStage }) {
+  const { points, index, socket } = masters[mesh] ||= decode(sources[mesh]);
   const position = points.slice();
   for (let i = 3 * socket; i < position.length; i++) position[i] *= garden[i % 3];
   return { position, index };
@@ -34,16 +45,16 @@ export function gardenMesh({ garden, roseStage = 'open' }) {
 // Fit once in master coordinates. Stretch the radii by the largest axis scale.
 // The unscaled socket sits inside the much larger base and is never exposed
 // to neighbouring blooms.
-export function gardenCapsules({ roseStage = 'open', garden: [sx, sy, sz] }, z, pad) {
-  const envelope = envelopes[roseStage] ||= fitGarden(roseStage);
+export function gardenCapsules({ roseStage = 'open', mesh = roseStage, garden: [sx, sy, sz] }, z, pad) {
+  const envelope = envelopes[mesh] ||= fitGarden(mesh);
   const scale = Math.max(sx, sy, sz);
   return envelope.map(({ x, y, h, r }) => ({
     a: [0, 0, z + h * sz], b: [x * sx, y * sy, z + h * sz], r: r * scale + pad,
   }));
 }
 
-function fitGarden(roseStage) {
-  const { points: p, index } = masters[roseStage] ||= decode(sources[roseStage]);
+function fitGarden(mesh) {
+  const { points: p, index } = masters[mesh] ||= decode(sources[mesh]);
   const bands = new Map(), step = 2 * Math.PI / 24;
   for (let i = 0; i < index.length; i += 3) {
     const a = 3 * index[i], b = 3 * index[i + 1], c = 3 * index[i + 2];

@@ -1,0 +1,83 @@
+# Pack the fitted Meshy parts into app modules (the same format as app/garden-rose-*.js; serve.py prints from them).
+#   python -I flowers/fit/pack_app.py            (from the repo root; needs flowers/out/ from the fit scripts)
+# Each part is filled under every overhang (40 degree steps), checked layer by layer, decimated for the browser,
+# then its joint is cut again exactly in OpenSCAD (so neither step touches the socket), and the socket's vertices go
+# first: app/garden-rose.js scales everything after them.
+import base64, os, subprocess, sys, tempfile
+sys.path[:0] = [os.environ.get('PETAL_MESH_LIB', r'C:\Users\glitc\Documents\Codex\work\petal-rose-1214\ai-rose-1215\meshystudy\lib')]
+import numpy as np, trimesh as tm, manifold3d as md, fast_simplification as fs
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+OUT, APP = os.path.join(ROOT, 'flowers', 'out'), os.path.join(ROOT, 'app')
+OPENSCAD = os.path.join(ROOT, 'tools', 'openscad', 'OpenSCAD-2026.10.05-x86-64', 'openscad.com')
+SLIDE = 'slide_hole();'
+# name: (fitted STL, title, faces, joint cut, socket radius, socket top). Slide-hole parts are plugged first.
+PARTS = {
+  'daisy-ring': ('daisy-whole-ring-55mm.stl', 'Daisy petal ring', 40000, SLIDE, 3.25, 2.05),
+  'daisy-centre': ('daisy-whole-centre-core-55mm.stl', 'Daisy centre', 40000,
+                   'rib_hole(depth = 6.4); translate([0, 0, 6.79]) cylinder(d1 = 5.6, d2 = 1.6, h = 2.01, $fn = 48);', 3.45, 8.85),
+  'tulip-open': ('tulip-open-45mm.stl', 'Open tulip cup', 40000, SLIDE, 3.25, 2.05),
+  'tulip-stamens': ('tulip-stamens-core.stl', 'Tulip stamens', 16000, 'rib_hole(depth = 6.4);', 3.45, 6.45),
+  'tulip-half': ('tulip-half-36mm-core.stl', 'Half-open tulip', 40000, 'rib_hole();', 3.45, 8.45),
+}
+HEAD = ('//! {} by Nicholas Nguyen via Meshy 6 Lite, adapted for Petal (keyed joint, support-free base). CC BY 4.0 '
+        'https://creativecommons.org/licenses/by/4.0/ https://www.meshy.ai/ Little-endian vertex and socket counts, '
+        'float32 XYZ (socket first), uint32 triangles.\n')
+
+DZ, STEP = 0.2, 0.17  # fill layers: each holds the layer above shrunk by 0.17 mm, 40 degrees (the check allows 45)
+
+def manifold(v, f):
+  return md.Manifold(md.Mesh(vert_properties=np.array(v, dtype='f'), tri_verts=np.array(f, dtype='uint32')))
+
+def fill(a):  # like fill45 in fit_daisy_whole.py, sliced mid-layer as a slicer does; this also fills sockets, which
+  slabs, prev = [a], None  # are cut again below
+  for z in np.arange(np.ceil(a.bounding_box()[5] / DZ) * DZ, -1e-9, -DZ):  # layers from the bed up
+    cs = a.slice(z + DZ / 2)
+    if prev is not None:  # layer z..z+DZ holds up the layer above, only where it must (sculpted slopes under 40 degrees
+      held = prev.offset(-STEP, md.JoinType.Round)  # stay as they are)
+      if not held.is_empty():  # manifold3d crashes on empty sections
+        slabs.append(md.Manifold.extrude(held, DZ).translate((0, 0, z))); cs = (cs + held).simplify(0.01)
+    if cs.is_empty():
+      if prev is not None: break
+      continue
+    prev = cs
+  return md.Manifold.batch_boolean(slabs, md.OpType.Add)
+
+def unsupported(m):  # what a slicer sees: mm2 of each layer more than 0.2 mm (45 degrees) out from the layer below, in
+  total, below = 0, None  # patches one 0.4 mm line wide or more (thinner strips rest on the line below; the fill drops
+  for z in np.arange(DZ / 2, m.bounding_box()[5], DZ):  # features under 0.34 mm, such as Meshy's stray membranes)
+    cs = m.slice(z)
+    if below is not None and not cs.is_empty():
+      out = cs - below.offset(DZ, md.JoinType.Round)
+      if not out.is_empty(): total += out.offset(-0.2, md.JoinType.Round).offset(0.2, md.JoinType.Round).area()
+    below = cs
+  return total
+
+for name, (src, title, faces, cut, sock_r, sock_z) in PARTS.items():
+  m = tm.load_mesh(os.path.join(OUT, src))
+  a = manifold(m.vertices, m.faces)
+  if cut == SLIDE:  # fill the slide hole so decimation can't bend it; it is cut again below
+    a = a + md.Manifold.cylinder(2.0, 3.6, 3.6, 64)
+  o = fill(a).to_mesh(); v, f = o.vert_properties[:, :3], o.tri_verts
+  if len(f) > faces: v, f = fs.simplify(v, f, 1 - faces / len(f))
+  core = manifold(v, f); assert core.status() == md.Error.NoError, name
+  gap = unsupported(core)  # before the joint is cut: its ceiling is a short bridge
+  assert gap <= 10, (name, gap)  # the app's per-face overhang budget; serve.py leaves these parts to this check
+  with tempfile.TemporaryDirectory() as d:
+    tm.Trimesh(v, f).export(os.path.join(d, 'core.stl'))
+    scad = os.path.join(d, 'cut.scad')
+    open(scad, 'w').write(f'use <{ROOT}/scad/parts.scad>\ndifference() {{ import("core.stl"); {cut} }}\n'.replace('\\', '/'))
+    subprocess.run([OPENSCAD, '--backend', 'manifold', '-o', os.path.join(d, 'cut.stl'), scad], check=True, capture_output=True)
+    t = tm.load_mesh(os.path.join(d, 'cut.stl'), process=True)
+  b = manifold(t.vertices, t.faces).decompose()
+  print(name, "bodies", sorted(round(x.volume(), 2) for x in b)); b = [max(b, key=lambda x: x.volume())]; assert b[0].status() == md.Error.NoError, name
+  o = b[0].to_mesh(); v, f = o.vert_properties[:, :3].astype('<f4'), o.tri_verts.astype('<u4')
+  v[:, 2] = np.maximum(v[:, 2], 0)  # float noise from the cut leaves a few vertices at -0.002; the bed is z = 0
+  sock = (np.hypot(v[:, 0], v[:, 1]) <= sock_r) & (v[:, 2] <= sock_z)
+  order = np.concatenate([np.flatnonzero(sock), np.flatnonzero(~sock)])
+  v, f = v[order], np.argsort(order).astype('<u4')[f]
+  blob = np.array([len(v), sock.sum()], '<u4').tobytes() + v.tobytes() + f.tobytes()
+  path = os.path.join(APP, f'garden-{name}.js')
+  with open(path, 'w', newline='\n') as js:
+    js.write(HEAD.format(title) + 'export default "' + base64.b64encode(blob).decode() + '";\n')
+  print(name, len(f), 'faces', round(gap, 1), 'mm2 unsupported', int(sock.sum()), 'socket verts', 'vol', round(b[0].volume()), 'extents', np.ptp(v, 0).round(1), round(os.path.getsize(path) / 1e6, 2), 'MB')

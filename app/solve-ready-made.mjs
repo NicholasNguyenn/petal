@@ -1,12 +1,14 @@
 // Solves the mixed ready-made bouquets, and each rose set as a natural bouquet in the short vase (the Tall/Short
 // vase choice), ahead of time and writes ready-made-layouts.js, so picking or switching skips the live settle.
-// Run from app/ after changing settle.js or model.js: node solve-ready-made.mjs
+// Run from app/ after changing settle.js or model.js: node solve-ready-made.mjs [id ...] (only those; the rest are kept)
 import { writeFileSync } from 'node:fs';
 import { READY_MADE } from './ready-made.js';
 import { settle } from './settle.js';
+import { layouts as saved } from './ready-made-layouts.js';
 
-const layouts = {};
+const only = process.argv.slice(2), layouts = only.length ? { ...saved } : {};
 for (const pick of READY_MADE) {
+  if (only.length && !only.includes(pick.id)) continue;
   const flowers = pick.make(), started = Date.now(), result = settle(flowers, { polish: true }), id = pick.rounded ? `${pick.id}:short` : pick.id;
   layouts[id] = { flowers, result: { ...result, at: [...result.at] } };
   console.log(`${id}: ${flowers.length} flowers in ${((Date.now() - started) / 1000).toFixed(1)} s`);

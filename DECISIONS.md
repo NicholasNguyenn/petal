@@ -357,3 +357,21 @@ The shared `head_connector` was the hull of two upright cylinders. In the bouque
 ## 2026-12-21 — Sculpted calyx cup under the daisy
 
 The code-made bracts under the daisy were the last visible part not in the Meshy style. They are replaced by a Meshy calyx cup: two rows of grooved, pointed bracts, prompted with the approved daisy image as a style reference. It cost 1 image and 10 credits (130 left). `fit/fit_bracts.py` scales it to a 28 mm rim and puts its flat seat on the connector top (z 20). It fills the underside at 45°, then cuts the tips 0.3 mm under the daisy ring so they cup the petals. `bract_connector()` fuses it onto the connector and cuts it back around the socket and the incoming stem's path. One body; it slices without warnings at 3.0 g. Its bed contact is small (about 50 mm²), so print it with a brim.
+
+## 2026-12-21 — Meshy daisy and tulips in the app
+
+The app now shows and prints the Meshy flowers instead of the code-made petal layers:
+
+- the daisy: petal ring and centre;
+- the open tulip: cup and stamens;
+- the half-open tulip.
+
+`flowers/fit/pack_app.py` packs them the same way as the roses. The petals are sculpted, so width commands refuse with a message. All three forms are the same sculpt. Size still scales them.
+
+Each part is filled under its overhangs in 40° steps, then checked layer by layer, as a slicer sees it. The rule: at most 10 mm² of any layer may sit more than 0.2 mm beyond the layer below, counting only patches at least one 0.4 mm line wide. All five parts measure 0–4.6 mm².
+
+The app's per-face check reports 200–1400 mm² of overhang on these parts. It is reading the fill steps, Meshy's surface noise, and a stray 0.05 mm membrane inside the half tulip. So `serve.py` drops its overhang warning for these five parts only.
+
+Costs: the fill adds about 2% plastic, and the gift runtime grows from 7.3 to 11.5 MB because it carries the five meshes.
+
+Still to do: the flare and calyx connectors exist only in OpenSCAD, so the app puts the plain round-bend connector under these heads.

@@ -26,8 +26,13 @@ import bouquet as b
 
 ROOT = Path(__file__).resolve().parent
 GARDEN = ROOT / "app" / "garden-rose-data.js"
-ROSE_MASTERS = {"open": GARDEN, "half": GARDEN.with_name("garden-rose-half.js"),
-                "bud": GARDEN.with_name("garden-rose-bud.js")}
+# Every Meshy print master in app/ (roses by stage; daisy and tulip parts by name, model.js design()).
+# Meshy sculpts: flowers/fit/pack_app.py fills their overhangs and checks them layer by layer, as a slicer sees them. The
+# per-face check below reads their surface noise as overhang, so its warning is left out for them. ponytail: checked at
+# 1x; scaled past about 2x, Meshy's thinnest stray sheets inside the cups become a line wide and could droop.
+SCULPTED = ("daisy-ring", "daisy-centre", "tulip-open", "tulip-stamens", "tulip-half")
+MASTERS = {"open": GARDEN, "half": GARDEN.with_name("garden-rose-half.js"), "bud": GARDEN.with_name("garden-rose-bud.js"),
+           **{k: GARDEN.with_name(f"garden-{k}.js") for k in SCULPTED}}
 PARTS_SCAD = ROOT / "scad" / "parts.scad"
 CACHE = ROOT / "out" / "parts"
 PROFILE = json.loads((ROOT / "profile.json").read_text(encoding="utf-8"))
@@ -179,13 +184,13 @@ def defines(geo):
         return {"part": piece}
     if "garden" in geo:
         # The browser supplies three bounded scale factors, never triangulation or file paths.
-        x, y, z = rows([geo["garden"]], 1, [(0.68, 2), (0.64, 2), (0.8, 2.25)])[0]
+        x, y, z = rows([geo["garden"]], 1, [(0.68, 2.5), (0.64, 2.5), (0.8, 2.5)])[0]
         if max(x, y) > z or min(x, y) < 0.85 * max(x, y):
             raise Rejected("invalid Garden rose proportions")
-        stage = geo.get("roseStage", "open")
-        if not isinstance(stage, str) or stage not in ROSE_MASTERS:
-            raise Rejected("invalid rose stage")
-        return {"part": "head", "garden": [x, y, z], "roseStage": stage}
+        mesh = geo.get("mesh", geo.get("roseStage", "open"))
+        if not isinstance(mesh, str) or mesh not in MASTERS:
+            raise Rejected("invalid rose stage or mesh")
+        return {"part": "head", "garden": [x, y, z], "mesh": mesh}
     core = rows(geo["core"], 8, [(0, 20), (0, 30)]) if geo.get("core") else []
     if core and (len(core) < 2 or core[0][1] != 0 or any(a[1] >= b[1] or b[0] - a[0] > b[1] - a[1] for a, b in zip(core, core[1:]))):
         raise Rejected("head core must rise from the bed with outward slopes at most 45 degrees")
@@ -224,7 +229,7 @@ def build_piece(geo):
         raise Rejected("jointRib must be 0.1, 0.2, 0.3, 0.4 or 0.5")
     if geo.get("piece") != "coupon":
         d["RIB"] = rib
-    source = (ROSE_MASTERS[d["roseStage"]] if "garden" in d else PARTS_SCAD).read_text(encoding="utf-8")
+    source = (MASTERS[d["mesh"]] if "garden" in d else PARTS_SCAD).read_text(encoding="utf-8")
     stl = CACHE / f"{b.digest(source, d)}.stl"
     if not stl.exists():
         CACHE.mkdir(parents=True, exist_ok=True)
@@ -237,6 +242,8 @@ def build_piece(geo):
     errors, warnings, st = b.validate_mesh(b.load_stl(stl), {}, NO_SOCKETS, PROFILE)
     if errors:
         raise Rejected("; ".join(errors))
+    if d.get("mesh") in SCULPTED:
+        warnings = [w for w in warnings if "overhang" not in w]
     st["mesh"] = "api/mesh/" + stl.name
     return stl.read_bytes(), st, warnings
 

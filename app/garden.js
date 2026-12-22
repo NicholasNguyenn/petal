@@ -125,6 +125,7 @@ function daisyEye({ d, h, ring } = centerSize({}), color = COLORS.yellow) {
   return g;
 }
 
+const MESH_NAMES = { 'daisy-ring': 'Daisy petal ring', 'daisy-centre': 'Daisy center', 'tulip-open': 'Open tulip cup', 'tulip-stamens': 'Tulip stamens', 'tulip-half': 'Half-open tulip' };
 // Use the actual indexed print surface, including the keyed underside.
 function gardenGeo(dims) {
   const key = JSON.stringify(dims);
@@ -133,8 +134,8 @@ function gardenGeo(dims) {
   g.setAttribute('position', new THREE.BufferAttribute(position, 3));
   g.setIndex(new THREE.BufferAttribute(index, 1));
   g.computeVertexNormals();
-  const light = new Float32Array(position.length);
-  for (let i = 0; i < position.length; i += 3) {
+  const light = new Float32Array(position.length).fill(1);  // the rose's baked shading below is tuned to its own heights
+  if (!dims.mesh) for (let i = 0; i < position.length; i += 3) {
     const h = position[i+2] / dims.garden[2], r = Math.hypot(position[i] / dims.garden[0], position[i+1] / dims.garden[1]);
     const exposure = THREE.MathUtils.smoothstep(h + .34 * r, 19, 31);
     light.fill(.36 + .64 * exposure, i, i+3);
@@ -157,7 +158,8 @@ function bloom(f) {
       const m = shadow(new THREE.Mesh(gardenGeo(piece.dims), plastic(COLORS[piece.color] || LEAF, .52, true)));
       m.position.z = piece.z;
       m.userData.petal = true;
-      g.add(printed(m, { name: ({half: 'Pink Rose Bloom', bud: 'Pink Blooming Heart'})[f.stage] || 'Pink Rose Spiral', detail: f.mm + ' mm ' + (f.stage || 'open') + ' bloom, ' + f.color }));
+      const name = MESH_NAMES[piece.dims.mesh] || ({half: 'Pink Rose Bloom', bud: 'Pink Blooming Heart'})[f.stage] || 'Pink Rose Spiral';
+      g.add(printed(m, { name, detail: f.mm + ' mm ' + (f.stage || 'open') + ' bloom, ' + piece.color }));
       continue;
     }
     if (!piece.tiers) continue;

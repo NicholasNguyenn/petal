@@ -296,7 +296,8 @@ console.log(JSON.stringify(cases));
     for case in cases:
         _,st,warnings=serve.build_piece(case['geometry'])
         assert st['closed'] and st['bodies']==1 and st['min'][2]==0, (case['label'],st)
-        assert not warnings and st['overhang_mm2']<=10, (case['label'],warnings)
+        sculpted=case['geometry'].get('mesh') in serve.SCULPTED  # checked by layer in flowers/fit/pack_app.py
+        assert not warnings and (sculpted or st['overhang_mm2']<=10), (case['label'],warnings)
 
 
 def test_garden_rose():

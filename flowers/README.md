@@ -105,9 +105,22 @@ one flower and test the joint fit with the fit coupon in Tools.
 
 ### 8. Into the app
 
-As with the roses: decimate the mesh, embed it like `app/garden-rose-*.js` with the CC BY 4.0 header
-naming the Meshy model, add the species to `app/model.js`, and check that the preview matches the export
-and that heads don't collide. **Not done yet for the daisy or tulips.**
+`python -I flowers/fit/pack_app.py` (with `PETAL_MESH_LIB` set as for the fit scripts) turns each fitted part
+into `app/garden-<part>.js`, in the same format as the roses, with the CC BY 4.0 header. For each part it:
+
+- fills under overhangs in 40° steps;
+- checks every 0.2 mm layer as a slicer sees it: at most 10 mm² may sit more than 0.2 mm beyond the layer
+  below, counting only patches at least one 0.4 mm line wide;
+- decimates to 40k faces;
+- cuts the joint again in OpenSCAD.
+
+Then:
+
+1. Add the part to `SCULPTED` in `serve.py` and to `design()` in `app/model.js`.
+2. Re-solve the ready-made layouts that use the species: `node app/solve-ready-made.mjs <id> ...`.
+3. Rebuild the gift runtime: `node app/build.mjs`.
+
+The daisy and both tulips are in the app.
 
 ## Rules
 
@@ -187,6 +200,7 @@ Total so far: 11 images (about 6% of a weekly Gemini limit) and 60 Meshy credits
 | The stamen plug came out 6.4 mm tall at the planned 9.8 mm width: no room for a socket | The plug height sets the socket. Widen the well (r 6.0), so the 11.6 mm plug is 7.6 mm tall and the plug hides in the cup floor |
 | `fill45` with round joins ran for over 20 minutes | Round joins add arc points to the outline every layer; use mitre joins, `simplify(0.02)` and one `batch_boolean` (7 s) |
 | `fit_bracts.py` crashed (access violation) in the 45° fill | manifold3d crashes on empty cross-sections; stop the fill once a layer below the part is empty |
+| The app's per-face overhang check flagged every Meshy part (200–1400 mm²): steps from the 45° fill, surface noise, and a 0.05 mm stray membrane inside the half tulip | Check layer by layer, as a slicer does (`unsupported` in `pack_app.py`). Slice the fill mid-layer and put each slab under the layer it holds; one layer lower, it stepped every slope past 23° |
 | `find -newer` picked up the reference image Antigravity copied into its brain folder | Take the file name Antigravity prints, not the first new `.jpg` |
 | The old Meshy tab could not be driven after the session restarted | Open a new tab of your own; it shares the signed-in profile |
 

@@ -20,21 +20,20 @@ for(const length of [60,165,240,300])for(const bend of [0,20,35]){
   assert.ok(shapes.some(s=>segDist(point,point,s.a,s.b)<=s.r+1e-8),`lavender ${length}/${bend} collision bounds hold printed floret`);
  }
 }
+// Meshy daisies and tulips: a petal part on the head peg and, for the daisy and the open tulip, a yellow cap
+// seated on its floor. Heights never shrink (the fixed sockets keep their roofs), so small blooms only steepen.
 for(const stage of ['open','half','bud'])for(const mm of [40,55,110]){
- const flower={species:'daisy',stage,width:1,mm,form:0},head=design(flower).find(p=>p.role==='bloom');
- assert.ok(head.tiers.every(t=>t.flat&&t.petal.curl>0),'daisy cupping remains bed-backed');
- assert.ok(head.tiers.every(t=>t.n<=12),'rays keep a distinct outline');
+ const [ring,centre,...rest]=design({species:'daisy',stage,width:1,mm,form:0});
+ assert.deepEqual([ring.dims.mesh,centre.dims.mesh,centre.color,rest.length],['daisy-ring','daisy-centre','yellow',0]);
+ assert.ok(Math.abs(ring.dims.garden[0]-mm/55)<1e-12&&ring.dims.garden[2]>=1&&ring.dims.garden[2]>=ring.dims.garden[0],'daisy scales with its bloom, never flatter');
+ assert.equal(centre.z,2*ring.dims.garden[2],'the centre sits on the ring floor');
 }
-console.log('Floral profiles: print constants, tapered whorls, curved-stem collision containment and supported daisy cupping pass.');
-
-// Tulip: both rings stand on the bed on broad roots that lie flat before they cup (their end faces would otherwise
-// lift into an overhang), and the small core stays inside them instead of showing as a collar.
-for(const stage of ['open','half','bud'])for(const form of [0,2])for(const mm of [45,110]){
- const head=design({species:'tulip',stage,form,width:1,mm}).find(p=>p.role==='bloom');
- assert.ok(head.tiers.every(t=>t.h===0&&t.petal.root>0),'tulip petals stand on the bed with broad roots');
- assert.ok(head.tiers.every(t=>petalCup(t.petal,0)===0&&Math.abs(petalCup(t.petal,.3)-t.petal.cup)<1e-12),'broad roots lie flat, then cup');
- assert.ok(head.core.every(([r])=>r<=6.6),'the tulip core stays inside its petal roots');
+for(const stage of ['open','half','bud'])for(const mm of [45,110]){
+ const parts=design({species:'tulip',stage,width:1,mm,form:0});
+ assert.deepEqual(parts.map(p=>p.dims.mesh),stage==='open'?['tulip-open','tulip-stamens']:['tulip-half']);
+ if(stage==='open')assert.equal(parts[1].z,2*parts[0].dims.garden[2],'the stamens sit on the cup floor');
 }
+console.log('Floral profiles: print constants, tapered whorls, curved-stem collision containment and the Meshy daisy and tulip stacks pass.');
 
 const roofTop=6.39+(5.6-DAISY_CENTER.roofD)/2+.01;
 const roofWall=DAISY_CENTER.foot+DAISY_CENTER.height*Math.sqrt(1-(DAISY_CENTER.roofD/DAISY_CENTER.diameter)**2)-roofTop;
@@ -58,12 +57,7 @@ for(let i=0;i<meshes.length;i++){
  assert.ok(Math.max(...values[0])<=1+1e-6,'domed floret stays inside its printed footprint');
  assert.ok(Math.abs(Math.max(...values[1]))<1e-5&&Math.abs(Math.min(...values[1])+LAVENDER.thick)<1e-5,'dome rises from the bed to the printed thickness');
 }
-const daisy=buildFlower({id:2,species:'daisy',stage:'open',width:1,mm:55,form:0,color:'white'},{...pose,thin:false,slim:true,collarLeaf:0,collarLeafZ:120},0);
-let ray;daisy.traverse(o=>{if(!ray&&o.userData.petal)ray=o;});
-const v=26*13+6,n=27*13;
-assert.ok(Math.abs(ray.geometry.attributes.position.getZ(v)-(1.9+.075*29))<1e-6,'preview ray includes the printed lengthwise rise');
-assert.ok(Math.abs(ray.geometry.attributes.position.getZ(v+n))<1e-8,'preview ray underside lies on the print bed');
-console.log('Actual preview mesh matches the printed floret taper and bed-backed daisy rays.');
+console.log('Actual preview mesh matches the printed floret taper.');
 
 const legacy={species:'tulip',mm:80,width:1,form:0};
 assert.deepEqual(design(legacy),design({...legacy,stage:'open'}),'omitted legacy stage still means open');
@@ -83,4 +77,15 @@ for (const stage of ['open', 'half', 'bud']) {
   assert.deepEqual(m.geometry.index.array, index);
   assert.equal(index.length / 3, {open: 135346, half: 85412, bud: 56438}[stage]);
 }
-console.log('All three Meshy previews match their printable surfaces.');
+// The daisy and tulip parts too: every coloured part the preview draws is its print surface.
+for (const f of [{ species: 'daisy', stage: 'open', mm: 60 }, { species: 'tulip', stage: 'open', mm: 45 }, { species: 'tulip', stage: 'half', mm: 50 }]) {
+  const flower = buildFlower({ id: 4, width: 1, form: 0, color: 'white', ...f }, { ...pose, thin: false, slim: true }, 0), meshes = [];
+  flower.traverse(o => { if (o.userData.petal) meshes.push(o); });
+  const { gardenMesh } = await import('./garden-rose.js'), parts = design({ width: 1, form: 0, ...f });
+  assert.equal(meshes.length, parts.length, `${f.species} ${f.stage}: one preview mesh per printed part`);
+  for (const [i, part] of parts.entries()) {
+    assert.equal(meshes[i].position.z, part.z);
+    assert.deepEqual(meshes[i].geometry.attributes.position.array, gardenMesh(part.dims).position);
+  }
+}
+console.log('All Meshy previews match their printable surfaces.');
