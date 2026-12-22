@@ -19,16 +19,16 @@ const qty = (flowers) => Object.fromEntries(kit(flowers).rows.map((r) => [r.name
 const read = (text, flowers = [], selected = null) => readRequest(text, flowers, selected);
 
 // The proposal's example, worked by hand from the printed pieces. Default sizes step through 100%, 85%...
-// and each species cycles open, half-open, bud: the daisies are a 60 mm double and a 45 mm single, the tulip a 50 mm open one. Three blooms get round(0.6 x 3) = 2
+// and each species cycles open, half-open, bud: the daisies are a 60 mm double and a 45 mm single, the tulip a 45 mm half-open cup (tulips start as cups). Three blooms get round(0.6 x 3) = 2
 // fillers, on pegs spread between theirs: a baby's breath sprig (inner peg) and a foliage spray (outer peg).
 // Blooms fill the rings from the middle out: top (smallest: the 45 mm daisy, listed before the tulip), focal
 // (largest: the 55 mm daisy), collar (the tulip).
 // Stems: the big daisy 5 segments, the small one 7, the tulip 2; stems of 4+ segments carry a second leaf ring.
-// Pieces: daisies 2 x (petal ring, center) + tulip cup and stamens + baby's breath (flat stem, hub, 6 fins) + spray = 15; leaf rings 2 + 2 + 1 = 5; the stem
+// Pieces: daisies 2 x (petal ring, center) + the tulip's cup + baby's breath (flat stem, hub, 6 fins) + spray = 14; leaf rings 2 + 2 + 1 = 5; the stem
 // pieces below; insert and bucket 2.
 const demo = read('two daisies and one tulip');
 assert.ok(demo.ok, demo.message);
-assert.deepEqual(demo.flowers.map((f) => [f.mm, f.stage]), [[60, "open"], [45, "half"], [50, "open"]]);
+assert.deepEqual(demo.flowers.map((f) => [f.mm, f.stage]), [[60, "open"], [45, "half"], [45, "half"]]);
 const demoArr = arrange(demo.flowers);
 assert.deepEqual(demo.flowers.map((f) => demoArr.at.get(f.id).ring), ['focal', 'top', 'collar']);
 assert.deepEqual(demoArr.fillers.map((p) => p.kind), ['sprig', 'foliage']);
@@ -41,7 +41,7 @@ assert.deepEqual(demo.flowers.map((f) => stemPieces(demoArr.at.get(f.id).segment
 const demoStems = demo.flowers.reduce((s, f) => s + pieces(demoArr.at.get(f.id), true), 0) + demoArr.fillers.reduce((s, p) => s + pieces(p, false), 0);
 assert.deepEqual(demo.flowers.map((f) => demoArr.at.get(f.id).segments), [5, 7, 2]);
 assert.equal(qty(demo.flowers)['Leaf rings'], 5);
-assert.equal(kit(demo.flowers).total, 15 + 5 + demoStems + 2);
+assert.equal(kit(demo.flowers).total, 14 + 5 + demoStems + 2);
 assert.equal(Object.keys(qty(demo.flowers)).filter((k) => k.startsWith("Baby's breath stems, flat")).length, 1);
 assert.equal(qty(demo.flowers)["Baby's breath hubs (6 slots)"], 1);
 assert.equal(qty(demo.flowers)["Baby's breath floret fins"], 6);
@@ -131,11 +131,11 @@ for (const { species, stage, form, mm, width } of headCases) {
 // ...and it does detect: the same flower placed twice in one spot collides with itself.
 const rose = ex.find((f) => f.species === 'rose');
 assert.ok(overlap(bodyOf(rose, exAll.at.get(rose.id)), bodyOf({ ...rose, id: 999 }, exAll.at.get(rose.id))) > 10);
-// Opening bouquet: 22 head pieces (3 roses x 2, 4 daisies x 2, the open tulip's cup and stamens and the half-open
-// tulip, the dahlia's 2, 3 lavender spikes), a
+// Opening bouquet: 21 head pieces (3 roses x 2, 4 daisies x 2, two tulip cups, the dahlia's 2, 3 lavender
+// spikes), a
 // leaf ring per flower but lavender plus a second on stems of 4+ segments, round(0.8 x 13) = 10 fillers, the
 // stem pieces, and the insert and bucket.
-const exArr = arrange(ex), exHeads = 3 * 2 + 4 * 2 + 3 + 2 + 3;
+const exArr = arrange(ex), exHeads = 3 * 2 + 4 * 2 + 2 + 2 + 3;
 const exLeaves = ex.filter((f) => f.species !== 'lavender').reduce((s, f) => s + (exAt.get(f.id).segments >= 4 ? 2 : 1), 0);
 assert.ok(exArr.fillers.length >= 1 && exArr.fillers.length <= 10, 'up to round(0.8 x 13) = 10 fillers; any that would clip are left out');
 assert.equal(qty(ex)['Leaf rings'], exLeaves);

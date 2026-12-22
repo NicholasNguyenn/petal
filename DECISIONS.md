@@ -422,3 +422,7 @@ Settle times in node, before → after. Every layout and collision list is byte-
 | warm edit (add a tulip) | 0.51 s | 0.14 s |
 
 What remains is the solver's schedule. It runs 200 passes, and a crowded bouquet still has contacts on every pass, so each pass costs 11–17 ms. Running fewer passes would be faster, but it would change the layouts.
+
+## 2026-12-21 — Tulips start as cups
+
+The user saw a tulip opened flat with its stamens showing, and asked whether real tulips do that. They do, but only in a warm room or when the flower is past its best. A fresh bouquet shows closed cups. So new tulips now cycle half-open, half-open, bud, all of which use the Meshy half-tulip cup. The open cup with stamens is still on each flower's tag. The ready-made `garden-mix` and `lilac-meadow` were re-solved, and `model.test.mjs` counts one head piece per tulip.

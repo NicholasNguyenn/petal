@@ -36,8 +36,10 @@ export const STAGES = ['open', 'half', 'bud'];
 const STAGE_SIZE = { open: 1.1, half: 0.95, bud: 0.8 };
 // Each stage also comes in three forms (see vary()); the j-th flower of a species and stage takes form j % 3.
 export const FORMS = ['classic', 'relaxed', 'tight'];
+// Tulips come as cups and buds: a fresh tulip is a closed cup, and one opens flat only in warmth or past its
+// best. Open is still a stage to pick on the flower's tag.
 const flower = (species, color, k = 0) => {
-  const stage = STAGES[k % STAGES.length], base = SPECIES[species].bloomMm;
+  const stages = species === 'tulip' ? ['half', 'half', 'bud'] : STAGES, stage = stages[k % stages.length], base = SPECIES[species].bloomMm;
   const mm = base && Math.min(LIMITS.maxMm, Math.max(LIMITS.minMm, Math.round((base * STAGE_SIZE[stage] * SIZES[k % SIZES.length]) / 5) * 5));
   return { id: nextId++, species, color: color || SPECIES[species].color, width: 1, mm, stage, form: Math.floor(k / STAGES.length) % FORMS.length };
 };
