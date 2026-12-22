@@ -8,6 +8,7 @@ import { PRINTERS, palette, planPlates } from './print-planner.js';
 import { encodeGift } from './gift-data.js';
 import { GIFT_HOME } from './gift-home.js';
 import { packLayout } from './settle.js';
+import { canRound } from './dome.js';
 import { normalizeWrap, wrapPreview } from './wraps.js';
 
 const $ = id => document.getElementById(id);
@@ -119,11 +120,11 @@ function init() {
     const url = new URL('receive.html', GIFT_HOME || location.href); url.hash = await encodeGift(data);
     return url;
   }
-  // The arrangement on the sender's screen, so the card shows the same one (a loose, unrounded vase bouquet;
-  // the rounded crown and pegged bouquets arrange the same everywhere, and a hand-tied one goes as the flowers).
+  // The arrangement on the sender's screen, so the card shows the same one (a loose vase bouquet, short or tall;
+  // the rose-set crowns and pegged bouquets arrange the same everywhere, and a hand-tied one goes as the flowers).
   function senderLayout(builder) {
     const poses = bundle?.poses;
-    if (!builder.loose || builder.rounded || !poses || poses.handTied || !Array.isArray(poses.at)) return undefined;
+    if (!builder.loose || (builder.rounded && canRound(builder.flowers)) || !poses || poses.handTied || !Array.isArray(poses.at)) return undefined;
     const at = new Map(poses.at);
     return builder.flowers.every(f => at.has(f.id)) ? packLayout(builder.flowers, { at, fillers: poses.fillers || [] }) : undefined;
   }

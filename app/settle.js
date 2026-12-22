@@ -225,14 +225,14 @@ function push(s, point, normal, distance) {
 // print at 45-70Â° (smaller turns lose the bed or overhang): gentler aims stay straight, and a small
 // wobble varies the rest.
 const DOME_EDGE = 80, TURNS = [0, 45, 50, 55, 60, 65, 70];
-const across = (p) => { const h = (200 - p.socket.z) / p.dir.z; return [p.socket.x + p.dir.x * h, p.socket.y + p.dir.y * h]; };
-export function crown(ps) {
-  const q = ps.map(across), c = [0, 1].map((k) => q.reduce((n, v) => n + v[k], 0) / (q.length || 1));
-  return { c, r: Math.max(40, ...q.map((v) => Math.hypot(v[0] - c[0], v[1] - c[1]))) };
+const across = (p, z = 200) => { const h = (z - p.socket.z) / p.dir.z; return [p.socket.x + p.dir.x * h, p.socket.y + p.dir.y * h]; };
+export function crown(ps, z = 200) {
+  const q = ps.map((p) => across(p, z)), c = [0, 1].map((k) => q.reduce((n, v) => n + v[k], 0) / (q.length || 1));
+  return { c, r: Math.max(40, ...q.map((v) => Math.hypot(v[0] - c[0], v[1] - c[1]))), z };
 }
-const capTilt = (p, { c, r }) => { const [x, y] = across(p); return Math.asin(Math.sin(rad(DOME_EDGE)) * Math.min(1, Math.hypot(x - c[0], y - c[1]) / r)); };
+const capTilt = (p, { c, r, z }) => { const [x, y] = across(p, z); return Math.asin(Math.sin(rad(DOME_EDGE)) * Math.min(1, Math.hypot(x - c[0], y - c[1]) / r)); };
 export function domeNormal(p, dome, i) {
-  const [x, y] = across(p), wobble = (deg, k) => (i === undefined ? 0 : rad(deg * Math.sin(i * k + 0.5)));
+  const [x, y] = across(p, dome.z), wobble = (deg, k) => (i === undefined ? 0 : rad(deg * Math.sin(i * k + 0.5)));
   const a = Math.atan2(y - dome.c[1], x - dome.c[0]) + wobble(12, 1.7), t = capTilt(p, dome) + wobble(8, 2.4);
   return [Math.cos(a) * Math.sin(t), Math.sin(a) * Math.sin(t), Math.cos(t)];
 }
@@ -255,16 +255,16 @@ function packSpots(heads) {
     s.kink = t > rad(KINK_RING + 15) ? KINK_ANGLE : t > rad(KINK_RING) ? KINK_ANGLE / 2 : 0;
     // Straight stems through the neck fan out at most 24Â°, so a round ball low enough to hide the stems is
     // out of reach at its rim: heights follow the dome's own top-to-rim curve instead.
-    s.spot = [...mul(s.normal, R - 0.35 * s.item.mm).slice(0, 2), s.top - (s.top - 160) * (1 - Math.cos(t)) / cap];
-    const tN = rad(20), q0 = mul(s.spot, 0.85 * (s.vase.profile.at(-1)[0] - s.vase.wall) / R), q = [q0[0] * Math.cos(tN) - q0[1] * Math.sin(tN), q0[0] * Math.sin(tN) + q0[1] * Math.cos(tN)], slope = (z) => (s.spot[z] - q[z]) / (s.spot[2] - height);
-    s.sx = slope(0); s.sy = slope(1); s.x = q[0] - s.sx * (height - VASE.floor); s.y = q[1] - s.sy * (height - VASE.floor);
+    s.spot = [...mul(s.normal, R - 0.35 * s.item.mm).slice(0, 2), s.top - (s.top - 160 - s.lift) * (1 - Math.cos(t)) / cap];
+    const tN = rad(20), q0 = mul(s.spot, 0.85 * (s.vase.profile.at(-1)[0] - s.vase.wall) / R), q = [q0[0] * Math.cos(tN) - q0[1] * Math.sin(tN), q0[0] * Math.sin(tN) + q0[1] * Math.cos(tN)], rim = s.vase.profile.at(-1)[1], slope = (z) => (s.spot[z] - q[z]) / (s.spot[2] - rim);
+    s.sx = slope(0); s.sy = slope(1); s.x = q[0] - s.sx * (rim - VASE.floor); s.y = q[1] - s.sy * (rim - VASE.floor);
     s.az = a; s.want = s.spot[2];
-    s.length = Math.min(270, Math.max(150, Math.round((s.want - VASE.floor) * Math.hypot(s.sx, s.sy, 1) / 15) * 15));
+    s.length = Math.min(270 + s.lift, Math.max(150 + s.lift, Math.round((s.want - VASE.floor) * Math.hypot(s.sx, s.sy, 1) / 15) * 15));
     contain(s);
   });
 }
 function aim(stems) {
-  const heads = stems.filter((s) => !s.thin && !s.item.kind), posed = heads.map(placement), dome = crown(posed);
+  const heads = stems.filter((s) => !s.thin && !s.item.kind), posed = heads.map(placement), dome = crown(posed, 200 + (heads[0]?.lift || 0));
   heads.forEach((s, i) => {
     // A head kept from the layout on screen (warm start) keeps its height and the way it faces: re-aimed at the
     // edited crown, every head would swing into its neighbours.
@@ -285,7 +285,7 @@ function aim(stems) {
 // starting spot's normal drifts as the crown packs), when that touches nothing more than its current turn does.
 // Only connector turns change, so stems and heights stay put.
 function reaim(stems) {
-  const heads = stems.filter((s) => !s.thin && !s.item.kind), posed = heads.map(placement), dome = crown(posed);
+  const heads = stems.filter((s) => !s.thin && !s.item.kind), posed = heads.map(placement), dome = crown(posed, 200 + (heads[0]?.lift || 0));
   const worst = (s) => { const w = world(s).B; return Math.max(vaseContact(w)?.depth || 0, ...stems.map((o) => (o === s ? 0 : contact(w, world(o).B)?.depth || 0))); };
   heads.forEach((s, i) => {
     const n = domeNormal(posed[i], dome, s.index), d = s.kink ? vec3(posed[i].top) : norm([s.sx, s.sy, 1]);
@@ -327,7 +327,7 @@ function chooseLengths(stems, escape) {
   for (let i = 0; i < stems.length; i++) {
     const s = stems[i], original = s.length, step = s.thin || s.spot ? 15 : 30;
     if (s.kept) continue;  // an old filler keeps its length
-    const options = Array.from({ length: s.thin ? 8 : s.spot ? 9 : 4 }, (_, k) => (s.thin ? 165 : s.spot ? 150 : 180) + k * step);
+    const options = Array.from({ length: s.thin ? 8 : s.spot ? 9 : 4 }, (_, k) => (s.lift || 0) + (s.thin ? 165 : s.spot ? 150 : 180) + k * step);
     let best = null;
     for (const [k, angle] of (s.turns || [s.angle]).entries()) for (const length of options) {
       if (k >= 2 && !(escape && best.clash)) break;
@@ -354,14 +354,17 @@ const resume = (p) => ({ x: p.socket.x, y: p.socket.y, sx: p.dir.x / p.dir.z, sy
 export const WARM_STEPS = 60;
 
 // onProgress(fraction, phase) reports along the way (the app's blooming loader): seed, settle, fill, finish.
-export function settle(flowers, { iterations = 200, initial = seedPegs(flowers), polish = false, onProgress = () => {}, previous = null } = {}) {
+export function settle(flowers, { iterations = 200, initial = seedPegs(flowers), polish = false, onProgress = () => {}, previous = null, vase: chosen = null } = {}) {
   onProgress(0, 'seed');
   // Requested flowers settle first; optional fillers are fitted into real remaining gaps afterwards.
   const entries = flowers.map((f) => [f, initial.at.get(f.id)]);
   const front = flowers.length >= 6 && flowers.every((f) => f.species === 'rose');
   // Every packed rose dome settles the same way (lower top, aims on the settled cap, longer cleanup); only its
   // vase and packing differ by size.
-  const vase = vaseFor(flowers), full = front;
+  const vase = chosen || vaseFor(flowers), full = front;
+  // A taller vase (the tall vase: rim 245 mm, not 105) lifts every head, cap and cut by its extra height. Flat
+  // stems (lavender, baby's breath) print in one piece of at most 300 mm, so they rise by 30 mm at most.
+  const rimZ = vase.profile.at(-1)[1], L = rimZ - height, LT = Math.min(L, 30);
   const was = (f) => { const p = previous?.at?.get(f.id); return p && p.loose && !p.kink && !p.domeRoute ? p : null; };
   const warm = Boolean(previous && !front && flowers.some(was) && JSON.stringify(previous.vase) === JSON.stringify(vase));
   const coldIterations = iterations;
@@ -369,12 +372,12 @@ export function settle(flowers, { iterations = 200, initial = seedPegs(flowers),
   const stems = entries.map(([item, p], index) => {
     const thin = item.species === 'lavender' || item.kind === 'sprig';
     // Stems must reach from the vase floor to above the rim. Loose mode keeps the florist height order.
-    const want = front ? (p.ring === 'top' ? (flowers.length > 24 ? 235 : flowers.length > 18 ? 245 : 225) : p.ring === 'focal' ? 210 : 175) : (p.ring === 'top' ? 260 : p.ring === 'focal' ? 225 : 205);
-    const length = thin ? 255 : Math.max(front ? 150 : 180, Math.min(front ? 240 : 270, Math.round(want / 30) * 30));
+    const want = L + (front ? (p.ring === 'top' ? (flowers.length > 24 ? 235 : flowers.length > 18 ? 245 : 225) : p.ring === 'focal' ? 210 : 175) : (p.ring === 'top' ? 260 : p.ring === 'focal' ? 225 : 205));
+    const length = thin ? 255 + LT : L + Math.max(front ? 150 : 180, Math.min(front ? 240 : 270, Math.round((want - L) / 30) * 30));
     const a = rad(p.azimuth), rho = Math.sqrt((index + 0.5) / entries.length);
     const x = 36 * rho * Math.cos(a + 1.4), y = 36 * rho * Math.sin(a + 1.4);
-    const s = { item, index, vase, thin, length, want, az: a, top: front ? (flowers.length > 24 ? 235 : flowers.length > 18 ? 245 : 225) : 260, rim: front ? 175 : 205, angle: 0, front, full, r: thin ? 2.3 : SLIM.shaftD / 2,
-      x, y, sx: (12 * rho * Math.cos(a) - x) / (height - VASE.floor), sy: (12 * rho * Math.sin(a) - y) / (height - VASE.floor) };
+    const s = { item, index, vase, thin, lift: thin ? LT : L, length, want, az: a, top: L + (front ? (flowers.length > 24 ? 235 : flowers.length > 18 ? 245 : 225) : 260), rim: L + (front ? 175 : 205), angle: 0, front, full, r: thin ? 2.3 : SLIM.shaftD / 2,
+      x, y, sx: (12 * rho * Math.cos(a) - x) / (rimZ - VASE.floor), sy: (12 * rho * Math.sin(a) - y) / (rimZ - VASE.floor) };
     // A flower that was there keeps its height and aim (hold); a cold settle aims it at the crown's cap, which
     // an edit reshapes.
     if (warm && was(item)?.thin === thin) Object.assign(s, resume(was(item)), { settled: true, hold: was(item).z, want: was(item).z });
@@ -389,7 +392,7 @@ export function settle(flowers, { iterations = 200, initial = seedPegs(flowers),
       let best = null;
       for (let turn = 0; turn < 24 && best?.depth !== 0; turn++) for (const rho of [0.35, 0.65, 0.95]) {
         const a = s.az + rad(turn * 15), x = 36 * rho * Math.cos(a + 1.4), y = 36 * rho * Math.sin(a + 1.4);
-        const c = { ...s, x, y, sx: (12 * rho * Math.cos(a) - x) / (height - VASE.floor), sy: (12 * rho * Math.sin(a) - y) / (height - VASE.floor) };
+        const c = { ...s, x, y, sx: (12 * rho * Math.cos(a) - x) / (rimZ - VASE.floor), sy: (12 * rho * Math.sin(a) - y) / (rimZ - VASE.floor) };
         contain(c);
         const depth = deepest(world(c), placed, best?.depth);
         if (!best || depth < best.depth) best = { depth, c };
@@ -407,14 +410,14 @@ export function settle(flowers, { iterations = 200, initial = seedPegs(flowers),
   // they usually still fit, which saves fitting new ones. Any that still touch are dropped and refitted below.
   if (warm) for (const f of previous.fillers || []) {
     if (kinds.filter((k) => k === f.kind).length <= stems.filter((o) => o.item.kind === f.kind).length) continue;
-    const s = { item: { kind: f.kind }, index: stems.length, vase, thin: f.kind === 'sprig', r: f.kind === 'sprig' ? 2.3 : SLIM.shaftD / 2, ...resume(f), settled: true, kept: true };
+    const s = { item: { kind: f.kind }, index: stems.length, vase, thin: f.kind === 'sprig', lift: f.kind === 'sprig' ? LT : L, r: f.kind === 'sprig' ? 2.3 : SLIM.shaftD / 2, ...resume(f), settled: true, kept: true };
     contain(s); stems.push(s);
   }
   kinds.forEach((kind, i) => {
     if (kind !== 'sprig' || !front) return;
     const a = rad(i * 137.508 + 60), x = 20 * Math.cos(a + 1.4), y = 20 * Math.sin(a + 1.4);
-    const s = { item: { kind }, index: stems.length, vase, thin: true, length: 225, want: 230, az: a, top: front ? (flowers.length > 24 ? 235 : flowers.length > 18 ? 245 : 225) : 260, rim: front ? 175 : 205, angle: 0, r: 2.3,
-      x, y, sx: (11 * Math.cos(a) - x) / 101, sy: (11 * Math.sin(a) - y) / 101 };
+    const s = { item: { kind }, index: stems.length, vase, thin: true, lift: LT, length: 225 + LT, want: 230 + L, az: a, top: L + (front ? (flowers.length > 24 ? 235 : flowers.length > 18 ? 245 : 225) : 260), rim: L + (front ? 175 : 205), angle: 0, r: 2.3,
+      x, y, sx: (11 * Math.cos(a) - x) / (rimZ - VASE.floor), sy: (11 * Math.sin(a) - y) / (rimZ - VASE.floor) };
     contain(s); stems.push(s);
   });
   for (let step = 0; step < iterations; step++) {
@@ -434,7 +437,7 @@ export function settle(flowers, { iterations = 200, initial = seedPegs(flowers),
     if (front && step >= iterations - 40) relax(stems);
     // An edit that clears does so quickly (under 0.6 mm of contact by pass 20 in every add and removal tried);
     // one still over 1 mm has jammed, usually a big head with no room near it: settle from scratch at once.
-    if (warm && step === 20 && left > 1) return settle(flowers, { iterations: coldIterations, initial, onProgress });
+    if (warm && step === 20 && left > 1) return settle(flowers, { iterations: coldIterations, initial, onProgress, vase: chosen });
   }
   if (full) for (let pass = 0; pass < 200; pass++) relax(stems);
   // A warm start's passes are few: relax on until nothing is left that would be reported (0.05 mm).
@@ -444,7 +447,7 @@ export function settle(flowers, { iterations = 200, initial = seedPegs(flowers),
   if (warm) {
     let left = relax(stems);
     for (let pass = 1; pass < 60 && left > 0.04 && left <= 1; pass++) left = relax(stems);
-    if (left > 0.1) return settle(flowers, { iterations: coldIterations, initial, onProgress });
+    if (left > 0.1) return settle(flowers, { iterations: coldIterations, initial, onProgress, vase: chosen });
   }
   stems.forEach(contain);
   // Drop colliding sprays worst first and refit them with the foliage into any
@@ -466,8 +469,8 @@ export function settle(flowers, { iterations = 200, initial = seedPegs(flowers),
   if (front) {
     // Fine final cuts let the lowest rose cover the rim; settle its neighbours with all sprays present.
     const low = stems.filter((s) => s.spot).sort((a, b) => placement(a).z - placement(b).z)[0], p = placement(low);
-    if (p.z > 164) {
-      low.length = Math.max(150, low.length - 3 * Math.ceil((p.z - 164) / p.dir.z / 3));
+    if (p.z > 164 + L) {
+      low.length = Math.max(150 + L, low.length - 3 * Math.ceil((p.z - 164 - L) / p.dir.z / 3));
       for (let pass = 0; pass < 160; pass++) relax(stems);
     }
     trimLengths(stems);
@@ -611,14 +614,14 @@ function deepest(w, placed, enough = Infinity) {
   return depth;
 }
 function addFillers(stems, kinds) {
-  const vase = stems[0]?.vase || VASE;
+  const vase = stems[0]?.vase || VASE, rimZ = vase.profile.at(-1)[1], L = rimZ - height, LT = Math.min(L, 30);
   const placed = stems.map(world);
   for (const [i, kind] of kinds.entries()) {
     const thin = kind === 'sprig';
     let best = null;
     const tryPath = (x, y, gx, gy, gz) => {
-      for (const length of thin ? [255, 240, 270, 225, 210, 285, 300] : [120, 150, 180, 210]) {
-        const s = { item: { kind }, index: stems.length, vase, thin, length, angle: thin ? 0 : 70, r: thin ? 2.3 : SLIM.shaftD / 2,
+      for (const length of thin ? [255, 240, 270, 225, 210, 285, 300].map((l) => l + LT).filter((l) => l <= 300) : [120, 150, 180, 210].map((l) => l + L)) {
+        const s = { item: { kind }, index: stems.length, vase, thin, lift: thin ? LT : L, length, angle: thin ? 0 : 70, r: thin ? 2.3 : SLIM.shaftD / 2,
           x, y, sx: (gx - x) / (gz - VASE.floor), sy: (gy - y) / (gz - VASE.floor) };
         contain(s);
         const w = world(s), depth = deepest(w, placed, best?.depth);
@@ -628,13 +631,13 @@ function addFillers(stems, kinds) {
     };
     for (let turn = 0; turn < 24; turn++) {
       const a = rad(i * 137.508 + turn * 15);
-      if (tryPath(30 * Math.cos(a + 1.4), 30 * Math.sin(a + 1.4), 11 * Math.cos(a), 11 * Math.sin(a), 105)) break;
+      if (tryPath(30 * Math.cos(a + 1.4), 30 * Math.sin(a + 1.4), 11 * Math.cos(a), 11 * Math.sin(a), rimZ)) break;
     }
     // Spiral paths all touch: thread a gap in the neck instead. Rank straight paths through each gap by
     // their clearance from the floor to 80 mm above the neck, then fully check the best eight.
     if (best?.depth >= 0.1) {
       const lines = [];
-      for (const g of neckGaps(placed)) for (let lean = 0; lean <= 20; lean += 4) for (let k = 0; k < (lean ? 24 : 1); k++) {
+      for (const g of neckGaps(placed, rimZ - 5)) for (let lean = 0; lean <= 20; lean += 4) for (let k = 0; k < (lean ? 24 : 1); k++) {
         const t = Math.tan(rad(lean)), u = [t * Math.cos(rad(k * 15)), t * Math.sin(rad(k * 15))], h = g.z - VASE.floor;
         const A = [g.x - u[0] * h, g.y - u[1] * h, VASE.floor], B = [g.x + u[0] * 80, g.y + u[1] * 80, g.z + 80];
         lines.push({ A, g, room: clearance(A, B, placed) });
@@ -683,7 +686,7 @@ function freeCrowdedHeads(stems) {
     const original = s.length;
     for (const delta of [-1, 1, -2, 2, -3, 3, -5, 5, -8, 8]) {
       const length = original + delta;
-      if (length < 150 || length > 300 || slimPieces(length).some(n => n < 30 || n > 120)) continue;
+      if (length < 150 + (s.lift || 0) || length > 300 + (s.lift || 0) || slimPieces(length).some(n => n < 30 || n > 120)) continue;
       const w = world({ ...s, length }), depth = deepest(w, others, best);
       if (depth < best) { s.length = length; placed[i] = w; best = depth; }
       if (!best) break;
@@ -694,7 +697,7 @@ function freeCrowdedHeads(stems) {
 // A tight canopy can force a connector far off its original aim. Try a nearby
 // cut and a printable turn together, keeping the whole stem clear.
 function refineCrown(stems, minError = 38) {
-  const placed = stems.map(world), dome = crown(placed.filter((_, i) => stems[i].spot).map(w => w.p));
+  const placed = stems.map(world), dome = crown(placed.filter((_, i) => stems[i].spot).map(w => w.p), 200 + (stems[0]?.lift || 0));
   for (const [i, s] of stems.entries()) {
     if (!s.spot) continue;
     const n = domeNormal(placed[i].p, dome);
@@ -705,7 +708,7 @@ function refineCrown(stems, minError = 38) {
     let best = error(placed[i].p), pick;
     for (const delta of [0, -3, 3, -6, 6, -9, 9, -12, 12, -15, 15]) {
       const length = s.length + delta;
-      if (length < 150 || length > 300 || slimPieces(length).some(x => x < 30 || x > 120)) continue;
+      if (length < 150 + (s.lift || 0) || length > 300 + (s.lift || 0) || slimPieces(length).some(x => x < 30 || x > 120)) continue;
       for (const t of [1, 0.75, 0.5, 0.25, 0]) for (const angle of TURNS) {
         const trial = { ...s, length, angle, aim: norm(n.map((v, k) => t*v + (1-t)*from[k])) }, cost = error(placement(trial)) + Math.abs(delta) * 0.5;
         if (cost >= best) continue;
@@ -750,7 +753,7 @@ function raiseUpright(stems) {
   const goal = 5 + Math.max(...heads.filter(({ i }) => !upright(i)).map(({ i }) => bloom(i)));
   for (const { s, i } of heads.filter(({ i }) => upright(i))) {
     const original = s.length;
-    for (let add = 3; add <= 45 && original + add <= 300 && bloom(i) < goal; add += 3) {
+    for (let add = 3; add <= 45 && original + add <= 300 + (s.lift || 0) && bloom(i) < goal; add += 3) {
       s.length = original + add;
       if (slimPieces(s.length).some((n) => n < 30 || n > 120)) continue;
       const w = world(s);
@@ -766,7 +769,7 @@ function trimLengths(stems) {
   const placed = stems.map(world);
   for (const { s, i } of stems.map((s, i) => ({s,i})).filter(({s}) => s.spot).sort((a,b) => placed[a.i].p.z-placed[b.i].p.z)) {
     const original = s.length; let best = { length: original, w: placed[i], cost: (placed[i].p.z-s.want)**2 };
-    for (let cut = 3; cut <= 30 && original-cut >= 150; cut += 3) {
+    for (let cut = 3; cut <= 30 && original-cut >= 150 + (s.lift || 0); cut += 3) {
       s.length = original-cut;
       if (slimPieces(s.length).some((n) => n < 30 || n > 120)) continue;
       const w = world(s), cost = (w.p.z-s.want)**2;
@@ -784,8 +787,7 @@ function trimLengths(stems) {
 const round = (v, k) => Math.round(v * k) / k;
 const packStem = (p) => { const s = resume(p); return [round(s.x, 1e3), round(s.y, 1e3), round(s.sx, 1e5), round(s.sy, 1e5), s.length, s.angle, ...(s.aim || []).map((v) => round(v, 1e5))]; };
 export const packLayout = (flowers, { at, fillers = [] }) => ({ s: flowers.map((f) => packStem(at.get(f.id))), f: fillers.map((p) => [p.kind, ...packStem(p)]) });
-export function unpackLayout(flowers, { s, f }) {
-  const vase = vaseFor(flowers);
+export function unpackLayout(flowers, { s, f }, vase = vaseFor(flowers)) {
   const pose = (item, index, [x, y, sx, sy, length, angle, ...aim]) => {
     const thin = item.species === 'lavender' || item.kind === 'sprig';
     return placement({ item, index, vase, thin, r: thin ? 2.3 : SLIM.shaftD / 2, x, y, sx, sy, length, angle, ...(aim.length === 3 && { aim }) });

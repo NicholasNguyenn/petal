@@ -1,6 +1,6 @@
 import {stallFlower} from './flower-stall.js';
 import {COLORS,SPECIES,LIMITS,GLAZES,readRequest,pinkRoses} from './model.js';
-import {canRound} from './dome.js';
+import {canRound,canStandTall} from './dome.js';
 import {VASE_SHAPES,designedShape,shapeVase} from './vase-shapes.js';
 import {styledVase} from './builder-state.js';
 // A changed count rolls to its new number: up when it grew, down when it shrank. Reduced motion just swaps it.
@@ -82,10 +82,10 @@ export function createBuilderGuide({snapshot,commit,onPick=()=>{},restored=false
     b.onclick=()=>change(snapshot().flowers,`${cap(name)} vase`,{vase:{...snapshot().vaseStyle,glaze:name}});glazes.append(b);glazeButtons.set(name,b);}
   for(const shape of VASE_SHAPES){const b=el('button');b.type='button';b.append(el('span',undefined,'shape-outline'),el('span',cap(shape)));b.onclick=()=>change(snapshot().flowers,`${cap(shape)} vase`,{vase:{...snapshot().vaseStyle,shape}});vaseShapes.append(b);vaseShapeButtons.set(shape,b);}
   for(const [ribbed,name]of [[true,'Ribbed'],[false,'Smooth']]){const b=el('button',name);b.type='button';b.onclick=()=>change(snapshot().flowers,`${name} vase`,{vase:{...snapshot().vaseStyle,ribbed}});sides.append(b);sideButtons.set(ribbed,b);}
-  // Height: Tall stands a rose set as its rounded crown in the tall vase; Short gathers the stems naturally in the
-  // short bottle. It is the same choice as Bouquet shape, which only shows for a loose bouquet (no vase).
+  // Height: Tall stands the bouquet in the tall vase (a rose set of 12, 18, 24 or 30 as its verified rounded crown);
+  // Short gathers the stems naturally in the short bottle. It is the same choice as Bouquet shape, which only shows for a loose bouquet (no vase).
   const heights=el('div',undefined,'vase-sides vase-heights'),heightButtons=new Map(),heightNote=el('p',undefined,'builder-note');
-  const toCrown=(rounded,caption)=>{try{const next=rounded?crownFlowers(snapshot().flowers):snapshot().flowers;error.textContent='';change(next,caption,{rounded,earlier:false});}catch(e){error.textContent=e.message;}};
+  const toCrown=(rounded,caption)=>{try{const next=rounded&&supportsCrown(snapshot().flowers)?crownFlowers(snapshot().flowers):snapshot().flowers;error.textContent='';change(next,caption,{rounded,earlier:false});}catch(e){error.textContent=e.message;}};
   for(const [rounded,name]of [[true,'Tall'],[false,'Short']]){const b=el('button',name);b.type='button';b.onclick=()=>toCrown(rounded,`${name} vase`);heights.append(b);heightButtons.set(rounded,b);}
   // Each row is labelled with its current value (Shape · Baluster), like the flower tag's Color, Size, Petals and Bloom.
   const row=(name,controls,...notes)=>{const value=el('span',undefined,'vase-value'),label=el('p',undefined,'vase-label');label.append(el('span',name),value);const r=el('div',undefined,'vase-row');r.append(label,controls,...notes);return {r,value};};
@@ -137,8 +137,8 @@ export function createBuilderGuide({snapshot,commit,onPick=()=>{},restored=false
     for(const [id,b]of shapeButtons){b.setAttribute('aria-pressed',String((s.rounded?'rounded':'natural')===id));b.disabled=id==='rounded'&&!supportsCrown(f);}
     crownHint.textContent=supportsCrown(f)?'':'Rounded crowns use rose sets of 12, 18, 24 or 30.';
     shape.hidden=(s.presentation||'vase')==='vase';
-    for(const [r,b]of heightButtons){b.setAttribute('aria-pressed',String(!!s.rounded===r));b.disabled=r&&!supportsCrown(f);}
-    heightNote.textContent=s.rounded?'A 245 mm vase; the roses form a rounded crown.':supportsCrown(f)?'A 105 mm bottle; the stems gather naturally. Tall makes a rounded crown.':'A 105 mm bottle; the stems gather naturally. Tall vases hold rose sets of 12, 18, 24 or 30.';
+    for(const [r,b]of heightButtons){b.setAttribute('aria-pressed',String(!!s.rounded===r));b.disabled=r&&!canStandTall(f);}
+    heightNote.textContent=s.rounded?(supportsCrown(f)?'A 245 mm vase; the roses form a rounded crown.':'A 245 mm vase; the stems settle into a dome above it.'):supportsCrown(f)?'A 105 mm bottle; the stems gather naturally. Tall makes a rounded crown.':canStandTall(f)?'A 105 mm bottle; the stems gather naturally.':'A 105 mm bottle; the stems gather naturally. Lavender stems are too short for the tall vase.';
     summaries.replaceChildren();if(step>0){const b=el('button',`${f.length} flowers`);b.type='button';b.onclick=()=>go(0);b.setAttribute('aria-label','Edit flowers');summaries.append(b);}if(step>1){const b=el('button',PALETTES.find(p=>p.id===chosenPalette)?.name||'Your colors');b.type='button';b.onclick=()=>go(1);b.setAttribute('aria-label','Edit colors');summaries.append(b);}
     back.hidden=step===0;next.hidden=step===2;share.hidden=step!==2;next.textContent=step===0?'Choose colors':'Choose arrangement';next.disabled=!f.length;remember();
   }

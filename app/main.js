@@ -3,7 +3,7 @@ import { readRequest, start, pinkRoses, naturalRoses, EXAMPLE, COLORS, SPECIES, 
 import { looseArrangement, looseKit, rememberLoose } from './settle.js';
 import { handTieArrangement } from './hand-tie.js';
 import { loadLayout, saveLayout } from './layout-cache.js';
-import { canRound, roundedArrangement } from './dome.js';
+import { canRound, roundedArrangement, canStandTall, tallVase } from './dome.js';
 import { READY_MADE, readyMade, shapeOf, storedLayout } from './ready-made.js';
 
 import { DRAFT_KEY, normalizeBuilder, encodeBuilder, decodeBuilder, normalizePresentation, presentationKit, styledVase } from './builder-state.js';
@@ -38,7 +38,7 @@ const arranged = f => {
   return { ...a, vase: kept.vase };
 };
 // The vase as it will look, without settling: the crown's own vase or the one sized for these flowers.
-const designedVase = () => (rounded && canRound(flowers) ? roundedArrangement(flowers).vase : vaseFor(flowers));
+const designedVase = () => (rounded ? (canRound(flowers) ? roundedArrangement(flowers).vase : tallVase(flowers)) : vaseFor(flowers));
 const kit = f => presentationKit(looseKit(f,arranged(f)),presentation);
 const builds = f => looseKit(f,arranged(f)).builds;
 const collisions = f => arranged(f).collisions;
@@ -266,7 +266,7 @@ function renderTagControls(f) {
   }
   inner('Bloom', stages);
   box.append(more);
-  if (rounded) box.append(makeEl('p', 'tag-note', 'Size, petal and bloom changes rebuild this crown as a natural bouquet.'));
+  if (rounded && canRound(flowers)) box.append(makeEl('p', 'tag-note', 'Size, petal and bloom changes settle this crown afresh in the tall vase.'));
   box.append(remover(f));
 }
 function remover(f) {
@@ -403,17 +403,17 @@ function stageNote(text) {
 
 function apply(next, message, text, fresh, mode={}) {
   const refit = next.length !== flowers.length;
-  // Only the rose sets fill the tall vase. When a change leaves one, the bouquet moves to the short vase but keeps
-  // the glaze, shape and sides on show, rather than the short vase's own defaults.
+  // Lavender can't stand in the tall vase (dome.js canStandTall). When a change adds some, the bouquet moves to the
+  // short vase but keeps the glaze, shape and sides on show, rather than the short vase's own defaults.
   let keep = null;
-  if (loose && rounded && canRound(flowers) && !canRound(next) && mode.rounded === undefined && mode.vase === undefined) {
+  if (loose && rounded && canStandTall(flowers) && !canStandTall(next) && mode.rounded === undefined && mode.vase === undefined) {
     const base = designedVase(), shown = styledVase(base, vaseStyle);
     keep = { glaze: shown.color || 'cream', shape: vaseStyle.shape || designedShape(base), ribbed: shown.flutes > 0 };
   }
   history.push({ flowers, said, changes, loose, rounded, earlier, presentation, vaseStyle });
   presentation=normalizePresentation(mode.presentation??presentation);vaseStyle=mode.vase??vaseStyle;rounded=mode.rounded??rounded;earlier=mode.earlier??earlier;
   if (keep) vaseStyle = { ...vaseStyle, ...keep };
-  stageNote(keep ? `Tall vases hold rose sets of 12, 18, 24 or 30, so this bouquet moved to the short vase in the same ${keep.glaze} ${keep.shape}.` : '');
+  stageNote(keep ? `Lavender's flat stems print in one piece of at most 300 mm, too short for the tall vase, so this bouquet moved to the short vase in the same ${keep.glaze} ${keep.shape}.` : '');
   flowers = next;
   if (fresh) { said = text; changes = []; } else changes = [...changes, text];
   if (!flowers.some((f) => f.id === selected)) selected = null;
@@ -437,7 +437,7 @@ function bloom(progress, phase) {
 
 function draw({ refit = false, flag = true } = {}) {
   layoutReady = false;  // until ready(): asking for the layout now would solve it on the main thread
-  if (!loose || !canRound(flowers)) rounded = false;
+  if (!loose || !canStandTall(flowers)) rounded = false;
   earlier=canRound(flowers)&&flowers.length===30&&flowers[0].stage==='bud';
   document.body.classList.toggle('rounded',rounded);
   (builderGuide || rounded ? $('palette') : stage).appendChild($('cards'));
@@ -469,7 +469,7 @@ function draw({ refit = false, flag = true } = {}) {
   if(!previewCache.has(previewKey)&&deviceStore){const saved=loadLayout(deviceStore,previewKey);if(saved)previewCache.set(previewKey,saved);}
   // A shipped layout for these flower shapes (the ready-mades, and the rose sets in the short vase) skips the settle.
   if(!previewCache.has(previewKey)&&!rounded){const shipped=storedLayout(flowers);if(shipped)previewCache.set(previewKey,shipped);}
-  if(previewCache.has(previewKey)){rememberLoose(flowers,previewCache.get(previewKey));shownLayout=rounded?null:previewCache.get(previewKey);return ready();}
+  if(previewCache.has(previewKey)){rememberLoose(flowers,previewCache.get(previewKey));shownLayout=rounded&&canRound(flowers)?null:previewCache.get(previewKey);return ready();}
   $('download').disabled = true;
   $('clash').textContent=loose?'Settling the loose stems…':'Arranging the stems…';
   stage.setAttribute('aria-busy','true');bloom(0, 'seed');
@@ -485,10 +485,10 @@ function draw({ refit = false, flag = true } = {}) {
     if(data.error){failed(`Couldn’t arrange this bouquet: ${data.error}`);return;}
     if(previewCache.size>=8)previewCache.clear();
     previewCache.set(previewKey,data.result);if(deviceStore)saveLayout(deviceStore,previewKey,data.result);
-    rememberLoose(flowers,data.result);shownLayout=rounded?null:data.result;ready();
+    rememberLoose(flowers,data.result);shownLayout=rounded&&canRound(flowers)?null:data.result;ready();
   };
   settlingWorker.onerror=()=>failed('The preview could not load. Retry it or choose a smaller bouquet.');
-  settlingWorker.postMessage({ flowers, rounded, previous: rounded ? null : shownLayout });
+  settlingWorker.postMessage({ flowers, rounded, previous: rounded && canRound(flowers) ? null : shownLayout });
 }
 
 $('earlier-crown').addEventListener('click',()=>{

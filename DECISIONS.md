@@ -426,3 +426,26 @@ What remains is the solver's schedule. It runs 200 passes, and a crowded bouquet
 ## 2026-12-21 — Tulips start as cups
 
 The user saw a tulip opened flat with its stamens showing, and asked whether real tulips do that. They do, but only in a warm room or when the flower is past its best. A fresh bouquet shows closed cups. So new tulips now cycle half-open, half-open, bud, all of which use the Meshy half-tulip cup. The open cup with stamens is still on each flower's tag. The ready-made `garden-mix` and `lilac-meadow` were re-solved, and `model.test.mjs` counts one head piece per tulip.
+
+## 2026-12-21 — The tall vase takes any bouquet
+
+The user asked why the tall vase only took certain counts: "it should be any because it looks best". Tall used to mean one of the four verified rose crowns in `dome-presets.js` (12, 18, 24 or 30 roses), so any other bouquet was moved to the short vase.
+
+Now:
+
+- **Rose sets keep their crowns.** A rose set of 12, 18, 24 or 30 still gets its verified crown, instantly.
+- **Any other bouquet settles live.** It settles in the tall vase made for that many stems: the 12, 18, 24 or 30 crown's vase, whichever is the first at least as large. `dome.js` has `canStandTall`, `tallVase` and `tallArrangement`.
+- **`settle()` takes a `vase` option.** Every height that assumed the 105 mm bottle (wants, cap tops and rims, the z = 200 crossing the dome is measured at, seed slopes, length options and bounds, filler paths and neck gaps) rises by the vase's extra height: 140 mm for the 245 mm rim. Flat stems print in one piece of at most 300 mm, so they rise by 30 mm at most. The baby's breath therefore sits lower in a tall vase, around the neck. With the short vase the lift is 0, and every layout is byte-identical to before.
+- **Lavender stays short.** Lavender's flat stems would end inside a 245 mm vase, so a bouquet with lavender stays in the short vase, and the note says why. Adding lavender to a tall bouquet moves it to the short vase.
+- **Gift cards and saved files keep a tall bouquet tall.** They carry its stems; the stem-length limit rose from 330 to 460 mm.
+
+Tall settles in node:
+
+| Bouquet | Time | Deepest contact | Heads above the rim | Longest stem |
+|---|---|---|---|---|
+| three roses, four daisies, two tulips | 0.9 s | 0.10 mm | 95–188 mm | 410 mm |
+| 7 roses | 2.2 s | 0 | 62–111 mm | 338 mm |
+| 15 roses | 2.5 s | 0 | 57–123 mm | 350 mm |
+| ten roses, ten daisies and five tulips | 9.3 s | 6.8 mm (the short vase gives 11 mm) | | |
+
+Every stem prints in jointed pieces of 120 mm or less. The dome metrics are close to the short vase's, but nine daisies in the tall vase leave one head facing well off the dome (worst aim 99°). `dome.test.mjs` covers the tall mix, the gift round trip and the lavender rule.
