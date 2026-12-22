@@ -32,12 +32,13 @@ for(const n of [12,18,24,30]){
 // skipped above the default 105 mm rim).
 {const tall=roundedPresets['12'].vase,[r]=tall.profile.find(([,z])=>z>=140),probe={shapes:[{a:[r-2,0,150],b:[r+3,0,150],r:1}]};
  assert.ok(tall.profile.at(-1)[1]>150&&vaseContact(probe,tall),'contact above 105 mm on a tall vase');}
-// Any bouquet but lavender stands in the tall vase: a mix settles live there, heads well above its 245 mm rim, and a
+// Any bouquet, lavender too, stands in the tall vase: a mix settles live there, heads well above its 245 mm rim, and a
 // gift keeps it tall with its stems. A rose set keeps its verified crown.
 {const f=readRequest('three roses, four daisies, two tulips',[]).flowers,r=tallArrangement(f),rim=r.vase.profile.at(-1)[1];
  assert.equal(r.vase,tallVase(f));assert.equal(rim,245);assert.ok(r.residual<=0.1,`tall mix clears (${r.residual})`);
  assert.ok(f.every(x=>r.at.get(x.id).z>rim+50),'heads stand above the tall rim');
  const g=normalizeGift({v:1,flowers:f,loose:true,rounded:true,stems:packLayout(f,r)});assert.ok(g.rounded&&g.stems,'a tall gift keeps its stems');
- assert.ok(!canStandTall(readRequest('one rose and two lavender',[]).flowers),'lavender stems are too short');
+ {const l=readRequest('one rose and two lavender',[]).flowers,t=tallArrangement(l);
+  assert.ok(canStandTall(l)&&t.residual<=0.1&&l.every(x=>t.at.get(x.id).z>rim+50),'lavender spikes stand above the tall rim');}
  assert.equal(tallArrangement(pinkRoses(12)).layout,'rounded');}
 console.log('ok rounded rose presets, density, silhouette, printable routes and the tall vase for any bouquet');

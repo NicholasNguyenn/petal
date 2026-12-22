@@ -125,7 +125,7 @@ function daisyEye({ d, h, ring } = centerSize({}), color = COLORS.yellow) {
   return g;
 }
 
-const MESH_NAMES = { 'daisy-ring': 'Daisy petal ring', 'daisy-centre': 'Daisy center', 'tulip-open': 'Open tulip cup', 'tulip-stamens': 'Tulip stamens', 'tulip-half': 'Half-open tulip' };
+const MESH_NAMES = { 'daisy-ring': 'Daisy petal ring', 'daisy-centre': 'Daisy center', 'tulip-open': 'Open tulip cup', 'tulip-stamens': 'Tulip stamens', 'tulip-half': 'Half-open tulip', 'lavender-spike': 'Lavender spike' };
 // Use the actual indexed print surface, including the keyed underside.
 function gardenGeo(dims) {
   const key = JSON.stringify(dims);
@@ -159,7 +159,7 @@ function bloom(f) {
       m.position.z = piece.z;
       m.userData.petal = true;
       const name = MESH_NAMES[piece.dims.mesh] || ({half: 'Pink Rose Bloom', bud: 'Pink Blooming Heart'})[f.stage] || 'Pink Rose Spiral';
-      g.add(printed(m, { name, detail: f.mm + ' mm ' + (f.stage || 'open') + ' bloom, ' + piece.color }));
+      g.add(printed(m, { name, detail: (f.mm ? f.mm + ' mm ' + (f.stage || 'open') + ' bloom, ' : '60 mm spike, ') + piece.color }));
       continue;
     }
     if (!piece.tiers) continue;
@@ -1161,15 +1161,15 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
     const showroom=new THREE.Scene();showroom.environment=scene.environment;
     showroom.add(new THREE.HemisphereLight('#fff8ec','#355345',2));const light=key.clone();light.castShadow=false;showroom.add(light);
     const display=new THREE.Group();display.rotation.x=-Math.PI/2;showroom.add(display);
-    const p={x:0,y:0,z:183,socket:{x:0,y:0,z:0},dir:{x:0,y:0,z:1},out:{x:1,y:0,z:0},bend:0,kink:0,loose:true,slim:f.species!=='lavender',thin:f.species==='lavender',length:180,len:180,collarLeaf:0,collarLeafZ:120};
+    const p={x:0,y:0,z:183,socket:{x:0,y:0,z:0},dir:{x:0,y:0,z:1},out:{x:1,y:0,z:0},bend:0,kink:0,loose:true,slim:true,length:180,len:180,collarLeaf:0,collarLeafZ:120};
     const flower=buildFlower(f,p,0),pot=pail.clone();pot.scale.setScalar(.62);const left=flower.clone(),right=flower.clone();left.position.set(-28,0,-15);left.rotation.y=-.12;right.position.set(28,0,-8);right.rotation.y=.12;display.add(left,right,flower,pot);
     const photoCamera=new THREE.OrthographicCamera(-147,147,165,-165,1,1500);photoCamera.position.set(180,360,500);photoCamera.lookAt(0,65,0);photoCamera.updateMatrixWorld();
     const size=renderer.getSize(new THREE.Vector2());renderer.setSize(320,360,false);
     pot.visible=false;left.visible=right.visible=false;
     // Catalogue: a single bloom, framed to show its petal design rather than bare stem.
-    const lavender=f.species==='lavender',half=lavender?40:47;
+    const lavender=f.species==='lavender',half=47;  // the 60 mm spike stands taller than a bloom: frame it higher
     if(lavender){left.visible=right.visible=true;left.position.set(-12,0,-8);right.position.set(12,0,-3);left.rotation.y=-.04;right.rotation.y=.04;}
-    const detail=new THREE.OrthographicCamera(-half*8/9,half*8/9,half,-half,1,1500);detail.position.set(95,350,330);detail.lookAt(0,lavender?145:185,0);
+    const detail=new THREE.OrthographicCamera(-half*8/9,half*8/9,half,-half,1,1500);detail.position.set(95,350,330);detail.lookAt(0,lavender?205:185,0);
     renderer.render(showroom,detail);const bucket=renderer.domElement.toDataURL('image/png');left.visible=right.visible=false;
     renderer.render(showroom,photoCamera);const stem=renderer.domElement.toDataURL('image/png');renderer.setSize(size.x,size.y,false);
     flower.traverse(o=>{if(o.userData.disposable)o.geometry.dispose();});

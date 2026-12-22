@@ -453,3 +453,24 @@ Every stem prints in jointed pieces of 120 mm or less. The dome metrics are clos
 ## 2026-12-21 — Tulips face the way their stems lean
 
 The user asked whether fresh tulips mostly point up. They do. A fresh tulip's cup carries straight on from its stem, and the stem curves toward the light only after a day or two in the vase. So tulips no longer get a turned connector: `settle.js` `turnsOf` allows them a turn of 0° only, where other flowers have 45–70°, and each tulip faces the way its stem leans (3–24° from vertical in the sample bouquets). `garden-mix` and `lilac-meadow` were re-solved.
+
+## 2026-12-21 — Lavender is a Meshy spike on a jointed stem
+
+The user asked to rework lavender. It was a flat printed stem with code-made florets: one piece of at most 300 mm, in a different style from the Meshy heads.
+
+Now:
+
+- **The head is a Meshy sculpt.** It's one 60 mm spike of closed bead-like florets in whorls (`prompts/lavender-spike.txt`, 2 images and 10 credits; the ledger is in `flowers/README.md`). `fit/fit_lavender.py` cuts off the sculpt's disc and bare stalk, scales it to 60 mm, and adds a solid core in the lowest whorl. `pack_app.py lavender-spike` fills its overhangs (0 mm² unsupported) and cuts the rib socket, which gives `garden-lavender-spike.js` with 40k faces.
+- **It stands on a slim jointed stem, like every other flower.** `design()` gives lavender one mesh head at a fixed size, since lavender has no bloom size. In `settle.js` it is no longer `thin`, and like the tulip it gets a straight connector (turn 0), because a lavender spike carries straight on from its stem.
+- **Lavender can stand in the tall vase.** The 300 mm flat-stem limit was the only reason it couldn't, so `canStandTall` now takes any bouquet. The note that moved a lavender bouquet to the short vase is gone.
+- **The flat-lavender print path stays** for the old holder layout. The app no longer uses it.
+
+Settled in node:
+
+| Bouquet | Time | Deepest contact | Spike bases |
+|---|---|---|---|
+| 12 lavender | 0.7 s | 0 | 203–273 mm |
+| lilac meadow (short vase) | 1.3 s | 0.09 mm | 174–263 mm |
+| lilac meadow (tall vase) | 1.5 s | 0.08 mm | 318–410 mm |
+
+In the opening bouquet the three spikes settle lower than the blooms (bases 172–202 mm, against 205–284 mm). Their tips end up at 232–262 mm, about where the old flat lavender's florets topped out. `lilac-meadow` was re-solved. `dome.test.mjs` now checks that lavender stands tall, and `gift.test.mjs` checks that a gift with lavender keeps the tall vase.

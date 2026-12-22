@@ -4,9 +4,8 @@ const shapeKey = flowers => JSON.stringify(flowers.map(({species,mm,width,stage,
 const presetFor = flowers => Object.values(roundedPresets).find(s => s.flowers.length===flowers.length && shapeKey(flowers)===JSON.stringify(s.flowers));
 export const canRound = flowers => !!presetFor(flowers);
 // The tall vase takes any bouquet: the rose sets keep their verified crowns, and anything else settles live in
-// the tall vase made for that many stems. Not lavender: its flat stems print in one piece of at most 300 mm,
-// which ends inside a 245 mm vase.
-export const canStandTall = flowers => flowers.length > 0 && !flowers.some(f => f.species === 'lavender');
+// the tall vase made for that many stems.
+export const canStandTall = flowers => flowers.length > 0;
 export const tallVase = flowers => roundedPresets[[12, 18, 24, 30].find(n => n >= flowers.length) || 30].vase;
 export const tallArrangement = (flowers, options = {}) => canRound(flowers) ? roundedArrangement(flowers, options) : settle(flowers, { ...options, vase: tallVase(flowers) });
 // Reuse verified arrangements for the rose sets so comparison is immediate and deterministic.

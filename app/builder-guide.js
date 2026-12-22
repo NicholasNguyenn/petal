@@ -138,7 +138,7 @@ export function createBuilderGuide({snapshot,commit,onPick=()=>{},restored=false
     crownHint.textContent=supportsCrown(f)?'':'Rounded crowns use rose sets of 12, 18, 24 or 30.';
     shape.hidden=(s.presentation||'vase')==='vase';
     for(const [r,b]of heightButtons){b.setAttribute('aria-pressed',String(!!s.rounded===r));b.disabled=r&&!canStandTall(f);}
-    heightNote.textContent=s.rounded?(supportsCrown(f)?'A 245 mm vase; the roses form a rounded crown.':'A 245 mm vase; the stems settle into a dome above it.'):supportsCrown(f)?'A 105 mm bottle; the stems gather naturally. Tall makes a rounded crown.':canStandTall(f)?'A 105 mm bottle; the stems gather naturally.':'A 105 mm bottle; the stems gather naturally. Lavender stems are too short for the tall vase.';
+    heightNote.textContent=s.rounded?(supportsCrown(f)?'A 245 mm vase; the roses form a rounded crown.':'A 245 mm vase; the stems settle into a dome above it.'):supportsCrown(f)?'A 105 mm bottle; the stems gather naturally. Tall makes a rounded crown.':'A 105 mm bottle; the stems gather naturally.';
     summaries.replaceChildren();if(step>0){const b=el('button',`${f.length} flowers`);b.type='button';b.onclick=()=>go(0);b.setAttribute('aria-label','Edit flowers');summaries.append(b);}if(step>1){const b=el('button',PALETTES.find(p=>p.id===chosenPalette)?.name||'Your colors');b.type='button';b.onclick=()=>go(1);b.setAttribute('aria-label','Edit colors');summaries.append(b);}
     back.hidden=step===0;next.hidden=step===2;share.hidden=step!==2;next.textContent=step===0?'Choose colors':'Choose arrangement';next.disabled=!f.length;remember();
   }

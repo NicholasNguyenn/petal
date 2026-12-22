@@ -31,9 +31,6 @@ function placement(s) {
     const side = sub(s.aim, mul(d, s.aim[0] * d[0] + s.aim[1] * d[1] + s.aim[2] * d[2])), len = Math.hypot(...side);
     if (len > 1e-6) out = mul(side, 1 / len);
   }
-  // A flat lavender can turn freely in a vase. Present its flowered face, rather than its thin edge.
-  // This clocking is part of the solved pose, so preview and collision geometry agree.
-  if(s.item.species==='lavender'&&!s.angle&&!s.kink)out=norm(sub([1,0,0],mul(d,d[0])));
   const base = [s.x, s.y, VASE.floor + (s.thin ? s.r : SLIM.collarD / 2 * Math.hypot(d[0], d[1]))];
   const b = rad(s.angle || 0), offset = s.angle ? connectorOffset(s.angle) : { x: 0, z: 0 };
   // A bent stem (s.kink) turns its top toward out; its head and connector follow the turned top.
@@ -227,7 +224,7 @@ function push(s, point, normal, distance) {
 const DOME_EDGE = 80, TURNS = [0, 45, 50, 55, 60, 65, 70];
 // A fresh tulip's head carries straight on from its stem (it only bends toward the light days later), so a
 // tulip faces the way its stem leans: no turned connector.
-const turnsOf = (s) => (s.item.species === 'tulip' ? [0] : TURNS);
+const turnsOf = (s) => (s.item.species === 'tulip' || s.item.species === 'lavender' ? [0] : TURNS);
 const across = (p, z = 200) => { const h = (z - p.socket.z) / p.dir.z; return [p.socket.x + p.dir.x * h, p.socket.y + p.dir.y * h]; };
 export function crown(ps, z = 200) {
   const q = ps.map((p) => across(p, z)), c = [0, 1].map((k) => q.reduce((n, v) => n + v[k], 0) / (q.length || 1));
@@ -366,14 +363,14 @@ export function settle(flowers, { iterations = 200, initial = seedPegs(flowers),
   // vase and packing differ by size.
   const vase = chosen || vaseFor(flowers), full = front;
   // A taller vase (the tall vase: rim 245 mm, not 105) lifts every head, cap and cut by its extra height. Flat
-  // stems (lavender, baby's breath) print in one piece of at most 300 mm, so they rise by 30 mm at most.
+  // stems (baby's breath) print in one piece of at most 300 mm, so they rise by 30 mm at most.
   const rimZ = vase.profile.at(-1)[1], L = rimZ - height, LT = Math.min(L, 30);
   const was = (f) => { const p = previous?.at?.get(f.id); return p && p.loose && !p.kink && !p.domeRoute ? p : null; };
   const warm = Boolean(previous && !front && flowers.some(was) && JSON.stringify(previous.vase) === JSON.stringify(vase));
   const coldIterations = iterations;
   if (warm) iterations = WARM_STEPS;
   const stems = entries.map(([item, p], index) => {
-    const thin = item.species === 'lavender' || item.kind === 'sprig';
+    const thin = item.kind === 'sprig';
     // Stems must reach from the vase floor to above the rim. Loose mode keeps the florist height order.
     const want = L + (front ? (p.ring === 'top' ? (flowers.length > 24 ? 235 : flowers.length > 18 ? 245 : 225) : p.ring === 'focal' ? 210 : 175) : (p.ring === 'top' ? 260 : p.ring === 'focal' ? 225 : 205));
     const length = thin ? 255 + LT : L + Math.max(front ? 150 : 180, Math.min(front ? 240 : 270, Math.round((want - L) / 30) * 30));
@@ -528,9 +525,9 @@ export function looseKit(flowers, placed = looseArrangement(flowers)) {
     rows.get(key).qty += qty;
   };
   // Reuse the exact head geometries; everything below them is replaced for loose mode.
-  for (const f of flowers.filter((f) => f.species !== 'lavender')) for (const p of design(f)) {
+  for (const f of flowers) for (const p of design(f)) {
     addRow({ part: p.role === 'sepals' ? 'sepals' : p.piece, name: p.role === 'sepals' ? `${f.species} sepal stars` : p.piece === 'center' ? `${f.species} centers` : `${f.species} heads`,
-      detail: p.role === 'bloom' ? `${f.mm} mm bloom, ${Math.round(f.width * 100)}% width${f.form ? `, ${FORMS[f.form]}` : ''}` : '', color: p.color, shape: SPECIES[f.species].shape, width: f.width,
+      detail: f.species === 'lavender' ? '60 mm spike' : p.role === 'bloom' ? `${f.mm} mm bloom, ${Math.round(f.width * 100)}% width${f.form ? `, ${FORMS[f.form]}` : ''}` : '', color: p.color, shape: SPECIES[f.species].shape, width: f.width,
       geometry: pieceGeometry(p) });
   }
   const builds = [];
@@ -539,7 +536,7 @@ export function looseKit(flowers, placed = looseArrangement(flowers)) {
     const steps = [];
     if (p.thin) {
       addRow({ part: item.species || item.kind, name: `${name}, straight and flat`, detail: `${p.len} mm`, color: item.color || 'green',
-        geometry: { piece: item.species === 'lavender' ? 'thin_lavender' : 'thin_sprig', length: p.len, bend: 0, loose: true } });
+        geometry: { piece: 'thin_sprig', length: p.len, bend: 0, loose: true } });
       steps.push(`${p.len} mm flat ${name}, without a foot`);
       if (item.kind === 'sprig') { sprigTop((key, row, qty) => addRow(row, qty)); steps.push(...SPRIG_STEPS); }
     } else {
@@ -792,7 +789,7 @@ const packStem = (p) => { const s = resume(p); return [round(s.x, 1e3), round(s.
 export const packLayout = (flowers, { at, fillers = [] }) => ({ s: flowers.map((f) => packStem(at.get(f.id))), f: fillers.map((p) => [p.kind, ...packStem(p)]) });
 export function unpackLayout(flowers, { s, f }, vase = vaseFor(flowers)) {
   const pose = (item, index, [x, y, sx, sy, length, angle, ...aim]) => {
-    const thin = item.species === 'lavender' || item.kind === 'sprig';
+    const thin = item.kind === 'sprig';
     return placement({ item, index, vase, thin, r: thin ? 2.3 : SLIM.shaftD / 2, x, y, sx, sy, length, angle, ...(aim.length === 3 && { aim }) });
   };
   return { at: new Map(flowers.map((fl, i) => [fl.id, pose(fl, i, s[i])])), fillers: f.map(([kind, ...q], i) => pose({ kind }, flowers.length + i, q)), vase };

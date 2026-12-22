@@ -178,6 +178,7 @@ pocket in the floor lets the cap sit down into the petal part.
 | Open tulip cup | `prompts/tulip-open-cup.txt` (v4) | 2 | 10 cr | `tulip-open-45mm.stl` | 45 × 41 mm, 15.1 g | Fitted; well r 6.0 for the stamen plug. Slices clean: 11.3 g, 28 min |
 | Tulip stamens | `prompts/tulip-stamens.txt` | 1 (+2 failed whole-tulip tries, `prompts/tulip-open-whole.txt`) | 10 cr | `tulip-stamens.stl` | 12.7 × 18.9 mm, 1.1 g | Fitted; slices clean (0.9 g, 8 min). 8 stamens (asked for 6); filaments about 1.05 mm, fragile; the 3 front stamens come out as stubs |
 | Half-open tulip | `prompts/tulip-half-cup.txt` (v3) | 1 | 10 cr | `tulip-half-36mm.stl` | 36 × 50 mm, 15.7 g | Fitted; slices clean (12.1 g, 43 min). About 500 mm² of inner roof above z 28 may sag: first test print |
+| Lavender spike | `prompts/lavender-spike.txt` (v2) | 2 | 10 cr | `lavender-spike-60mm-core.stl` (`fit/fit_lavender.py`) | 14.6 × 60 mm, 3.6 g | **Current lavender.** The sculpt's disc and bare stalk are cut off, so the purple starts at the lowest whorl, and a 4.2 mm solid core in that whorl holds the rib socket. The first image had open tube florets that read as coral. Not sliced yet |
 | Daisy calyx cup (bracts) | `prompts/daisy-bracts.txt` (anchored on `refs/daisy-whole.jpg`) | 1 | 10 cr | `daisy-bracts-cup.stl` (`fit/fit_bracts.py`) | 25.8 × 16.6 mm; with the connector 3.0 g sliced, 14 min | Fused onto the connector (`bract_connector()`): seat on the connector top, tips cut 0.3 mm under the ring, cut back around the socket and stem path. Small bed contact (about 50 mm²): use a brim |
 
 Slice check (Bambu Studio engine, `print_tests/round1/slice/slice.py`: X1C, 0.2 mm, PLA, supports off):
@@ -185,7 +186,7 @@ every part slices with no warnings. Daisy ring 8.2 g / 31 min, daisy centre 1.9 
 connectors 1.8–2.1 g / 10 min. The engine flags floating islands, not sag, so the half tulip's inner
 roof still needs a real print.
 
-Total so far: 11 images (about 6% of a weekly Gemini limit) and 60 Meshy credits (190 → 130).
+Total so far: 13 images (about 8% of a weekly Gemini limit) and 70 Meshy credits (170 left, after daily check-ins).
 
 ## Lessons
 

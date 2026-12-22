@@ -7,7 +7,6 @@ import { canRound, roundedArrangement, canStandTall, tallVase } from './dome.js'
 import { READY_MADE, readyMade, shapeOf, storedLayout } from './ready-made.js';
 
 import { DRAFT_KEY, normalizeBuilder, encodeBuilder, decodeBuilder, normalizePresentation, presentationKit, styledVase } from './builder-state.js';
-import { designedShape } from './vase-shapes.js';
 
 // Explicit preset URLs start a new design; ordinary visits and reloads restore local work.
 const params=new URLSearchParams(location.search);
@@ -403,17 +402,9 @@ function stageNote(text) {
 
 function apply(next, message, text, fresh, mode={}) {
   const refit = next.length !== flowers.length;
-  // Lavender can't stand in the tall vase (dome.js canStandTall). When a change adds some, the bouquet moves to the
-  // short vase but keeps the glaze, shape and sides on show, rather than the short vase's own defaults.
-  let keep = null;
-  if (loose && rounded && canStandTall(flowers) && !canStandTall(next) && mode.rounded === undefined && mode.vase === undefined) {
-    const base = designedVase(), shown = styledVase(base, vaseStyle);
-    keep = { glaze: shown.color || 'cream', shape: vaseStyle.shape || designedShape(base), ribbed: shown.flutes > 0 };
-  }
   history.push({ flowers, said, changes, loose, rounded, earlier, presentation, vaseStyle });
   presentation=normalizePresentation(mode.presentation??presentation);vaseStyle=mode.vase??vaseStyle;rounded=mode.rounded??rounded;earlier=mode.earlier??earlier;
-  if (keep) vaseStyle = { ...vaseStyle, ...keep };
-  stageNote(keep ? `Lavender's flat stems print in one piece of at most 300 mm, too short for the tall vase, so this bouquet moved to the short vase in the same ${keep.glaze} ${keep.shape}.` : '');
+  stageNote('');
   flowers = next;
   if (fresh) { said = text; changes = []; } else changes = [...changes, text];
   if (!flowers.some((f) => f.id === selected)) selected = null;

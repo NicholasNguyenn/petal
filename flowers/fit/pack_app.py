@@ -1,5 +1,5 @@
 # Pack the fitted Meshy parts into app modules (the same format as app/garden-rose-*.js; serve.py prints from them).
-#   python -I flowers/fit/pack_app.py            (from the repo root; needs flowers/out/ from the fit scripts)
+#   python -I flowers/fit/pack_app.py [part ...]  (from the repo root; needs flowers/out/ from the fit scripts; all parts by default)
 # Each part is filled under every overhang (40 degree steps), checked layer by layer, decimated for the browser,
 # then its joint is cut again exactly in OpenSCAD (so neither step touches the socket), and the socket's vertices go
 # first: app/garden-rose.js scales everything after them.
@@ -19,6 +19,7 @@ PARTS = {
   'tulip-open': ('tulip-open-45mm.stl', 'Open tulip cup', 40000, SLIDE, 3.25, 2.05),
   'tulip-stamens': ('tulip-stamens-core.stl', 'Tulip stamens', 16000, 'rib_hole(depth = 6.4);', 3.45, 6.45),
   'tulip-half': ('tulip-half-36mm-core.stl', 'Half-open tulip', 40000, 'rib_hole();', 3.45, 8.45),
+  'lavender-spike': ('lavender-spike-60mm-core.stl', 'Lavender spike', 40000, 'rib_hole();', 3.45, 8.45),
 }
 HEAD = ('//! {} by Nicholas Nguyen via Meshy 6 Lite, adapted for Petal (keyed joint, support-free base). CC BY 4.0 '
         'https://creativecommons.org/licenses/by/4.0/ https://www.meshy.ai/ Little-endian vertex and socket counts, '
@@ -53,7 +54,8 @@ def unsupported(m):  # what a slicer sees: mm2 of each layer more than 0.2 mm (4
     below = cs
   return total
 
-for name, (src, title, faces, cut, sock_r, sock_z) in PARTS.items():
+for name in sys.argv[1:] or PARTS:
+  src, title, faces, cut, sock_r, sock_z = PARTS[name]
   m = tm.load_mesh(os.path.join(OUT, src))
   a = manifold(m.vertices, m.faces)
   if cut == SLIDE:  # fill the slide hole so decimation can't bend it; it is cut again below

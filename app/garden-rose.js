@@ -11,9 +11,10 @@ import daisyCentre from './garden-daisy-centre.js';
 import tulipOpen from './garden-tulip-open.js';
 import tulipStamens from './garden-tulip-stamens.js';
 import tulipHalf from './garden-tulip-half.js';
+import lavenderSpike from './garden-lavender-spike.js';
 
 export const sources = { open: data, half, bud, 'daisy-ring': daisyRing, 'daisy-centre': daisyCentre,
-  'tulip-open': tulipOpen, 'tulip-stamens': tulipStamens, 'tulip-half': tulipHalf }, masters = {};
+  'tulip-open': tulipOpen, 'tulip-stamens': tulipStamens, 'tulip-half': tulipHalf, 'lavender-spike': lavenderSpike }, masters = {};
 function decode(data) {
   const raw = atob(data), bytes = new Uint8Array(raw.length);
   for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);

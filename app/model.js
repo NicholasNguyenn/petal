@@ -781,7 +781,7 @@ export function bodyOf(item, p, withLeaves = true) {
     return body(item.kind === 'sprig' ? shapes : [...shapes, ...onTop(p, foliageShapes(p.foliageLeaves || (p.slim ? SLIM.foliageLeaves : FILLER.foliage.leaves), p.slim ? SLIM.foliageHubH : 10))], item.kind === 'sprig' ? "baby's breath" : 'foliage spray');
   }
   const { shapes } = stemShapes(p, Boolean(SPECIES[item.species].leaves), item.species, withLeaves);
-  return body(item.species === 'lavender' ? shapes : [...shapes, ...onTop(p, headShapes(item))], `${item.species}${item.mm ? ` ${item.mm} mm` : ''}`);
+  return body(p.thin ? shapes : [...shapes, ...onTop(p, headShapes(item))], `${item.species}${item.mm ? ` ${item.mm} mm` : ''}`);
 }
 
 // How far a body pokes into the bucket's wall (its rim: inner radius 54.4 mm, outer 56 mm, top at z = 3).
@@ -1094,7 +1094,8 @@ export const centerSize = (piece) => ({ d: DAISY_CENTER.diameter, h: DAISY_CENTE
 export const pieceGeometry = (p) => ({ piece: p.piece, ...(p.tiers && { tiers: p.tiers, scale: p.scale }), ...(p.core && { core: p.core }), ...p.dims });
 // The pieces of one flower's head, bottom up, with each piece's height in the stack.
 export function design(f) {
-  if (f.species === 'lavender') return [{ piece: 'lavender', color: f.color, z: 0 }];
+  // The Meshy lavender spike (flowers/README.md): one size, as lavender has no bloom size; 15 mm across, 60 mm tall.
+  if (f.species === 'lavender') return [{ piece: 'head', role: 'bloom', color: f.color, dims: meshDims('lavender-spike', 15, 15), z: 0 }];
   const s = SPECIES[f.species], form = f.form || 0, stage = f.stage || 'open';
   if (f.species === 'rose') return [
     { piece: 'head', role: 'sepals', color: 'green', tiers: ROSE_SEPALS, scale: f.mm / { open: 55, half: 49, bud: 40 }[stage], z: 0 },
@@ -1195,7 +1196,7 @@ export function builds(flowers) {
     ...((q.start === 1 && leaves) || (q.start === 2 && leafRings(p.segments, leaves) > 1) ? ['leaf ring'] : []),
     q.bent ? `${p.bend}° bent stem piece, curving outward` : `${q.units * HOLDER.segment} mm stem piece`]);
   const head = (f) => design(f).map((q) => (q.piece === 'center' || q.role === 'center' ? `${f.species} center` : q.role === 'stamens' ? 'tulip stamens, pressed into the cup'
-    : q.piece === 'lavender' ? 'lavender spike' : q.role === 'sepals' ? 'sepal star' : f.species === 'daisy' ? 'daisy petal ring' : `${f.species} head`));
+    : f.species === 'lavender' ? 'lavender spike' : q.role === 'sepals' ? 'sepal star' : f.species === 'daisy' ? 'daisy petal ring' : `${f.species} head`));
   const thinSteps = (name, p) => ['stem foot', `flat ${name}, ${p.len} mm, its tab into the foot so it curves outward`, ...(name === "baby's breath" ? SPRIG_STEPS : [])];
   const label = (f) => `${cap(f.species)}${f.mm ? ` ${f.mm} mm` : ''}${f.width !== 1 ? `, ${Math.round(f.width * 100)}% width` : ''}`;
   return [
