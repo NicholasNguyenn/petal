@@ -57,6 +57,8 @@ meshy.ai/workspace → Image to 3D → **Meshy 6 Lite** (no texture: we colour w
 licence CC BY 4.0. Download **STL, units cm, origin Bottom** into `flowers/out/`. Meshy keeps every
 model in the workspace, so a lost download costs nothing to fetch again. `out/` is gitignored.
 
+**The free plan allows only 10 downloads a month** (the count resets on the last day of the month, at 6 pm). The 11th download needs Pro, which we don't buy. So check the download count before spending credits on a part: a model you can't download yet still costs its 10 credits.
+
 ### 4. Check the mesh (script, free)
 
 ```
@@ -179,6 +181,7 @@ pocket in the floor lets the cap sit down into the petal part.
 | Tulip stamens | `prompts/tulip-stamens.txt` | 1 (+2 failed whole-tulip tries, `prompts/tulip-open-whole.txt`) | 10 cr | `tulip-stamens.stl` | 12.7 × 18.9 mm, 1.1 g | Fitted; slices clean (0.9 g, 8 min). 8 stamens (asked for 6); filaments about 1.05 mm, fragile; the 3 front stamens come out as stubs |
 | Half-open tulip | `prompts/tulip-half-cup.txt` (v3) | 1 | 10 cr | `tulip-half-36mm.stl` | 36 × 50 mm, 15.7 g | Fitted; slices clean (12.1 g, 43 min). About 500 mm² of inner roof above z 28 may sag: first test print |
 | Lavender spike | `prompts/lavender-spike.txt` (v2) | 2 | 10 cr | `lavender-spike-60mm-core.stl` (`fit/fit_lavender.py`) | 14.6 × 60 mm, 3.6 g | **Current lavender.** The sculpt's disc and bare stalk are cut off, so the purple starts at the lowest whorl, and a 4.2 mm solid core in that whorl holds the rib socket. The first image had open tube florets that read as coral. Not sliced yet |
+| Baby's breath cluster | `prompts/babys-breath-cluster.txt` (v2: twigs rise at 45° or more, so it prints without fill) | 1 | 10 cr | not downloaded yet | 448k faces from Meshy | **Generated; download waits** for the monthly reset on Dec 31, 6 pm, since all 10 free downloads are used. It's in the Meshy workspace (top tile) |
 | Daisy calyx cup (bracts) | `prompts/daisy-bracts.txt` (anchored on `refs/daisy-whole.jpg`) | 1 | 10 cr | `daisy-bracts-cup.stl` (`fit/fit_bracts.py`) | 25.8 × 16.6 mm; with the connector 3.0 g sliced, 14 min | Fused onto the connector (`bract_connector()`): seat on the connector top, tips cut 0.3 mm under the ring, cut back around the socket and stem path. Small bed contact (about 50 mm²): use a brim |
 
 Slice check (Bambu Studio engine, `print_tests/round1/slice/slice.py`: X1C, 0.2 mm, PLA, supports off):
@@ -186,7 +189,7 @@ every part slices with no warnings. Daisy ring 8.2 g / 31 min, daisy centre 1.9 
 connectors 1.8–2.1 g / 10 min. The engine flags floating islands, not sag, so the half tulip's inner
 roof still needs a real print.
 
-Total so far: 13 images (about 8% of a weekly Gemini limit) and 70 Meshy credits (170 left, after daily check-ins).
+Total so far: 14 images (about 8% of a weekly Gemini limit) and 80 Meshy credits (160 left, after daily check-ins). Meshy downloads: 10 of 10 free this month.
 
 ## Lessons
 
