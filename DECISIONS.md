@@ -449,3 +449,7 @@ Tall settles in node:
 | ten roses, ten daisies and five tulips | 9.3 s | 6.8 mm (the short vase gives 11 mm) | | |
 
 Every stem prints in jointed pieces of 120 mm or less. The dome metrics are close to the short vase's, but nine daisies in the tall vase leave one head facing well off the dome (worst aim 99°). `dome.test.mjs` covers the tall mix, the gift round trip and the lavender rule.
+
+## 2026-12-21 — Tulips face the way their stems lean
+
+The user asked whether fresh tulips mostly point up. They do. A fresh tulip's cup carries straight on from its stem, and the stem curves toward the light only after a day or two in the vase. So tulips no longer get a turned connector: `settle.js` `turnsOf` allows them a turn of 0° only, where other flowers have 45–70°, and each tulip faces the way its stem leans (3–24° from vertical in the sample bouquets). `garden-mix` and `lilac-meadow` were re-solved.

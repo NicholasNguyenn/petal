@@ -225,6 +225,9 @@ function push(s, point, normal, distance) {
 // print at 45-70Â° (smaller turns lose the bed or overhang): gentler aims stay straight, and a small
 // wobble varies the rest.
 const DOME_EDGE = 80, TURNS = [0, 45, 50, 55, 60, 65, 70];
+// A fresh tulip's head carries straight on from its stem (it only bends toward the light days later), so a
+// tulip faces the way its stem leans: no turned connector.
+const turnsOf = (s) => (s.item.species === 'tulip' ? [0] : TURNS);
 const across = (p, z = 200) => { const h = (z - p.socket.z) / p.dir.z; return [p.socket.x + p.dir.x * h, p.socket.y + p.dir.y * h]; };
 export function crown(ps, z = 200) {
   const q = ps.map((p) => across(p, z)), c = [0, 1].map((k) => q.reduce((n, v) => n + v[k], 0) / (q.length || 1));
@@ -268,14 +271,14 @@ function aim(stems) {
   heads.forEach((s, i) => {
     // A head kept from the layout on screen (warm start) keeps its height and the way it faces: re-aimed at the
     // edited crown, every head would swing into its neighbours.
-    if (s.hold !== undefined) { s.want = s.hold; s.turn = s.angle; s.turns = [...TURNS].sort((a, b) => Math.abs(a - s.angle) - Math.abs(b - s.angle)); return; }
+    if (s.hold !== undefined) { s.want = s.hold; s.turn = s.angle; s.turns = [...turnsOf(s)].sort((a, b) => Math.abs(a - s.angle) - Math.abs(b - s.angle)); return; }
     const n = s.full ? domeNormal(posed[i], dome, s.index) : s.normal || domeNormal(posed[i], dome, s.index), d = s.kink ? vec3(posed[i].top) : norm([s.sx, s.sy, 1]);
     // Heights follow the same cap, so outer stems pass below inner heads instead of through them.
     s.want = s.spot ? s.spot[2] : s.top - (s.top - s.rim) * (1 - Math.cos(capTilt(posed[i], dome))) / (1 - Math.cos(rad(DOME_EDGE)));
     // A bent stem's head carries on along the stem, or tilts further out by what its top lacks; never back up.
     const turn = s.kink ? Math.max(0, Math.acos(Math.min(1, n[2])) - Math.acos(Math.min(1, d[2]))) * 180 / Math.PI : Math.acos(Math.min(1, n[0] * d[0] + n[1] * d[1] + n[2] * d[2])) * 180 / Math.PI;
     // Printable turns, nearest first; the last length search tries farther ones only to escape a contact.
-    s.aim = n; s.turn = turn; s.turns = [...TURNS].sort((a, b) => Math.abs(a - turn) - Math.abs(b - turn));
+    s.aim = n; s.turn = turn; s.turns = [...turnsOf(s)].sort((a, b) => Math.abs(a - turn) - Math.abs(b - turn));
   });
   // Baby's breath aims for the same cap, so its puff sits among the heads rather than above them.
   for (const s of stems.filter((s) => s.item.kind === 'sprig')) s.want = s.top - (s.top - s.rim) * (1 - Math.cos(capTilt(placement(s), dome))) / (1 - Math.cos(rad(DOME_EDGE)));
@@ -291,7 +294,7 @@ function reaim(stems) {
     const n = domeNormal(posed[i], dome, s.index), d = s.kink ? vec3(posed[i].top) : norm([s.sx, s.sy, 1]);
     const turn = s.kink ? Math.max(0, Math.acos(Math.min(1, n[2])) - Math.acos(Math.min(1, d[2]))) * 180 / Math.PI : Math.acos(Math.min(1, n[0] * d[0] + n[1] * d[1] + n[2] * d[2])) * 180 / Math.PI;
     const was = { angle: s.angle, aim: s.aim }, now = worst(s);
-    for (const angle of [...TURNS].sort((a, b) => Math.abs(a - turn) - Math.abs(b - turn))) {
+    for (const angle of [...turnsOf(s)].sort((a, b) => Math.abs(a - turn) - Math.abs(b - turn))) {
       Object.assign(s, { angle, aim: n });
       if (worst(s) <= Math.max(now, 0.05)) return;
       if (angle === was.angle) break;
