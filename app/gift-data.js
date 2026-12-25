@@ -18,18 +18,18 @@ export function normalizeGift(data) {
   return { v: 1, wrap: normalizeWrap(data.wrap), to: text(data.to, 60), from: text(data.from, 60), message: text(data.message, 400), flowers, loose, rounded, ...(stems && { stems }) };
 }
 
-// The sender's loose arrangement (settle.js packLayout): one pose per flower, then up to 6 fillers. Anything
+// The sender's loose arrangement (settle.js packLayout): one pose per flower, then up to 8 fillers. Anything
 // out of range drops it, and the card arranges the flowers itself, as links without one do.
 const TURNS = [0, 45, 50, 55, 60, 65, 70];
 function stemPose(q) {
-  if (!Array.isArray(q) || (q.length !== 6 && q.length !== 9) || !q.every(Number.isFinite)) return false;
-  const [x, y, sx, sy, length, turn, ...aim] = q;
-  return Math.hypot(x, y) <= 60 && Math.hypot(sx, sy) <= 0.5 && length >= 30 && length <= 460 && TURNS.includes(turn) && aim.every((v) => Math.abs(v) <= 1);
+  if (!Array.isArray(q) || ![6, 8, 9, 11].includes(q.length) || !q.every(Number.isFinite)) return false;
+  const [x, y, sx, sy, length, turn, ...rest] = q, aim = rest.length >= 3 ? rest.slice(0, 3) : [], [leaf = 0, leafZ = 0] = rest.slice(aim.length);
+  return Math.hypot(x, y) <= 85 && Math.hypot(sx, sy) <= 0.85 && length >= 30 && length <= 460 && TURNS.includes(turn) && aim.every((v) => Math.abs(v) <= 1) && leaf >= 0 && leaf < 360 && leafZ >= 0 && leafZ <= length;
 }
 function normalizeStems(stems, count) {
   if (!stems || !Array.isArray(stems.s) || stems.s.length !== count || !stems.s.every(stemPose)) return null;
   const fillers = Array.isArray(stems.f) ? stems.f : [];
-  if (fillers.length > 6 || !fillers.every((q) => Array.isArray(q) && ['sprig', 'foliage'].includes(q[0]) && stemPose(q.slice(1)))) return null;
+  if (fillers.length > 8 || !fillers.every((q) => Array.isArray(q) && ['sprig', 'foliage'].includes(q[0]) && stemPose(q.slice(1)))) return null;
   return { s: stems.s.map((q) => [...q]), f: fillers.map((q) => [...q]) };
 }
 

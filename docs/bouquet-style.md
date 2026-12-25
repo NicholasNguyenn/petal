@@ -67,6 +67,22 @@ Long-stemmed roses stand in a tall vase, and the vase needs a real silhouette.
 
 Sources: [Sotheby's Institute, outline of a vase](https://sa.sothebysinstitute.com/outline-of-vase); [Gotheborg, porcelain shape names](https://www.gotheborg.com/glossary/namesofshapes.shtml); [Ru porcelain yuhuchun study](https://hrmars.com/papers_submitted/26194/from-song-dynasty-to-modernity-the-morphological-evolution-and-cultural-continuity-of-ru-porcelain-yuhuchun-vases.pdf); [Bloom & Wild, choosing a vase](https://www.bloomandwild.com/how-to-choose-perfect-vase); [Livingetc, florists' vase mistakes](https://livingetc.com/news/flower-experts-reveal-vase-tip).
 
+## 1c. The short vase is a bowl (2026-12-24)
+
+User feedback: the short vase looked especially bad. Any mixed bouquet, whatever its size, stood in the narrowest vase (34 mm across inside), so its flowers floated 40-60 mm above the rim on a stalk of bare stems, about 3.1x the vase's height in all.
+
+![Before and after](screenshots/short-vase-before-after.png)
+
+- **Bowl:** a round-bellied 105 mm bowl. Its mouth (48-144 mm across) follows the dome its flowers cover (`vaseFor`), so six stems get a small vase and thirty a wide one.
+- **Low dome:** every bouquet in it is packed, not only roses. Each bloom takes a share of the dome matching its size: equal shares left a hole in the middle.
+- **Reach:** stems may lean 40 degrees in the bowl (24 in the tall vase). Asking rim flowers to sit lower than a straight stem can reach only makes them climb and stick out.
+- **Rim:** the lowest blooms rest near the lip. Leaf rings on existing joints and short foliage sprays green it. The printed collar ring (section 1a) stays out.
+- **Front:** the settled bouquet is turned so its fullest side faces the front view.
+- **Result:** no overlaps in 16 test bouquets of 1 to 30 stems; about 2.3-2.6x the vase's height. Florists aim lower (1.5-2x), which these stem lengths can't reach at 105 mm.
+- **Lesson:** early versions scored better on the measures above and still looked ragged. Render before trusting the numbers.
+
+Sources: [University of Washington, arrangement height](https://depts.washington.edu/hortlib/pal/flower-arrangement-tips/); [Afloral, vase mouths and stem counts](https://www.afloral.com/blogs/home-styling/guide-to-vases-compotes-bowls); [CBC, vases for each arrangement](https://amp.cbc.ca/life/home/the-ideal-vase-for-every-type-of-floral-arrangement-1.6477322). Read as search summaries, not in full.
+
 ## 2. Height follows facing
 
 - **Top:** the flowers facing straight up are the tallest. Nothing tilted more than 45° stands level with them.

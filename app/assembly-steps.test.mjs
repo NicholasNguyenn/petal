@@ -31,10 +31,10 @@ const vase = check(kit.rows);
 assert.ok(vase.steps.length < kit.builds.length, `${vase.steps.length} steps for ${kit.builds.length} stems`);
 const into = vase.steps.find(s => s.kind === 'place');
 assert.ok(into.vase && into.parts.some(p => kit.rows[p.row].geometry.piece === 'vase'));
-// Stems of one kind share one list (the three roses), and one-piece lavenders skip the build.
+// Stems of one kind share one list (the three roses), and lavender builds on a jointed stem like the rest.
 const lists = vase.steps.filter(s => s.kind === 'stem'), species = s => s.variants.map(v => flowers[vase.groups[v.group].members[0]]?.species);
 assert.deepEqual(lists.filter(s => species(s).includes('rose')).map(species), [['rose', 'rose', 'rose']]);
-assert.ok(!lists.some(s => species(s).includes('lavender')) && vase.groups.some(g => g.one));
+assert.ok(lists.some(s => species(s).includes('lavender')));
 // A long list splits into even steps of at most perStep stems.
 assert.ok(check(kit.rows, kit.builds, { perStep: 2 }).steps.filter(s => s.kind === 'stem').every(s => s.variants.length <= 2));
 const bunch = check(kit.rows.filter(r => r.geometry.piece !== 'vase'));  // the hand-tied presentation prints no vase

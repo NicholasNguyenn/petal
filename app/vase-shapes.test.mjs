@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { VASE_SHAPES, designedShape, shapeVase } from './vase-shapes.js';
-import { VASE, FULL_VASE, WIDE_VASE, JAR_VASE } from './model.js';
+import { VASE, vaseFor, pinkRoses } from './model.js';
 import { roundedPresets } from './dome-presets.js';
 import { styledVase } from './builder-state.js';
 
 // Every shape fits around every shipped vase: same height, the neck and lip untouched, never inside the designed
 // outline (so solved stems still clear it), walls within 45° and at most 48 points (serve.py's vase limits).
 const radiusAt = (p, z) => { for (let i = 1; i < p.length; i++) { const [r1, z1] = p[i - 1], [r2, z2] = p[i]; if (z <= z2) return r1 + ((r2 - r1) * (z - z1)) / (z2 - z1); } return p.at(-1)[0]; };
-const vases = { VASE, FULL_VASE, WIDE_VASE, JAR_VASE, ...Object.fromEntries(Object.entries(roundedPresets).map(([k, s]) => [`crown ${k}`, s.vase])) };
+const vases = { VASE, ...Object.fromEntries([1, 6, 12, 18, 24, 30].map((n) => [`bowl ${n}`, vaseFor(pinkRoses(30).slice(0, n))])), ...Object.fromEntries(Object.entries(roundedPresets).map(([k, s]) => [`crown ${k}`, s.vase])) };
 for (const [name, v] of Object.entries(vases)) {
   const H = v.profile.at(-1)[1], neckFrom = v.profile.filter(([, z]) => z > 0.7 * H).sort((a, b) => a[0] - b[0] || a[1] - b[1])[0][1];
   for (const shape of VASE_SHAPES) {

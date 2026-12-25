@@ -59,18 +59,23 @@ const label = (species, n) => (n === 1 ? species : SPECIES[species].plural);
 export const HOLDER = { soil: -10, rim: 3, rimInner: 54.4, focal: 80, maxLean: 25, maxBend: 30, boss: 4, segment: 30, stemD: 8 };
 // Shared by the loose preview, settling constraints and exported vase. z=0 is the print bed.
 export const VASE = { profile: [[45, 0], [49, 8], [49, 25], [18, 92], [18, 105]], wall: 0.8, floor: 4, flutes: 24, fluteDepth: 0.03 };
-export const FULL_VASE = { ...VASE, profile: [[45, 0], [49, 8], [49, 25], [24, 92], [24, 105]] };
-// More than 18 roses need a wider neck still, so the stems fan wide enough to reach a bigger crown.
-export const WIDE_VASE = { ...VASE, profile: [[45, 0], [49, 8], [49, 25], [30, 92], [30, 105]] };
-// More than 24 roses stand in a wide-mouthed jar on the same base.
-export const JAR_VASE = { ...VASE, profile: [[45, 0], [49, 8], [49, 25], [36, 92], [36, 105]] };
 // The vase's ribs: shallow vertical flutes that only bulge outward (by up to depth × the radius), so the inside is
 // never smaller than the round profile every collision check uses. No flutes is a plain round vase.
 // Vase glazes (vase.color), kept apart from the flower colors.
 export const GLAZES = { cream: '#f7e6bd', porcelain: '#f3f1ec', sage: '#9db49a', slate: '#4e5f70', blush: '#e9c2c4' };
 export const vaseFlutes = (v) => ({ count: v.flutes || 0, depth: v.fluteDepth || 0 });
 export const fluted = (r, angle, { count, depth }) => r * (1 + (depth * (1 + Math.cos(count * angle))) / 2);
-export const vaseFor = (flowers) => !flowers.every((f) => f.species === 'rose') || flowers.length <= 12 ? VASE : flowers.length > 24 ? JAR_VASE : flowers.length > 18 ? WIDE_VASE : FULL_VASE;
+// How wide a head is, petal tip to petal tip, and the radius of the dome a bouquet's heads cover.
+export const headWide = (f) => 2 * Math.max(...headShapes(f).flatMap((c) => [c.a, c.b].map((p) => Math.hypot(p[0], p[1]) + c.r)));
+export const domeRadius = (flowers) => Math.sqrt(flowers.reduce((n, f) => n + (headWide(f) / 2) ** 2, 0) / (1.5 * (1 - Math.cos(80 * Math.PI / 180))));
+// The short vase: a round-bellied bowl on the same 105 mm height as VASE, whose mouth follows its dome in 4 mm
+// steps, so most single-flower edits keep the same vase. Straight stems need the wide mouth to fan out low.
+function bowl(mouth) {
+  const H = 105, belly = Math.max(42, mouth + 15), foot = belly - 8, ease = (t) => t * t * (3 - 2 * t), at = (r, z) => [Math.round(r * 100) / 100, Math.round(z * 100) / 100];
+  return { ...VASE, profile: [...[0, 1, 2, 3].map((k) => at(foot + 8 * Math.sin(k * Math.PI / 6), 0.38 * H * k / 3)),
+    ...[1, 2, 3, 4, 5, 6].map((k) => at(belly + (mouth - belly) * ease(k / 6), H * (0.38 + k / 12))), [mouth, H - 4], [mouth + 1.5, H]] };
+}
+export const vaseFor = (flowers) => flowers.length ? bowl(Math.min(72, Math.max(24, Math.round(0.11 * domeRadius(flowers)) * 4))) : VASE;
 // Loose stems keep the proven keyed joint in short collars, with a slimmer shaft between them.
 // The first 120 mm piece puts its upper collar above the neck, where it cannot choke the bundle.
 export const SLIM = { shaftD: 4.8, collarD: 8, socketH: 10, shoulder: 4, topH: 4, first: 120,

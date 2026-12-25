@@ -232,20 +232,21 @@ for (const text of ['two daisies and one tulip', EXAMPLE]) {
 
 console.log('ok model');
 
-// The larger rose preset adds six compact buds and selects the matching shared vase.
-const { pinkRoses, vaseFor, VASE, FULL_VASE } = await import('./model.js');
+// The larger rose preset adds six compact buds. The short vase is a bowl whose mouth grows with the bouquet.
+const { pinkRoses, vaseFor, VASE } = await import('./model.js');
 const dozenRoses = pinkRoses(), eighteenRoses = pinkRoses(18);
 assert.equal(eighteenRoses.length, 18);
 assert.equal(new Set(eighteenRoses.map((f) => f.id)).size, 18);
 assert.deepEqual(eighteenRoses.slice(0, 12).map(({id,...f}) => f), dozenRoses.map(({id,...f}) => f));
 assert.ok(eighteenRoses.slice(12).every((f) => f.stage === 'bud' && f.mm <= 45 && f.width === 0.75));
-assert.equal(vaseFor(dozenRoses), VASE);
-assert.equal(vaseFor(eighteenRoses), FULL_VASE);
-assert.equal(vaseFor(pinkRoses(24)), (await import('./model.js')).WIDE_VASE, 'more than 18 roses take the wide-neck vase');
-assert.equal(vaseFor(pinkRoses(30)), (await import('./model.js')).JAR_VASE, 'more than 24 roses take the wide-mouthed jar');
+const bowls = [1, 6, 12, 18, 24, 30].map((n) => vaseFor(pinkRoses(30).slice(0, n)));
+bowls.forEach((v, i) => {
+  assert.ok(!i || v.profile.at(-1)[0] >= bowls[i - 1].profile.at(-1)[0], 'more flowers never get a narrower mouth');
+  assert.equal(v.profile.at(-1)[1], VASE.profile.at(-1)[1]);
+  v.profile.forEach(([r, z], k) => { if (k) { const [r0, z0] = v.profile[k - 1]; assert.ok(z > z0 && Math.abs(r - r0) <= z - z0, 'walls stay within 45 degrees'); } });
+});
+assert.ok(bowls.at(-1).profile.at(-1)[0] > 1.5 * bowls[0].profile.at(-1)[0]);
 assert.deepEqual(pinkRoses(24).slice(0, 18).map(({ id, ...f }) => f), eighteenRoses.map(({ id, ...f }) => f));
-assert.equal(FULL_VASE.floor, VASE.floor);
-assert.equal(FULL_VASE.profile.at(-1)[1], VASE.profile.at(-1)[1]);
 
 // Three forms per stage: every stage of the pink-rose preset shows all three, each form really differs from the
 // classic and its shells keep the 48° print rule. (The printed-petal check above covers every form's petals.)

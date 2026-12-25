@@ -474,3 +474,12 @@ Settled in node:
 | lilac meadow (tall vase) | 1.5 s | 0.08 mm | 318–410 mm |
 
 In the opening bouquet the three spikes settle lower than the blooms (bases 172–202 mm, against 205–284 mm). Their tips end up at 232–262 mm, about where the old flat lavender's florets topped out. `lilac-meadow` was re-solved. `dome.test.mjs` now checks that lavender stands tall, and `gift.test.mjs` checks that a gift with lavender keeps the tall vase.
+
+## 2026-12-24: The short vase is a bowl sized to its bouquet
+
+- **Why:** mixed bouquets stood in a 34 mm neck, so straight stems lifted every flower well above the rim. The wide, low bowl was the option `docs/bouquet-style.md` listed as untried. Details and pictures are in its section 1c.
+- **Replaces** `VASE` for mixed bouquets, and `FULL_VASE`, `WIDE_VASE` and `JAR_VASE` for short rose sets. The tall vase is unchanged.
+- **Mouth in 4 mm steps**, so most single-flower edits keep the same vase and settle warm (0.5-0.9 s). An edit that changes the mouth settles from scratch.
+- **Gift links now carry leaf rings** and accept the wider lean. A loose gift made before this change opens its old stems in the new bowl.
+- **Also fixed:** a garbled degree sign in `settle.js` (since `7b48da4`) that made the assembly guide reject every head connector.
+- **Not tested:** a print, or tipping. A wide, light bowl needs dry ballast. `density.test.mjs` still fails on the tall rose crowns, as it did before.

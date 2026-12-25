@@ -11,7 +11,7 @@ function checkClear(id, flowers, layout) {
     ...layout.fillers.map(p => bodyOf({ kind: p.kind }, p)),
   ];
   for (const [i, body] of bodies.entries()) {
-    assert.ok(!vaseContact(body, layout.vase), `${id}: stem ${i + 1} touches vase`);
+    assert.ok(!(vaseContact(body, layout.vase)?.depth > 1e-6), `${id}: stem ${i + 1} touches vase`);
     for (let j = 0; j < i; j++) {
       assert.ok(overlap(body, bodies[j]) <= 1e-6, `${id}: stems ${i + 1} and ${j + 1} overlap`);
     }
