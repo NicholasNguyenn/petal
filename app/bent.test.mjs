@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {stemFrame,stemShapes,SLIM,KINK,connectorOffset,pinkRoses,LAYER,bodyOf,headShapes} from './model.js';
+import {stemFrame,stemShapes,leafPoint,SLIM,KINK,connectorOffset,pinkRoses,LAYER,bodyOf,headShapes} from './model.js';
 import {segDist} from './geometry.js';
 import {rememberLoose,looseKit} from './settle.js';
 const rad=a=>a*Math.PI/180;
@@ -16,7 +16,13 @@ for(const kink of [15,30])for(const length of [150,180,255,270]){
  for(let i=0;i<local.length;i++)for(const end of ['a','b']) { const q=local[i][end],want=[p.x+Math.cos(phi)*q[0]+Math.sin(phi)*q[2],p.y+q[1],p.z-Math.sin(phi)*q[0]+Math.cos(phi)*q[2]];assert.ok(Math.hypot(...want.map((v,j)=>v-carried[i][end][j]))<1e-8,'head collision frame is a rigid kink-plus-connector rotation'); }
  rememberLoose([f],{at:new Map([[f.id,p]]),fillers:[],collisions:[],residual:0});const kit=looseKit([f]),row=kit.rows.find(r=>r.part==='bend');assert.equal(row.geometry.angle,kink);assert.equal(row.qty,1);assert.equal(kit.rows.filter(r=>r.part==='stem').reduce((n,r)=>n+r.qty*r.geometry.length,0),length);assert.match(kit.builds[0].steps[1],/stem bend/);assert.match(kit.builds[0].steps[2],/slim stem/);
  p.collarLeaf=45;p.collarLeafZ=length+30;const E=W(o.x,0,length+30+LAYER+o.z);Object.assign(p,{x:E[0],y:E[1],z:E[2]});const leafy=stemShapes(p,false,'rose');assert.ok(Math.hypot(...E.map((v,i)=>v-leafy.end[i]))<1e-8);
- for(let i=0;i<48;i++)for(const z of [0,LAYER]){const a=i*Math.PI/24;for(const [x,y]of [[5.5*Math.cos(a),5.5*Math.sin(a)],[22+15*Math.cos(a),6.3*Math.sin(a)],[46+.6*Math.cos(a),.6*Math.sin(a)]]){const t=Math.PI/4,q=W(x*Math.cos(t)-y*Math.sin(t),x*Math.sin(t)+y*Math.cos(t),p.collarLeafZ+z);assert.ok(leafy.leaves.some(s=>segDist(q,q,s.a,s.b)<=s.r+1e-7),'upper leaf follows the bent frame');}}
+ for(let i=0;i<48;i++)for(const z of [0,LAYER]){
+  const a=i*Math.PI/24,t=Math.PI/4;
+  for(const [x,y,h] of [[5.5*Math.cos(a),5.5*Math.sin(a),z],...[-1,0,1].map(v=>leafPoint(null,i/47,v,z===0))]){
+   const q=W(x*Math.cos(t)-y*Math.sin(t),x*Math.sin(t)+y*Math.cos(t),p.collarLeafZ+h);
+   assert.ok(leafy.leaves.some(s=>segDist(q,q,s.a,s.b)<=s.r+1e-7),'upper leaf follows the bent frame');
+  }
+ }
 }
 console.log('ok bent stem frames, tube coverage and printable kit order');
 

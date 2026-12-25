@@ -2,7 +2,7 @@
 import { gardenMesh } from './garden-rose.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { readRequest, kit, builds, start, layout, arrange, design, collisions, bodyOf, headShapes, stemShapes, petalPoint, petalGrid, stemPieces, FILLER, HOLDER, SPECIES, EXAMPLE, SPRIG } from './model.js';
+import { readRequest, kit, builds, start, layout, arrange, design, collisions, bodyOf, headShapes, stemShapes, leafPoint, petalPoint, petalGrid, stemPieces, FILLER, HOLDER, SPECIES, EXAMPLE, SPRIG } from './model.js';
 
 // The printed baby's breath (scad/parts.scad) uses the same numbers as the preview and collisions, and no
 // floret comes within 4 mm of the axis, where neighbouring fins could touch.
@@ -116,6 +116,17 @@ for (const { species, stage, form, mm, width } of headCases) {
 // prints them) lies inside the stem's shapes, which reach at most 0.6 mm past the print.
 {
   const { SLIM, slimPieces } = await import('./model.js');
+  const up = { x: 0, y: 0, z: 1 };
+  for (const leaves of [SLIM.foliageLeaves, FILLER.foliage.leaves]) {
+    const p = { x: 0, y: 0, z: 120, socket: { x: 0, y: 0, z: 0 }, dir: up, head: up, out: { x: 1, y: 0, z: 0 },
+      loose: true, slim: true, length: 120, bend: 0, foliageLeaves: leaves };
+    const caps = bodyOf({ kind: 'foliage' }, p).shapes;
+    for (const l of leaves) for (let i = 0; i <= 24; i++) for (let j = -8; j <= 8; j++) for (const under of [true, false]) {
+      const [x,y,z] = leafPoint(l, i/24, j/8, under), a = l[3] * Math.PI / 180;
+      const q = [x*Math.cos(a) - y*Math.sin(a), x*Math.sin(a) + y*Math.cos(a), z + p.z];
+      assert.ok(caps.some(c => segGap(q, c) < 1e-7), 'both sides of the spray stay inside the collision shapes');
+    }
+  }
   for (const L of [150, 255, 270]) {
     const p = { x: 0, y: 0, z: L, socket: { x: 0, y: 0, z: 4 }, dir: { x: 0, y: 0, z: 1 }, out: { x: 1, y: 0, z: 0 }, head: { x: 0, y: 0, z: 1 }, loose: true, slim: true, length: L, bend: 0, lean: 0, azimuth: 0, peg: 0 };
     const sh = stemShapes(p, false, 'rose').shapes;

@@ -80,7 +80,7 @@ export const vaseFor = (flowers) => flowers.length ? bowl(Math.min(72, Math.max(
 // The first 120 mm piece puts its upper collar above the neck, where it cannot choke the bundle.
 export const SLIM = { shaftD: 4.8, collarD: 8, socketH: 10, shoulder: 4, topH: 4, first: 120,
   headAngle: 70, connectorRise: 15, printTop: 20, mouthZ: 5, inputTop: 12,
-  foliageHubH: 12, foliageLeaves: [[38, 10, 20, 0], [34, 9, 28, 120], [30, 8, 34, 240]] };
+  foliageHubH: 12, foliageLeaves: [[39, 16, 17, 0], [33, 14, 27, 106], [29, 12, 32, 237]] };
 export const connectorOffset = (angle = SLIM.headAngle) => ({ x: SLIM.connectorRise * Math.tan(angle * Math.PI / 360), z: SLIM.connectorRise });
 // After the first piece, the rest splits into as few pieces of at most 120 mm as it takes, in even 15 mm steps,
 // so none is shorter than its two joint collars allow (30 mm). A final 3 mm trim can shorten the last piece.
@@ -136,7 +136,7 @@ const SIZES = [1, 0.85, 1.12, 0.92, 1.2];  // default bloom sizes vary like buds
 export const FILLER = {
   sprig: { name: "Baby's breath", color: 'white' },  // a thin flat piece: see THIN
   foliage: { name: 'Foliage sprays', color: 'green', reach: 26, r: 16,
-    leaves: [[58, 16, 14, 0], [50, 14, 30, 120], [46, 13, 34, 240]] },
+    leaves: [[58, 21, 14, 0], [50, 19, 27, 106], [46, 17, 32, 237]] },
 };
 
 // A stem bends a little more than its peg leans, in 15° steps, so the bent pieces stay interchangeable.
@@ -629,6 +629,42 @@ export function stemPlan(p) {
   if(p.domeRoute){lower.forEach(stem);if(p.kink)bend();upper.forEach(stem);}else lower.forEach((length,i)=>{stem(length);if(i===0&&p.kink)bend();});
   return plan;
 }
+// u runs from the root to the tip, v across the fold. Same surfaces as leaf_pt in parts.scad.
+// A ring prints on its midrib with swept, rising margins. Spray leaves grow in horizontal slices.
+export function leafPoint(l, u, v, under) {
+  const arch = Math.sin(Math.PI * u);
+  if (!l) {
+    // Keep the first span flat under the angled connector's 5.66 mm keel.
+    const root = u <= 1 / 24, w = root ? 1.55 : 2 - 1.3 * u + 7.5 * arch, side = Math.abs(v);
+    const lift = 1.25 * w * Math.max(0, side - 0.625);
+    const top = root ? 2 : 2.35 + arch * (1.6 + 3.8 * v * v + 0.65 * v + 0.5 * Math.max(0, 1 - 5 * side));
+    return [4.2 + 42 * u, 3.2 * arch * u + w * v, under ? lift : top];
+  }
+  const [len, width, lean] = l, a = rad(lean), w = 1.8 - 1.1 * u + (width / 2 - 1.25) * arch;
+  const reach = len * Math.sin(a) * (u - 0.09 * arch);
+  return [1.4 + reach - w * (0.32 * v * v + 0.12 * v * (2 * u - 1)) + (under ? 1 : -1),
+    1.6 * arch + w * v, 7.5 + len * Math.cos(a) * u];
+}
+
+const ringCaps = [];
+for (let k = 0; k < 16; k++) {
+  const a = k * Math.PI / 8;
+  ringCaps.push(capsule([0, 0, 1], [4.8 * Math.cos(a), 4.8 * Math.sin(a), 1], 1.6));
+}
+for (const v of [-0.93, -0.48, 0, 0.48, 0.93]) {
+  const mid = (u) => mul(add(leafPoint(null, u, v, false), leafPoint(null, u, v, true)), 0.5);
+  for (let i = 0; i < 4; i++) ringCaps.push(capsule(mid(i / 4), mid((i + 1) / 4), 3.6));
+}
+function ringShapes(origin, x, z) {
+  const y = cross(z, x);
+  const at = ([a, b, c]) => add(origin, add(mul(x, a), add(mul(y, b), mul(z, c))));
+  return ringCaps.map((s) => capsule(at(s.a), at(s.b), s.r));
+}
+function collarShapes(T, z, angle) {
+  const a = rad(angle), o = T(0, 0, z);
+  return ringShapes(o, sub(T(Math.cos(a), Math.sin(a), z), o), sub(T(0, 0, z + 1), o));
+}
+
 function routedShapes(p,withLeaves) {
   const T=stemFrame(p),shapes=[],leaves=[],R=SLIM.collarD/2;
   const cap=(a,b,r)=>capsule(T(0,0,a),T(0,0,b),r),shoulder=(a,sign)=>cap(a-sign*.5,a-sign*2.5,3);
@@ -639,9 +675,8 @@ function routedShapes(p,withLeaves) {
       for(let j=0;j<4;j++)shapes.push(cap(q.start+KINK.straight+KINK.arc*j/4,q.start+KINK.straight+KINK.arc*(j+1)/4,R+delta));
     }
     if(q.piece==='leaf'&&withLeaves){
-      const a=rad(p.collarLeaf),at=r=>T(r*Math.cos(a),r*Math.sin(a),q.start+LAYER/2);
-      for(let j=0;j<32;j++){const b=rad(j*360/32);leaves.push(capsule(T(0,0,q.start+LAYER/2),T(4.5*Math.cos(b),4.5*Math.sin(b),q.start+LAYER/2),1.6));}
-      leaves.push(capsule(at(6),at(42),6.5));shapes.push(...leaves);
+      leaves.push(...collarShapes(T, q.start, p.collarLeaf));
+      shapes.push(...leaves);
     }
   }
   const end=p.length+kinkLength(p.kink)+(p.collarLeaf===undefined?0:LAYER);
@@ -660,12 +695,7 @@ export function stemShapes(p, leaves, kind, withLeaves = true) {
     if (K) shapes.push(capsule(W(0, 0, 4), W(0, 0, SLIM.first), SLIM.shaftD / 2), capsule(Wk(0, 0, SLIM.first + K), Wk(0, 0, p.length + K + lift), SLIM.shaftD / 2));
     else shapes.push(capsule(W(0, 0, 4), W(0, 0, p.length + lift), SLIM.shaftD / 2));
     if (lift && withLeaves) {
-      const a = rad(p.collarLeaf), at = (r) => Wk(r * Math.cos(a), r * Math.sin(a), (p.collarLeafZ ?? SLIM.first) + LAYER / 2);
-      for (let k = 0; k < 32; k++) {
-        const q = rad(k * 360 / 32);
-        leaves.push(capsule(Wk(0, 0, p.collarLeafZ + LAYER / 2), Wk(4.5 * Math.cos(q), 4.5 * Math.sin(q), p.collarLeafZ + LAYER / 2), 1.6));
-      }
-      leaves.push(capsule(at(6), at(42), 6.5));
+      leaves.push(...collarShapes(Wk, p.collarLeafZ ?? SLIM.first, p.collarLeaf));
       shapes.push(...leaves);
     }
     // Collars as scad slim_stem() prints them: an 8 mm socket collar (socketH) at each piece's foot and a topH one
@@ -734,17 +764,21 @@ export function stemShapes(p, leaves, kind, withLeaves = true) {
   // Leaf rings turn freely on their peg; p.leafTurn holds each leaf's angle (degrees) from the way the stem
   // leans (first) or from across it (second), chosen in arrange() to clear neighbours.
   const turn = (j, x, y) => { const a = rad((p.leafTurn || [0, 0])[j]); return add(mul(x, Math.cos(a)), mul(y, Math.sin(a))); };
-  const leafShapes = [], leaf = (o, d) => { const c = capsule(add(o, mul(d, 6)), add(o, mul(d, 42)), 6.5); leafShapes.push(c); if (withLeaves) shapes.push(c); };
+  const leafShapes = [], leaf = (o, d, axis) => {
+    const caps = ringShapes(o, d, axis);
+    leafShapes.push(...caps);
+    if (withLeaves) shapes.push(...caps);
+  };
   let z = HOLDER.boss + S;
   shapes.push(capsule(W(0, 0, 0), W(0, 0, z), R));
-  if (leaves) { leaf(W(0, 0, z + 1), turn(0, out, across)); z += LAYER; }  // the first leaf ring: outward unless turned
+  if (leaves) { leaf(W(0, 0, z), turn(0, out, across), dir); z += LAYER; }  // the first leaf ring: outward unless turned
   shapes.push(capsule(W(0, 0, z), W(0, 0, z + 10), R));
   const r = b ? 20 / b : 0, arc = (k) => (b ? W(r - r * Math.cos((b * k) / 3), 0, z + 10 + r * Math.sin((b * k) / 3)) : W(0, 0, z + 10 + (20 * k) / 3));
   for (let k = 0; k < 3; k++) shapes.push(capsule(arc(k), arc(k + 1), R));
   const t = add(mul(out, Math.sin(b)), mul(dir, Math.cos(b)));
   let e = arc(3);
   const hx = add(mul(out, Math.cos(b)), mul(dir, -Math.sin(b)));  // square to the stem above the bend
-  if (leafRings(p.segments, leaves) > 1) { leaf(add(e, mul(t, 1)), turn(1, across, mul(hx, -1))); e = add(e, mul(t, LAYER)); }  // the second: sideways unless turned
+  if (leafRings(p.segments, leaves) > 1) { leaf(e, turn(1, across, mul(hx, -1)), t); e = add(e, mul(t, LAYER)); }  // the second: sideways unless turned
   const up = (p.segments - 2) * S;
   if (up) shapes.push(capsule(e, add(e, mul(t, up)), R));
   return { shapes, leaves: leafShapes, end: add(e, mul(t, up)) };
@@ -774,10 +808,25 @@ export function sprigFlorets(p) {
 }
 
 // A foliage spray's hub and leaves in its head frame (garden.js buildFiller draws the same).
-const foliageShapes = (leaves = FILLER.foliage.leaves, hub = 10) => [capsule([0, 0, 0], [0, 0, hub], 4.5), ...leaves.map(([len, width, lean, az]) => {
-  const d = [Math.sin(rad(lean)) * Math.cos(rad(az)), Math.sin(rad(lean)) * Math.sin(rad(az)), Math.cos(rad(lean))];
-  return capsule(add([0, 0, 6], mul(d, 5)), add([0, 0, 6], mul(d, 0.95 * len)), 0.45 * width);
-})];
+function foliageShapes(leaves, hub) {
+  const caps = [capsule([0, 0, 0], [0, 0, hub], 4)];
+  for (const l of leaves) {
+    const a = rad(l[3]), c = Math.cos(a), s = Math.sin(a);
+    for (const v of [-0.55, 0.55]) {
+      const at = (u) => {
+        const [x, y, z] = leafPoint(l, u, v, false);
+        return [(x + 1) * c - y * s, (x + 1) * s + y * c, z];
+      };
+      let prev = at(0);
+      for (let i = 1; i <= 4; i++) {
+        const next = at(i / 4);
+        caps.push(capsule(prev, next, l[1] / 4 + 1));
+        prev = next;
+      }
+    }
+  }
+  return caps;
+}
 
 // Everything one stem carries, as a body: a flower (with its head) or a filler ({ kind }).
 export function bodyOf(item, p, withLeaves = true) {

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { start, readRequest, pinkRoses, VASE, HOLDER, SLIM, bodyOf, headShapes, design, stemShapes, connectorOffset, connectorPoint, LAYER, vaseFor, slimPieces } from './model.js';
+import { start, readRequest, pinkRoses, VASE, HOLDER, SLIM, bodyOf, headShapes, design, stemShapes, leafPoint, connectorOffset, connectorPoint, LAYER, vaseFor, slimPieces } from './model.js';
 import { segDist } from './geometry.js';
 import { domeMetrics, crownCoverage } from './silhouette.js';
 import { settle, rememberLoose, looseKit, innerRadius, vaseContact, crown, domeNormal, WARM_STEPS } from './settle.js';
@@ -73,17 +73,20 @@ for (const p of leafy) {
   const f = roses.find((f) => rosePose.at.get(f.id) === p), end = stemShapes(p, true, f.species).end;
   assert.ok(Math.hypot(end[0] - p.x, end[1] - p.y, end[2] - p.z) < 1e-8, 'leaf ring lift matches assembled head position');
   assert.ok(p.collarLeafZ >= SLIM.first && p.collarLeafZ <= p.length);
-  // Sample the printed ring disk and the hull's widest ellipse, including its top and bottom.
+  // Sample the printed ring disk and the cupped blade, including its top and bottom.
   const leaf = stemShapes(p, true, f.species).leaves, d = p.dir, x = p.out, y = { x: d.y*x.z-d.z*x.y, y: d.z*x.x-d.x*x.z, z: d.x*x.y-d.y*x.x };
   const a = p.collarLeaf * Math.PI / 180;
+  const check = ([xx, yy, z]) => {
+    const u=xx*Math.cos(a)-yy*Math.sin(a), v=xx*Math.sin(a)+yy*Math.cos(a), h=p.collarLeafZ+z;
+    const q=[p.socket.x+x.x*u+y.x*v+d.x*h,p.socket.y+x.y*u+y.y*v+d.y*h,p.socket.z+x.z*u+y.z*v+d.z*h];
+    assert.ok(leaf.some((s) => segDist(q,q,s.a,s.b) <= s.r+1e-8), 'leaf collision shapes contain printed silhouette');
+  };
   for (let k = 0; k < 96; k++) for (const z of [0, LAYER]) {
     const t = k * Math.PI / 48;
-    for (const [xx, yy] of [[5.5*Math.cos(t), 5.5*Math.sin(t)], [22+15*Math.cos(t), 6.3*Math.sin(t)], [46+0.6*Math.cos(t),0.6*Math.sin(t)]]) {
-      const u=xx*Math.cos(a)-yy*Math.sin(a), v=xx*Math.sin(a)+yy*Math.cos(a), h=p.collarLeafZ+z;
-      const q=[p.socket.x+x.x*u+y.x*v+d.x*h,p.socket.y+x.y*u+y.y*v+d.y*h,p.socket.z+x.z*u+y.z*v+d.z*h];
-      assert.ok(leaf.some((s) => segDist(q,q,s.a,s.b) <= s.r+1e-8), 'leaf collision shapes contain printed silhouette');
-    }
+    check([5.5*Math.cos(t), 5.5*Math.sin(t), z]);
   }
+  for (let i = 0; i <= 24; i++) for (let j = -8; j <= 8; j++) for (const under of [true, false])
+    check(leafPoint(null, i / 24, j / 8, under));
 }
 rememberLoose(roses, rosePose);
 const roseKit = looseKit(roses);

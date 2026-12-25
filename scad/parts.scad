@@ -87,18 +87,22 @@ function petal_pt(p, u, v, under, floor) = len(p) > 12 ? rose_pt(p, u, v, under)
 ) is_undef(floor) ? [x, v * w, under ? z - t : z] : [x, v * w, under ? floor : floor + thick + cup * v * v * w + curl * len * u * u];
 
 module petal(p, floor) {
-  nu = len(p) > 12 ? 16 : 26; nv = len(p) > 12 ? 24 : 12;
+  rose = len(p) > 12;
+  blade(rose ? 16 : 26, rose ? 24 : 12, function(u,v,b) petal_pt(p,u,v,b,floor), rose);
+}
+
+module blade(nu, nv, point, triangles = true) {
   n = (nu + 1) * (nv + 1);
   id = function(i, j, b = 0) i * (nv + 1) + j + b * n;
   polyhedron(
-    [for (b = [0, 1], i = [0 : nu], j = [0 : nv]) petal_pt(p, i / nu, j / nv * 2 - 1, b == 1, floor)],
+    [for (b = [0, 1], i = [0 : nu], j = [0 : nv]) point(i / nu, j / nv * 2 - 1, b == 1)],
     [for (face = concat(
       [for (i = [0 : nu - 1], j = [0 : nv - 1]) [id(i, j), id(i, j + 1), id(i + 1, j + 1), id(i + 1, j)]],
       [for (i = [0 : nu - 1], j = [0 : nv - 1]) [id(i, j, 1), id(i + 1, j, 1), id(i + 1, j + 1, 1), id(i, j + 1, 1)]],
       [for (i = [0 : nu - 1]) [id(i, 0), id(i + 1, 0), id(i + 1, 0, 1), id(i, 0, 1)]],
       [for (i = [0 : nu - 1]) [id(i, nv), id(i, nv, 1), id(i + 1, nv, 1), id(i + 1, nv)]],
       [for (j = [0 : nv - 1]) [id(0, j), id(0, j, 1), id(0, j + 1, 1), id(0, j + 1)]],
-      [for (j = [0 : nv - 1]) [id(nu, j), id(nu, j + 1), id(nu, j + 1, 1), id(nu, j, 1)]])) each (len(p) > 12 ? [[face[0],face[1],face[2]], [face[0],face[2],face[3]]] : [face])]);
+      [for (j = [0 : nv - 1]) [id(nu, j), id(nu, j + 1), id(nu, j + 1, 1), id(nu, j, 1)]])) each (triangles ? [[face[0],face[1],face[2]], [face[0],face[2],face[3]]] : [face])]);
 }
 
 // Placed as garden.js bloom() places them.
@@ -245,37 +249,36 @@ module bend() {
   translate([r - r * cos(BEND), 0, 10 + r * sin(BEND)]) rotate([0, BEND, 0]) translate([0, 0, -0.01]) peg();
 }
 
-// Leaf on a ring that drops over a stem peg and is clamped by the next piece.
+// Matches model.js leafPoint. The ring rests on the bed along the midrib. Its margins
+// rise 1.25 mm per mm of run, with a higher lip on one side and the tip swept down.
+function leaf_pt(l, u, v, under) = let(arch = sin(180 * u))
+  is_undef(l) ? let(
+    root = u <= 1/24, w = root ? 1.55 : 2 - 1.3*u + 7.5*arch, side = abs(v),
+    lift = 1.25*w*max(0, side - 0.625),
+    top = root ? LAYER : 2.35 + arch*(1.6 + 3.8*v*v + 0.65*v + 0.5*max(0, 1 - 5*side))
+  ) [4.2 + 42*u, 3.2*arch*u + w*v, under ? lift : top] : let(
+    w = 1.8 - 1.1*u + (l[1]/2 - 1.25)*arch,
+    reach = l[0]*sin(l[2])*(u - 0.09*arch)
+  ) [1.4 + reach - w*(0.32*v*v + 0.12*v*(2*u-1)) + (under ? 1 : -1),
+     1.6*arch + w*v, 7.5 + l[0]*cos(l[2])*u];
+
 module leaf() {
   difference() {
     union() {
       slab(LAYER) circle(d = 11);
-      slab(LAYER) hull() {
-        translate([4, 0]) circle(d = 4);
-        translate([22, 0]) scale([1, 0.42]) circle(d = 30);
-        translate([46, 0]) circle(d = 1.2);
-      }
+      blade(24, 16, function(u,v,b) leaf_pt(undef,u,v,b));
     }
     slide_hole();
-    translate([10, -0.4, LAYER - 0.5]) cube([30, 0.8, 1]);
   }
 }
 
-// ---- fillers: they fill the gaps between blooms (app/model.js FILLER) ----
-LEAVES = [];  // foliage: [length, width, lean, azimuth] per leaf
-
-// Long, pointed leaves standing on a hub, each facing out and leaning back at most 40°.
+LEAVES = [];  // [length, width, lean, azimuth] per leaf
 FOLIAGE_HUB = 12;
 module foliage(hub = 10, roof = false) {
   difference() {
     union() {
       cylinder(d = STEM_D, h = hub);
-      for (l = LEAVES) translate([0, 0, 6]) rotate(l[3]) rotate([0, l[2], 0]) rotate([90, 0, 90])
-        linear_extrude(1.8, center = true) hull() {
-          circle(d = l[1] * 0.35);
-          translate([0, l[0] * 0.4]) circle(d = l[1]);
-          translate([0, l[0]]) circle(d = 1);
-        }
+      for (l = LEAVES) rotate(l[3]) blade(24, 16, function(u,v,b) leaf_pt(l,u,v,b));
     }
     rib_hole();
     if (roof) translate([0, 0, HOLE_DEPTH - 0.01]) cylinder(d1 = HOLE_D, d2 = 0, h = HOLE_D / 2 + 0.01);

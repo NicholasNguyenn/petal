@@ -190,6 +190,11 @@ def test_slim_parts():
     for angle in (45, 70):
         _, st, warnings = serve.build_piece({"piece": "head_connector", "angle": angle})
         assert st["closed"] and st["bodies"] == 1 and st["min"][2] == 0 and not warnings, (angle, st, warnings)
+    for geo in ({"piece": "leaf"}, {"piece": "slim_foliage", "hub": 12, "leaves": [[39, 16, 17, 0], [33, 14, 27, 106], [29, 12, 32, 237]]}):
+        _, st, warnings = serve.build_piece(geo)
+        assert st["closed"] and st["bodies"] == 1 and st["min"][2] == 0 and not warnings, (st, warnings)
+    raises(serve.defines, {"piece": "foliage", "leaves": [[30, 18, 30, 0]]}, match="width")
+    raises(serve.defines, {"piece": "slim_stem", "length": 30, "dimensions": {"shaftD": 4.6}}, match="shaftD")
     _, st, warnings = serve.build_piece({"piece": "slim_foliage", "hub": 12, "leaves": [[38, 10, 20, 0], [34, 9, 28, 120], [30, 8, 34, 240]]})
     assert st["closed"] and st["bodies"] == 1 and st["min"][2] == 0 and not warnings, (st, warnings)
     for kind in ("thin_lavender", "thin_sprig"):

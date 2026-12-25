@@ -6,7 +6,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { COLORS, SPECIES, HOLDER, VASE, vaseFor, SLIM, LAYER, FILLER, THIN, SPRIG, LAVENDER, lavenderFlorets, DAISY_CENTER, KINK, arrange, design, centerSize, petalPoint, petalCup, petalGrid, stemPieces, slimPieces, connectorPoint, connectorOffset, stemPlan, vaseFlutes, fluted, GLAZES } from './model.js';
+import { COLORS, SPECIES, HOLDER, VASE, vaseFor, SLIM, LAYER, FILLER, THIN, SPRIG, LAVENDER, lavenderFlorets, DAISY_CENTER, KINK, arrange, design, centerSize, petalPoint, petalCup, petalGrid, leafPoint, stemPieces, slimPieces, connectorPoint, connectorOffset, stemPlan, vaseFlutes, fluted, GLAZES } from './model.js';
 
 import { landing, stemTiming, pieceTiming } from './assembly.js';
 import { swayState, swayPivot, stepSway, turnFor, bumpCrowns } from './sway.js';
@@ -19,7 +19,7 @@ const cap = (t) => t[0].toUpperCase() + t.slice(1);
 const TAU = Math.PI * 2, deg = (d) => (d * Math.PI) / 180;
 const FLOOR = -63;
 const STILL = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const GREEN = '#245b3d', LEAF = '#246c46', SOIL = '#17352a';
+const GREEN = '#466647', LEAF = '#608252', SOIL = '#17352a';
 
 const mix = (hex, to, t) => `#${new THREE.Color(hex).lerp(new THREE.Color(to), t).getHexString()}`;
 
@@ -63,9 +63,9 @@ const geos = new Map();
 function petalGeo(p, floor) {
   const k = JSON.stringify([p,floor]);
   if (geos.has(k)) return geos.get(k);
-  const [nu, nv] = petalGrid(p), pos = [], idx = [];
+  const [nu, nv] = p.leaf ? [24, 16] : petalGrid(p), pos = [], idx = [];
   for (const under of [false, true]) for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) {
-    const u=i/nu,v=j/nv*2-1,point=petalPoint(p,u,v,under);
+    const u=i/nu,v=j/nv*2-1,point=p.leaf ? leafPoint(p.spray,u,v,under) : petalPoint(p,u,v,under);
     if(floor!==undefined)point[2]=under?floor:floor+p.thick+petalCup(p,u)*v*v*petalPoint(p,u,1)[1]+p.curl*p.len*u*u;
     pos.push(...point);
   }
@@ -191,23 +191,16 @@ function bloom(f) {
 
 const stemGeo = new THREE.CylinderGeometry(HOLDER.stemD / 2, HOLDER.stemD / 2, HOLDER.segment - 0.6, 20).rotateX(Math.PI / 2).translate(0, 0, HOLDER.segment / 2);
 const bossGeo = new THREE.CylinderGeometry(HOLDER.stemD / 2, HOLDER.stemD / 2, HOLDER.boss, 20).rotateX(Math.PI / 2).translate(0, 0, HOLDER.boss / 2);
-const leafGeo = petalGeo({ len: 44, width: 15, cup: 0.12, pointed: true, thick: LAYER });
-
-// The existing flat leaf's SCAD hull and 2 mm ring, drawn in the same XY print plane.
-function jointLeafGeo() {
-  const points = [];
-  for (const [x, rx, ry] of [[4, 2, 2], [22, 15, 6.3], [46, 0.6, 0.6]])
-    for (let k = 0; k < 48; k++) points.push([x + rx * Math.cos(k * TAU / 48), ry * Math.sin(k * TAU / 48)]);
-  points.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  const cross = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-  const half = (ps) => { const h = []; for (const p of ps) { while (h.length > 1 && cross(h.at(-2), h.at(-1), p) <= 0) h.pop(); h.push(p); } return h.slice(0, -1); };
-  const shape = new THREE.Shape(half(points).concat(half([...points].reverse())).map(([x, y]) => new THREE.Vector2(x, y)));
-  return new THREE.ExtrudeGeometry(shape, { depth: LAYER, bevelEnabled: false });
-}
-const jointBlade = jointLeafGeo();
+const jointBlade = petalGeo({ leaf: true });
 const jointRingShape = new THREE.Shape().absarc(0, 0, 5.5, 0, TAU, false);
 jointRingShape.holes.push(new THREE.Path().absarc(0, 0, 2.7, 0, TAU, true));
 const jointRing = new THREE.ExtrudeGeometry(jointRingShape, { depth: LAYER, bevelEnabled: false });
+
+function leafRing() {
+  const ring = new THREE.Group();
+  for (const geo of [jointBlade, jointRing]) ring.add(shadow(new THREE.Mesh(geo, plastic(LEAF))));
+  return ring;
+}
 
 // Matches head_connector() in scad/parts.scad: an upright column plus a round tube along the incoming stem axis
 // (raised 1.4 mm over the socket roof, 45-degree keel below) that ends in a ball where the two axes meet. Both
@@ -262,8 +255,8 @@ function buildStem(at, leaves, index) {
           const geo=new THREE.LatheGeometry(profile.map(([r,h])=>new THREE.Vector2(r,h)),24).rotateX(Math.PI/2),m=shadow(new THREE.Mesh(geo,plastic(GREEN,.5)));
           m.position.z=piece.start-base;m.userData.disposable=true;parent.add(printed(m,{name:shafts++?'Stem extension':'Bottom stem',detail:`${Math.round(len)} mm, green`}));
         } else if(piece.piece === 'leaf') {
-          const leaf=new THREE.Group();leaf.position.z=piece.start-base;leaf.rotation.z=deg(at.collarLeaf);
-          for(const geo of [jointBlade,jointRing])leaf.add(shadow(new THREE.Mesh(geo,plastic(LEAF))));parent.add(printed(leaf,{name:'Leaf ring',detail:'clips round the stem, green'}));
+          const leaf=leafRing();leaf.position.z=piece.start-base;leaf.rotation.z=deg(at.collarLeaf);
+          parent.add(printed(leaf,{name:'Leaf ring',detail:'clips round the stem, green'}));
         } else if(piece.piece === 'bend') {
           const k=deg(piece.angle),rr=KINK.arc/k;
           const arc=new THREE.CatmullRomCurve3(Array.from({length:13},(_,j)=>{const a=k*j/12;return new THREE.Vector3(rr*(1-Math.cos(a)),0,piece.start-base+KINK.straight+rr*Math.sin(a));}));
@@ -297,8 +290,8 @@ function buildStem(at, leaves, index) {
   segment(stem, s);
   s += HOLDER.segment;
   if (leaves) {
-    const leaf = shadow(new THREE.Mesh(leafGeo, plastic(index % 2 ? LEAF : '#327f53')));
-    leaf.position.z = s + LAYER;
+    const leaf = leafRing();
+    leaf.position.z = s;
     leaf.rotation.z = deg((at.leafTurn || [0, 0])[0]);  // as model.js chose it
     stem.add(leaf);
     s += LAYER;
@@ -315,8 +308,7 @@ function buildStem(at, leaves, index) {
   upper.rotation.y = bend;
   let u = 0;
   if (leaves && at.segments >= 4) {  // the second leaf ring, just above the bend
-    const leaf = shadow(new THREE.Mesh(leafGeo, plastic(index % 2 ? '#327f53' : LEAF)));
-    leaf.position.z = LAYER;
+    const leaf = leafRing();
     leaf.rotation.z = Math.PI / 2 + deg((at.leafTurn || [0, 0])[1]);
     upper.add(leaf);
     u = LAYER;
@@ -398,18 +390,14 @@ function buildFiller(p, index) {
   const top = new THREE.Group();
   top.position.set(p.x, p.y, p.z);
   top.quaternion.copy(turn);
-  if (p.slim) {
-    const hub = shadow(new THREE.Mesh(new THREE.CylinderGeometry(4, 4, SLIM.foliageHubH, 20).rotateX(Math.PI / 2).translate(0, 0, SLIM.foliageHubH / 2), plastic(GREEN)));
-    hub.userData.disposable = true; top.add(hub);
-  }
-  for (const [len, width, lean, az] of p.foliageLeaves || (p.slim ? SLIM.foliageLeaves : FILLER.foliage.leaves)) {
-    const leaf = new THREE.Group();
-    leaf.position.z = 6;
-    leaf.rotation.set(0, 0, deg(az));
-    const blade = shadow(new THREE.Mesh(petalGeo({ len, width, cup: 0.15, pointed: true, thick: 1.8 }), plastic(index % 2 ? LEAF : '#327f53')));
-    blade.rotation.y = -deg(90 - lean);
-    leaf.add(blade);
-    top.add(leaf);
+  const h = p.slim ? SLIM.foliageHubH : 10;
+  const hub = shadow(new THREE.Mesh(new THREE.CylinderGeometry(4, 4, h, 24).rotateX(Math.PI / 2).translate(0, 0, h / 2), plastic(LEAF)));
+  hub.userData.disposable = true;
+  top.add(hub);
+  for (const spray of p.foliageLeaves || (p.slim ? SLIM.foliageLeaves : FILLER.foliage.leaves)) {
+    const blade = shadow(new THREE.Mesh(petalGeo({ leaf: true, spray }), plastic(LEAF)));
+    blade.rotation.z = deg(spray[3]);
+    top.add(blade);
   }
   g.add(printed(top));
   return g;

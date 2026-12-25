@@ -161,7 +161,10 @@ def defines(geo):
     if piece in ("thin_lavender", "thin_sprig"):  # flat flowers: their length and curve
         return {"part": piece, "THIN_LEN": num(geo, "length", 60, 300 if geo.get("loose") is True else 240), "THIN_BEND": num(geo, "bend", 0, 35), "LOOSE": geo.get("loose") is True}
     if piece in ("foliage", "slim_foliage"):
-        return {"part": piece, "LEAVES": rows(geo.get("leaves"), 5, [(20, 70), (4, 24), (0, 40), (-720, 720)]),
+        leaves = rows(geo.get("leaves"), 5, [(20, 70), (4, 24), (0, 34), (-720, 720)])
+        if any(width > length * 0.45 for length, width, _, _ in leaves):
+            raise Rejected("foliage width must stay within 45% of its length for the rising edges to print")
+        return {"part": piece, "LEAVES": leaves,
                 **({"FOLIAGE_HUB": num(geo, "hub", 12, 14)} if piece == "slim_foliage" else {})}
     if piece == "bend":
         return {"part": "bend", "BEND": num(geo, "angle", 5, 30)}
@@ -169,7 +172,7 @@ def defines(geo):
         values = {"part": piece, "STEM_LEN": num(geo, "length", 30, 120), "SOLID_BASE": geo.get("solid") is True}
         if piece == "slim_stem":
             dims = geo.get("dimensions") or {"shaftD": 4.8, "collarD": 8, "socketH": 10, "shoulder": 4, "topH": 4}
-            values.update({"SLIM_D": num(dims, "shaftD", 4.4, 5.6), "STEM_D": num(dims, "collarD", 8, 8.4),
+            values.update({"SLIM_D": num(dims, "shaftD", 4.8, 5.6), "STEM_D": num(dims, "collarD", 8, 8.4),
                            "SLIM_SOCKET": num(dims, "socketH", 10, 14), "SLIM_SHOULDER": num(dims, "shoulder", 2, 6), "SLIM_TOP": num(dims, "topH", 3, 6)})
             if values["SLIM_SOCKET"] + 2 * values["SLIM_SHOULDER"] + values["SLIM_TOP"] >= values["STEM_LEN"]:
                 raise Rejected("slim stem is too short for its joint collars")
