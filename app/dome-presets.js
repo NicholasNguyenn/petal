@@ -1260,7 +1260,27 @@ export const roundedPresets = {
         "y": 33.56768590352281,
         "sx": -3.904600693304393e-17,
         "sy": -0.2125565616700221,
-        "kind": "foliage"
+        "kind": "foliage",
+        "foliageLeaves": [
+          [
+            39,
+            16,
+            17,
+            20
+          ],
+          [
+            33,
+            14,
+            27,
+            126
+          ],
+          [
+            29,
+            12,
+            32,
+            257
+          ]
+        ]
       },
       {
         "thin": false,
@@ -2140,7 +2160,27 @@ export const roundedPresets = {
         "y": -24.103594214783545,
         "sx": 0.2027896775405011,
         "sy": 0.20277376094930727,
-        "kind": "foliage"
+        "kind": "foliage",
+        "foliageLeaves": [
+          [
+            33,
+            14,
+            17,
+            120
+          ],
+          [
+            28,
+            12,
+            27,
+            226
+          ],
+          [
+            25,
+            10,
+            32,
+            357
+          ]
+        ]
       },
       {
         "thin": false,
@@ -2156,7 +2196,27 @@ export const roundedPresets = {
         "y": 5.2183283451115265,
         "sx": -0.19707901216267415,
         "sy": -0.0796250894754062,
-        "kind": "foliage"
+        "kind": "foliage",
+        "foliageLeaves": [
+          [
+            39,
+            16,
+            17,
+            220
+          ],
+          [
+            33,
+            14,
+            27,
+            326
+          ],
+          [
+            29,
+            12,
+            32,
+            97
+          ]
+        ]
       }
     ]
   },
@@ -2596,7 +2656,7 @@ export const roundedPresets = {
           -0.26079316832426913
         ],
         "collarLeafZ": 270,
-        "collarLeaf": 345
+        "collarLeaf": 355
       },
       {
         "thin": false,
@@ -3998,8 +4058,8 @@ export const roundedPresets = {
         "y": -38.31909300642,
         "sx": -0.319080850382113,
         "sy": 0.061320632086694415,
-        "collarLeafZ": 120,
-        "collarLeaf": 315
+        "collarLeafZ": 312.625,
+        "collarLeaf": 60
       },
       {
         "thin": false,
@@ -4057,8 +4117,8 @@ export const roundedPresets = {
         "y": 21.38146112277473,
         "sx": 0,
         "sy": 0,
-        "collarLeafZ": 120,
-        "collarLeaf": 30
+        "collarLeafZ": 270,
+        "collarLeaf": 240
       },
       {
         "thin": false,
@@ -4211,8 +4271,8 @@ export const roundedPresets = {
         "y": -21.289149431098846,
         "sx": -0.08715424386852909,
         "sy": -0.1102536348359993,
-        "collarLeafZ": 120,
-        "collarLeaf": 75
+        "collarLeafZ": 330.017,
+        "collarLeaf": 70
       },
       {
         "thin": false,
@@ -4231,8 +4291,8 @@ export const roundedPresets = {
         "y": -37.886564674555096,
         "sx": -0.00456875842265838,
         "sy": -0.03930185339894828,
-        "collarLeafZ": 120,
-        "collarLeaf": 90
+        "collarLeafZ": 355.347,
+        "collarLeaf": 110
       },
       {
         "thin": false,

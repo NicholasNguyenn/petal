@@ -71,8 +71,8 @@ export const domeRadius = (flowers) => Math.sqrt(flowers.reduce((n, f) => n + (h
 // The short vase: a round-bellied bowl on the same 105 mm height as VASE, whose mouth follows its dome in 4 mm
 // steps, so most single-flower edits keep the same vase. Straight stems need the wide mouth to fan out low.
 function bowl(mouth) {
-  const H = 105, belly = Math.max(42, mouth + 15), foot = belly - 8, ease = (t) => t * t * (3 - 2 * t), at = (r, z) => [Math.round(r * 100) / 100, Math.round(z * 100) / 100];
-  return { ...VASE, profile: [...[0, 1, 2, 3].map((k) => at(foot + 8 * Math.sin(k * Math.PI / 6), 0.38 * H * k / 3)),
+  const H = 105, belly = Math.max(37, mouth + 11), foot = belly - 12, ease = (t) => t * t * (3 - 2 * t), at = (r, z) => [Math.round(r * 100) / 100, Math.round(z * 100) / 100];
+  return { ...VASE, profile: [...[0, 1, 2, 3].map((k) => at(foot + 12 * Math.sin(k * Math.PI / 6), 0.38 * H * k / 3)),
     ...[1, 2, 3, 4, 5, 6].map((k) => at(belly + (mouth - belly) * ease(k / 6), H * (0.38 + k / 12))), [mouth, H - 4], [mouth + 1.5, H]] };
 }
 export const vaseFor = (flowers) => flowers.length ? bowl(Math.min(72, Math.max(24, Math.round(0.11 * domeRadius(flowers)) * 4))) : VASE;
