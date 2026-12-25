@@ -19,7 +19,7 @@ const cap = (t) => t[0].toUpperCase() + t.slice(1);
 const TAU = Math.PI * 2, deg = (d) => (d * Math.PI) / 180;
 const FLOOR = -63;
 const STILL = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const GREEN = '#466647', LEAF = '#608252', SOIL = '#17352a';
+const GREEN = '#58794d', LEAF = '#608252', SOIL = '#17352a';
 
 const mix = (hex, to, t) => `#${new THREE.Color(hex).lerp(new THREE.Color(to), t).getHexString()}`;
 

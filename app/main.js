@@ -494,7 +494,7 @@ for(const [id,count] of [['pink-roses',12],['full-roses',18],['wide-roses',24],[
 // Ready-made bouquets open instantly: their solved layout goes into the preview cache before drawing.
 // Each card shows a picture of the bouquet, rendered once in idle time and kept on this device (colour dots
 // stand in until then). Bump THUMBS when flowers are drawn differently.
-const THUMBS = 'petal:ready-thumbs:v2';   // v2: matte printed vase
+const THUMBS = 'petal:ready-thumbs:v3';   // v3: softer roses, cupped leaves, tighter bowls
 const thumbs = (() => { try { return JSON.parse(deviceStore?.getItem(THUMBS)) || {}; } catch { return {}; } })();
 const showThumb = (b, url) => { const img = document.createElement('img'); img.alt = ''; img.src = url; b.querySelector('.ready-thumb').replaceChildren(img); };
 function renderThumbs() {

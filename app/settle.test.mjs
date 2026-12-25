@@ -54,7 +54,7 @@ for (const [name, flowers, done] of [['12 roses', roses, rosePose], ['18 roses',
   assert.ok(pose.residual < 0.1, `${name}: residual ${pose.residual}`);
   assert.deepEqual(pose.vase, vaseFor(flowers));
   assert.ok(shape.lowest - rim > -30 && shape.lowest - rim < 40, `${name}: the lowest blooms rest near the rim (${shape.lowest - rim})`);
-  assert.ok(shape.aspect > 1.1 && shape.aspect < 2.1, `${name}: wider than tall (${shape.aspect})`);
+  assert.ok(shape.aspect > 1 && shape.aspect < 2.1, `${name}: wider than tall, tulip and lavender tips included (${shape.aspect})`);
   assert.ok(shape.fill < 0.92 && cover > 0.7, `${name}: a full dome (fill ${shape.fill}, cover ${cover})`);
   for (const p of [...pose.at.values(), ...pose.fillers]) for (let z = pose.vase.floor + 4; z <= rim; z += 0.5) {
     const h = (z - p.socket.z) / p.dir.z, r = p.thin ? 2.3 : SLIM.shaftD / 2;
@@ -62,6 +62,7 @@ for (const [name, flowers, done] of [['12 roses', roses, rosePose], ['18 roses',
   }
   console.log(`ok ${name} in the bowl (${pose.residual.toFixed(3)} mm, ${pose.fillers.length} fillers, fill ${shape.fill.toFixed(2)}, cover ${(cover * 100).toFixed(0)}%)`);
 }
+{ const few = start('3 roses, 2 tulips and 1 daisy'), best = settle(few), first = settle(few, { seed: 0 }); assert.ok(best.residual <= 0.05 && best.look >= first.look, 'the best-looking of the tries is kept'); }
 const d = connectorOffset().x, mouth = connectorPoint([-d, 0, SLIM.mouthZ]), top = connectorPoint([0, 0, SLIM.printTop]);
 assert.ok(Math.hypot(...mouth) < 1e-12);
 assert.ok(Math.hypot(top[0] - d, top[1], top[2] - SLIM.connectorRise) < 1e-12, 'print and assembled connector frames agree');

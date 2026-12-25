@@ -6,10 +6,12 @@ import { READY_MADE } from './ready-made.js';
 import { settle } from './settle.js';
 import { layouts as saved } from './ready-made-layouts.js';
 
+// Picked by eye from pictures of each bouquet's best-scoring arrangements (settle.js look) over 24 seeds, 12 for the crown.
+const SEEDS = { 'pink-crown': 0, 'red-dozen': 2, 'peach-cream': 19, 'garden-mix': 17, 'lilac-meadow': 5 };
 const only = process.argv.slice(2), layouts = only.length ? { ...saved } : {};
 for (const pick of READY_MADE) {
   if (only.length && !only.includes(pick.id)) continue;
-  const flowers = pick.make(), started = Date.now(), result = settle(flowers, { polish: true }), id = pick.rounded ? `${pick.id}:short` : pick.id;
+  const flowers = pick.make(), started = Date.now(), result = settle(flowers, { polish: true, seed: SEEDS[pick.id] ?? 0 }), id = pick.rounded ? `${pick.id}:short` : pick.id;
   layouts[id] = { flowers, result: { ...result, at: [...result.at] } };
   console.log(`${id}: ${flowers.length} flowers in ${((Date.now() - started) / 1000).toFixed(1)} s`);
 }
