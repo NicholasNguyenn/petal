@@ -107,6 +107,8 @@ one flower and test the joint fit with the fit coupon in Tools.
 
 ### 8. Into the app
 
+`flowers/fit/soften_roses.py` calms the roses' ruffles to match the other flowers. It leaves sockets and thin walls alone.
+
 `python -I flowers/fit/pack_app.py` (with `PETAL_MESH_LIB` set as for the fit scripts) turns each fitted part
 into `app/garden-<part>.js`, in the same format as the roses, with the CC BY 4.0 header. For each part it:
 

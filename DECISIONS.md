@@ -483,3 +483,10 @@ In the opening bouquet the three spikes settle lower than the blooms (bases 172â
 - **Gift links now carry leaf rings** and accept the wider lean. A loose gift made before this change opens its old stems in the new bowl.
 - **Also fixed:** a garbled degree sign in `settle.js` (since `7b48da4`) that made the assembly guide reject every head connector.
 - **Not tested:** a print, or tipping. A wide, light bowl needs dry ballast. `density.test.mjs` still fails on the tall rose crowns, as it did before.
+
+## 2026-12-24: A short bouquet is settled several ways and the best-looking one kept
+
+- **What:** 2 to 8 tries in parallel workers, each scored on its front view (`look` in `settle.js`).
+- **Why:** no single arrangement rule suited every mix, and parallel tries cost about the time of one.
+- **Ready-made bouquets are still chosen by eye** among the top scores, because the score alone has picked ragged ones.
+- **Unchanged:** when an added flower needs a bigger vase, the whole bouquet rearranges.

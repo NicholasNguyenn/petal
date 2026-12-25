@@ -81,6 +81,20 @@ User feedback: the short vase looked especially bad. Any mixed bouquet, whatever
 - **Result:** no overlaps in 16 test bouquets of 1 to 30 stems; about 2.3-2.6x the vase's height. Florists aim lower (1.5-2x), which these stem lengths can't reach at 105 mm.
 - **Lesson:** early versions scored better on the measures above and still looked ragged. Render before trusting the numbers.
 
+### Natural and full (same day, second pass)
+
+![Before above, after below](screenshots/short-vase-natural.png)
+
+- **Gather:** after the flowers settle, heads are drawn in toward the mouth by small moves that touch nothing (`gather`), so blooms close up over the bare stems.
+- **Uneven on purpose:** spots spiral with varied heights, a mid-size rose takes the top instead of a bud, and faces turn toward one focal side. When tulips are under half the bouquet, one drops down among the wider blooms.
+- **Greenery:** leaf rings are cupped and spray blades folded. Foliage sprays stand straight, with no elbow. Baby's breath tucks 35 mm under the nearest heads.
+- **Softer roses:** ruffles are calmed to match the smoother tulips and daisies (`flowers/fit/soften_roses.py`).
+- **Picture score:** `look` scores the front view; 0 is perfect. It costs bare stems, a ragged outline, lopsided weight, loners, hidden heads, flower backs, and the biggest bloom dead centre.
+- **Best of several:** each bouquet of 3 or more flowers is settled 2 to 8 ways side by side (`triesFor`) and the best score kept. In desktop Chrome with 8 cores: 0.7 s for 6 stems, 1.3 s for 18, 3.9 s for 40.
+- **Ready-mades are picked by eye** from the top scores (`SEEDS` in `solve-ready-made.mjs`). The score narrows the choice; it doesn't make it.
+- **Still weak:** the code-made dahlia is stiffer than the sculpted flowers, stem joints read a little like bamboo, and small bouquets still show some stem.
+- **Not checked:** a slice, a print, or tipping. A wide, light bowl probably needs weight in the bottom.
+
 Sources: [University of Washington, arrangement height](https://depts.washington.edu/hortlib/pal/flower-arrangement-tips/); [Afloral, vase mouths and stem counts](https://www.afloral.com/blogs/home-styling/guide-to-vases-compotes-bowls); [CBC, vases for each arrangement](https://amp.cbc.ca/life/home/the-ideal-vase-for-every-type-of-floral-arrangement-1.6477322). Read as search summaries, not in full.
 
 ## 2. Height follows facing

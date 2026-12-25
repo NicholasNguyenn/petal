@@ -261,6 +261,9 @@ function packSpots(heads, seed = 0) {
   const last = order.length-1, mid = last >> 1;
   // A bud on top reads as a lollipop: a half-open rose from the middle of the order takes the crown.
   if (low && last >= 4 && order[0].item.species === 'rose') { [order[0], order[mid]] = [order[mid], order[0]]; [area[0], area[mid]] = [area[mid], area[0]]; }
+  // Tulips are slim, so they all sort to the top: one drops down among the wider blooms.
+  const cups = order.flatMap((s, k) => (s.item.species === 'tulip' ? [k] : []));
+  if (low && cups.length >= 2 && cups.length < order.length / 2) { const k = cups.at(-1), j = mid + 1; [order[k], order[j]] = [order[j], order[k]]; [area[k], area[j]] = [area[j], area[k]]; }
   if (low && last >= 4) {
     const pair = last - (heads.length < 10 ? 2 : heads.length < 20 ? 3 : 5);
     [order[last-1],order[pair]]=[order[pair],order[last-1]];
@@ -276,7 +279,7 @@ function packSpots(heads, seed = 0) {
     s.kink = t > rad(KINK_RING + 15) ? KINK_ANGLE : t > rad(KINK_RING) ? KINK_ANGLE / 2 : 0;
     // Straight stems through the neck fan out at most 24°, so a round ball low enough to hide the stems is
     // out of reach at its rim: heights follow the dome's own top-to-rim curve instead.
-    s.spot = [...mul(s.normal, R - 0.35 * wideOf(s)).slice(0, 2), s.top - (s.top - (low ? LOW.rim : 160) - s.lift) * (1 - Math.cos(t)) / cap + (low ? 8 * Math.sin(k * 2.1 + seed) : 0)];
+    s.spot = [...mul(s.normal, R - 0.35 * wideOf(s)).slice(0, 2), s.top - (s.top - (low ? LOW.rim : 160) - s.lift) * (1 - Math.cos(t)) / cap + (low ? (s.item.species === 'tulip' ? 18 : 8) * Math.sin(k * 2.1 + seed) : 0)];
     const tN = rad(low ? 16 : 20), q0 = mul(s.spot, (low ? 1.22 : 0.85) * (s.vase.profile.at(-1)[0] - s.vase.wall) / R), q = [q0[0] * Math.cos(tN) - q0[1] * Math.sin(tN), q0[0] * Math.sin(tN) + q0[1] * Math.cos(tN)], rim = s.vase.profile.at(-1)[1], slope = (z) => (s.spot[z] - q[z]) / (s.spot[2] - rim);
     s.sx = slope(0); s.sy = slope(1); s.x = q[0] - s.sx * (rim - VASE.floor); s.y = q[1] - s.sy * (rim - VASE.floor);
     if(low) {
@@ -383,7 +386,7 @@ export const WARM_STEPS = 60;
 const wasLoose = (previous, f) => { const p = previous?.at?.get(f.id); return p && p.loose && !p.kink && !p.domeRoute ? p : null; };
 export const startsWarm = (flowers, previous, vase = vaseFor(flowers)) => Boolean(previous && flowers.some((f) => wasLoose(previous, f)) && JSON.stringify(previous.vase) === JSON.stringify(vase));
 // How many ways a bowl is settled, and which of two results to keep: one without overlaps, then the better look.
-export const triesFor = (flowers) => (flowers.length < 3 ? 1 : flowers.length > 24 ? 2 : 4);
+export const triesFor = (flowers) => (flowers.length < 3 ? 1 : flowers.length > 24 ? 2 : flowers.length > 14 ? 4 : flowers.length > 8 ? 6 : 8);
 export const better = (a, b) => (((b.residual <= 0.05) - (a.residual <= 0.05) || b.look - a.look) > 0 ? b : a);
 
 // onProgress(fraction, phase) reports along the way (the app's blooming loader): seed, settle, fill, finish.
@@ -870,7 +873,7 @@ function look(stems, az) {
     }
     ragged += Math.abs(edge - lip - (top - lip) * Math.sqrt(Math.max(0, 1 - (x / wide) ** 2))); columns++;
   }
-  let cost = 2 * bare / (cells || 1) + 1.5 * ragged / columns / (top - lip) + Math.abs(discs.reduce((n, d) => n + d.area * d.x, 0)) / total / mouth;
+  let cost = 3 * bare / (cells || 1) + 1.5 * ragged / columns / (top - lip) + Math.abs(discs.reduce((n, d) => n + d.area * d.x, 0)) / total / mouth;
   const big = discs.reduce((a, b) => (b.area > a.area ? b : a));
   if (discs.length > 5) cost += 0.25 * Math.exp(-((big.x / 14) ** 2)) + 0.6 * Math.max(0, 0.75 - big.f);
   for (const d of discs) {
