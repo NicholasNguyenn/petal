@@ -29,6 +29,10 @@ export function posy(heads) {
       }
     }
   }
+  // Turn the bunch so its fullest side faces front (-y): the low heads there hide the stems.
+  const front = a => spots.reduce((sum, [x, y, z], i) => { const out = Math.hypot(x, y), toward = (x * Math.sin(a) - y * Math.cos(a)) / (out || 1); return z < .75 && toward > .3 ? sum + heads[i].r * toward * (1.2 - z) : sum; }, 0);
+  let face = 0; for (let a = 0; a < TAU; a += TAU / 72) if (front(a) > front(face) + 1e-9) face = a;
+  spots.forEach((s, i) => { const c = Math.cos(-face), d = Math.sin(-face); spots[i] = [s[0] * c - s[1] * d, s[0] * d + s[1] * c, s[2]]; });
   const angles = spots.map(s => Math.acos(clamp(s[2], -1, 1))), far = Math.max(.3, ...angles), rise = Math.max(radius * 1.12, 100);
   const places = spots.map((s, i) => {
     const turn = Math.atan2(s[1], s[0]), tilt = angles[i] * .95 + .05 * Math.sin(i * 5.1), dir = [Math.sin(tilt) * Math.cos(turn), Math.sin(tilt) * Math.sin(turn), Math.cos(tilt)];
@@ -41,7 +45,7 @@ export function posy(heads) {
 // The widest gaps between the heads, for greenery: `count` places on the same dome, largest gap first.
 export function gaps({ radius, rise, spots, widest }, sizes, count) {
   const taken = spots.map((s, i) => ({ s, r: sizes[i] / radius })), out = [];
-  const edge = widest + 14 / radius, open = Array.from({ length: 500 }, (_, i) => { const t = Math.acos(1 - (1 - Math.cos(edge)) * (i + .5) / 500), a = i * 2.39996; return { t, a, s: [Math.sin(t) * Math.cos(a), Math.sin(t) * Math.sin(a), Math.cos(t)] }; });
+  const edge = Math.max(.25, widest - 16 / radius), open = Array.from({ length: 500 }, (_, i) => { const t = Math.acos(1 - (1 - Math.cos(edge)) * (i + .5) / 500), a = i * 2.39996; return { t, a, s: [Math.sin(t) * Math.cos(a), Math.sin(t) * Math.sin(a), Math.cos(t)] }; });
   while (out.length < count) {
     let best = null, room = -Infinity;
     for (const c of open) { let near = Infinity; for (const { s, r } of taken) near = Math.min(near, Math.hypot(s[0] - c.s[0], s[1] - c.s[1], s[2] - c.s[2]) - r); if (near > room) { room = near; best = c; } }
@@ -49,4 +53,18 @@ export function gaps({ radius, rise, spots, widest }, sizes, count) {
     out.push({ x: best.s[0] * radius, y: best.s[1] * radius, z: rise + best.s[2] * radius * FLAT, dir: best.s, turn: best.a, reach: best.t / edge });
   }
   return out;
+}
+// Where wrapping paper stops: a straight cone from the tie, tucked under the outermost heads so they spill over it.
+// `points` are [radius, height] samples of the heads. Returns the paper's {height, rim} (its top edge and radius there).
+export function tuck(points, waist, waistR, spill = .84) {
+  const widest = Math.max(...points.map(p => p[0]));
+  const low = Math.min(...points.map(p => p[1]));
+  let best = { height: low - 4, rim: waistR + .12 * (low - 4 - waist) };   // a flower or two: a narrow cone up to the blooms
+  for (let slope = .12; slope < 2.5; slope += .02) {
+    const height = Math.min(...points.map(([r, y]) => r > waistR + slope * (y - waist) ? y : Infinity));
+    if (!Number.isFinite(height)) break;
+    best = { height, rim: waistR + slope * (height - waist) };
+    if (best.rim >= widest * spill) break;
+  }
+  return best;
 }

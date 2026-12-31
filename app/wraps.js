@@ -1,7 +1,7 @@
 export const WRAPS = Object.freeze({
-  kraft: {label:'Kraft',paper:'#b88b5d',inside:'#d4b48b',edge:'#87603e',ribbon:'#f4e5c4'},
-  cream: {label:'Cream',paper:'#eee3cc',inside:'#faf1dc',edge:'#c7b79c',ribbon:'#c5a08c'},
-  newspaper: {label:'Newspaper',paper:'#e6dfcb',inside:'#f3ecdc',edge:'#a29c8b',ribbon:'#d4bc95'},
+  kraft: {label:'Kraft',paper:'#d6ae7b',inside:'#dfc49c',edge:'#87603e',ribbon:'#f4e5c4',tissue:'#fdf7ec'},
+  cream: {label:'Cream',paper:'#f7ecd6',inside:'#faf1dc',edge:'#c7b79c',ribbon:'#c5a08c',tissue:'#f3dcd6'},
+  newspaper: {label:'Newspaper',paper:'#e6dfcb',inside:'#f3ecdc',edge:'#a29c8b',ribbon:'#d4bc95',tissue:'#fdf7ec'},
 });
 export const normalizeWrap = value => Object.hasOwn(WRAPS,value) ? value : 'kraft';
 export function wrapPreview(value) {

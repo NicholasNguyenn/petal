@@ -527,3 +527,13 @@ In the opening bouquet the three spikes settle lower than the blooms (bases 172â
 - **Now:** `posy.js` ties the flowers as a florist would: heads packed over a dome, each facing outward, colours spread evenly, stems curving to one tie, leaves and baby's breath in the gaps. Every flower moves as one rigid piece, so none can warp. The paper widens only as far as the widest flowers.
 - **The trade:** the recipient no longer sees the sender's exact vase positions, only the same flowers. This replaces "Gift links carry the arrangement" (2026-12-02). Links no longer hold stem positions, and older links still open. The gift worker, `packLayout` and `unpackLayout` are gone.
 - **Speed:** flowers of a kind share one mesh, with an indexed surface and a plainer material. Shaders compile in the background, and every flower reaches the graphics card before the parcel lands. On the development laptop the 450 ms freeze is gone, 30 roses and a 34-stem mix hold 60 fps, and that mix is ready in 4.5 s instead of 20 s because nothing is settled.
+
+## 2026-12-31: Gift paper that folds like paper
+
+![The smooth bowl, and folded paper](docs/screenshots/gift-paper.png)
+
+The wrap read as clay. Three faults, worst first, fixed in this order:
+
+1. **Shape.** It was a bowl that climbed past the lowest flowers. Paper bends only one way, so it is now a straight cone from the tie. `posy.js tuck()` ends it under the outermost heads, which spill over it. This replaces the clearance envelope (`paper-clearance.js`, removed), which pushed the paper out around every flower.
+2. **Folds.** The surface is flat facets between creases: pleats from the tie, short gathers just above it, and light crumpling. All sheets share one fold map, so stacked sheets never cut through each other. Edges are cut straight and rise to pointed corners.
+3. **Material.** Fibres, lit cut edges, shade in the creases and beside the overlap, and a tissue lining. Newsprint has real words at their true size.

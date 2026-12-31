@@ -1,12 +1,11 @@
 import * as THREE from 'three';
 import { createElasticOrbit } from './elastic.js';
 import { createGiftWrap } from './gift-wrap.js';
-import { paperEnvelope } from './paper-clearance.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildHead, oakTexture } from './garden.js';
 import { COLORS } from './model.js';
-import { posy, gaps, mixed } from './posy.js';
+import { posy, gaps, mixed, tuck } from './posy.js';
 import { shorten } from './gift-data.js';
 import { arrival, unwrap, bloom, petalFall, tease, smooth, ARRIVAL, OPENING } from './gift-timeline.js';
 
@@ -80,6 +79,7 @@ function headShape(f) {
   return { shape, low: min.z, h: max.z, wide, r: Math.max(...wide) };
 }
 
+const TURN = Math.PI * 2;
 const TABLE = -48;   // the tabletop's height; the gift stands on it
 export function createGiftScene(stage, gift, { control, onPhase, onReady, onNote }) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -174,7 +174,7 @@ export function createGiftScene(stage, gift, { control, onPhase, onReady, onNote
   async function attachBouquet(given) {
     const flowers = mixed(given, f => f.species + f.color), kinds = new Map();
     for (const f of flowers) if (!kinds.has(headKind(f))) kinds.set(headKind(f), headShape(f));
-    const heads = flowers.map(f => kinds.get(headKind(f))), bunch = posy(heads.map(({ r, h }) => ({ r: r * .9, h }))), { radius, rise, places } = bunch;
+    const heads = flowers.map(f => kinds.get(headKind(f))), bunch = posy(heads.map(({ r, h }) => ({ r: r * .9, h }))), { places } = bunch;
     const petal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .62, envMapIntensity: .75 });
     const green = new THREE.MeshStandardMaterial({ color: '#6b8f58', roughness: .6, envMapIntensity: .6, side: THREE.DoubleSide });
     const up = new THREE.Vector3(0, 0, 1), vec = d => new THREE.Vector3(...d), one = new THREE.Vector3(1, 1, 1);
@@ -197,14 +197,21 @@ export function createGiftScene(stage, gift, { control, onPhase, onReady, onNote
     batch(leafShape(), green, open.map((p, i) => ({ p, home: new THREE.Matrix4().compose(vec([p.x, p.y, p.z]).addScaledVector(vec(p.dir), -46), spun(p.dir, p.turn + Math.sin(i * 7) * .8), one.clone().multiplyScalar(56 + 8 * Math.sin(i * 3))) })));
     if (sprays) batch(sprayShape(), petal, open.filter(p => p.reach < .9).slice(0, sprays).map((p, i) => ({ p, home: new THREE.Matrix4().compose(vec([p.x, p.y, p.z]).addScaledVector(vec(p.dir), -30), spun(p.dir, i), one) })));
     const crown = Math.max(...places.map((p, i) => p.z + p.dir[2] * heads[i].h)), across = 2 * Math.max(...places.map((p, i) => Math.hypot(p.x, p.y) + heads[i].r));
-    const waist = 25, scale = Math.min(1.1, 212 / crown, 225 / across), top = waist + crown * scale, wrapHeight = waist + scale * (rise + radius * .47);
+    const waist = 25, scale = Math.min(1.1, 212 / crown, 225 / across), top = waist + crown * scale, waistR = Math.max(9, Math.min(15, across * scale * .062));
     model.scale.setScalar(scale); model.position.y = waist;
-    // The paper follows the heads, each measured as a stack of rings; their soft edges rest against it.
-    const rings = [], point = new THREE.Vector3();
-    places.forEach((p, i) => { const { low, h, wide } = heads[i], turn = spun(p.dir, 0), at = (k, j) => { point.set(.88 * wide[k] * Math.cos(j * Math.PI / 6), .88 * wide[k] * Math.sin(j * Math.PI / 6), low + (h - low) * (k + .5) / wide.length).applyQuaternion(turn); rings.push((p.x + point.x) * scale, waist + (p.z + point.z) * scale, -(p.y + point.y) * scale); };
-      for (let k = 1; k < wide.length; k++) for (let j = 0; j < 12; j++) { at(k - 1, j); at(k, j); at(k, j + 1); } });
-    const clearance = paperEnvelope(rings, wrapHeight * 1.5, 1, 2);
-    wrapper = createGiftWrap(gift.wrap, { radius: Math.max(16, Math.min(66, across * scale * .31)), height: wrapHeight, waist, closedHeight: Math.max(130, top * .97), clearance, reach: across * scale * .56, tag: giftTag(gift.to.trim()) });
+    const outline = [], point = new THREE.Vector3();
+    places.forEach((p, i) => { const { low, h, wide } = heads[i], turn = spun(p.dir, 0);
+      wide.forEach((r, k) => { for (let j = 0; j < 12; j++) { point.set(r * .9 * Math.cos(j * Math.PI / 6), r * .9 * Math.sin(j * Math.PI / 6), low + (h - low) * (k + .5) / wide.length).applyQuaternion(turn); outline.push([Math.hypot(p.x + point.x, p.y + point.y) * scale, waist + (p.z + point.z) * scale]); } }); });
+    const { height, rim } = tuck(outline, waist, waistR);
+    const facing = d => { const z = vec(d), y = new THREE.Vector3(-d[1], d[0], 0).normalize(); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(y.clone().negate().cross(z), y.negate(), z)); };   // the leaf arches in toward the middle
+    // Leaves stand just inside the paper, so where the heads leave a gap you see green and not bare stems.
+    const inner = Math.min(18, 4 + flowers.length);
+    if (flowers.length > 3) batch(leafShape(), green, Array.from({ length: inner }, (_, i) => {
+      const a = i * TURN / inner + .3 * Math.sin(i * 5), low = .42, out = (rim * low * .5) / scale, z = (height - waist) * low / scale, tip = [rim * (.68 + .05 * Math.sin(i * 3)) / scale, (height - waist) * (1.12 + .08 * Math.sin(i * 7)) / scale], run = tip[0] - out, climb = tip[1] - z, long = Math.hypot(run, climb), dir = [run / long * Math.cos(a), run / long * Math.sin(a), climb / long];
+      const p = { x: out * Math.cos(a), y: out * Math.sin(a), z, reach: .8 };
+      return { p, home: new THREE.Matrix4().compose(vec([p.x, p.y, p.z]), facing(dir), new THREE.Vector3(long * .7, Math.min(long * .75, .6 * rim / scale), long * (1 + .12 * Math.sin(i * 11)))) };
+    }));
+    wrapper = createGiftWrap(gift.wrap, { radius: Math.max(16, Math.min(66, across * scale * .31)), height, rim, waist, waistR, closedHeight: Math.max(130, top * .97), reach: across * scale * .56, tag: giftTag(gift.to.trim()) });
     parcel.add(wrapper);
     // A few petals in the bouquet's own colours, shaken loose as the paper opens.
     const shape = petalShape(), petalled = flowers.filter(f => f.species !== 'lavender');

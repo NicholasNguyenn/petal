@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { posy, gaps, mixed } from './posy.js';
+import { posy, gaps, mixed, tuck } from './posy.js';
 assert.equal(gaps(posy([{ r: 20, h: 28 }]), [20], 5).length, 5);
 for (const n of [1, 2, 3, 7, 12, 30, 48]) {
   const heads = Array.from({ length: n }, (_, i) => ({ r: [25, 20, 16][i % 3], h: 28 })), { radius, places } = posy(heads);
@@ -15,3 +15,6 @@ for (const n of [1, 2, 3, 7, 12, 30, 48]) {
 }
 assert.deepEqual(mixed(['a', 'a', 'a', 'a', 'b', 'b'], x => x), ['a', 'b', 'a', 'a', 'b', 'a']);
 console.log('ok posy: even, touching, outward-facing heads');
+const sampled = [[30, 90], [60, 100], [100, 120], [90, 140], [40, 180]], paper = tuck(sampled, 25, 12);
+for (const [r, y] of sampled) if (y < paper.height) assert.ok(r <= 12 + (paper.rim - 12) * (y - 25) / (paper.height - 25) + 1e-9, 'no flower pokes through the paper');
+assert.ok(paper.height <= 120 && paper.rim >= 80, 'the paper ends under the widest flowers'); assert.ok(tuck([[20, 100]], 25, 12).height === 96, 'one flower: up to its base');
