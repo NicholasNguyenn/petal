@@ -20,9 +20,11 @@ function paperMap(style) {
 // parcel gathered under its ribbon and the wide flare it passes through while it falls open.
 // The open wrap is one clean cone from the tied waist, just wide enough to miss every flower on the way up.
 export function wrapCone({radius,height,waist,waistR,clearance}) {
-  const rise=y=>Math.pow(Math.max(0,(y-waist)/(height-waist)),.72);
+  // It widens only as far up as the widest flowers, then stands straight against them.
+  let full=height;for(let y=waist+(height-waist)*.5,most=0;y<=height*1.2;y+=2)if(clearance(y)>most+.5){most=clearance(y);full=y;}
+  const rise=y=>1-Math.pow(1-Math.max(0,Math.min(1,(y-waist)/(full-waist))),1.6);
   let rim=radius;
-  for(let y=waist+(height-waist)*.2;y<=height*1.45;y+=2)rim=Math.max(rim,waistR+(clearance(y)-waistR)/rise(y));
+  for(let y=waist+(height-waist)*.2;y<=height*1.2;y+=2)rim=Math.max(rim,waistR+(clearance(y)-waistR)/rise(y));
   return y=>waistR+(rim-waistR)*rise(y);
 }
 const parcelBody = radius => Math.max(38,Math.min(60,radius));
@@ -39,9 +41,9 @@ function sheet({radius,height,waist,waistR,closedHeight,clearance,reach,cone},{s
       const upper=THREE.MathUtils.smoothstep(k,.05,.9),fold=.09*Math.sin(2*a+.6)+.035*Math.sin(5*a+phase*3);
       const free=Math.pow(Math.abs(2*u-1),6),edge=Math.pow(k,8);
       // Separate diagonal cuts make a real lap at the front, rather than a circular rim.
-      const top=height*(back?1+.42*Math.pow(Math.sin(Math.PI*u),.8):THREE.MathUtils.lerp(topLeft,topRight,u)+.05*Math.sin(Math.PI*u)+.03*Math.sin(a*7+phase*3)+.018*Math.sin(a*13+phase));
+      const top=height*(back?1+.2*Math.pow(Math.sin(Math.PI*u),.8):THREE.MathUtils.lerp(topLeft,topRight,u)+.05*Math.sin(Math.PI*u)+.03*Math.sin(a*7+phase*3)+.018*Math.sin(a*13+phase));
       const y=waist+(top-waist)*k-height*.05*edge*(.65+.35*Math.sin(a+phase));
-      const r=cone(y)*(1+(.3*(fold+.09)+.05*free*k+.07*edge)*upper);
+      const r=cone(y)*(1+(.2*(fold+.09)+.04*free*k+.05*edge)*upper);
       put(shapes.open,Math.max(r,clearance(y))+radius*upper*.035*(1+Math.sin(a*11+phase))+layer,y);
       const p=parcel.getPoint(k),pinch=THREE.MathUtils.smoothstep(p.x,.45,.84),ruff=THREE.MathUtils.smoothstep(p.x,.86,1);
       put(shapes.closed,p.y*(1+.05*Math.sin(2*a+.6)*(1-pinch)+(.13*pinch+.12*ruff)*Math.sin(a*11+phase))+layer*(1-.5*pinch),waist+(closedHeight-waist)*p.x+3*ruff*Math.sin(a*7+phase*2));

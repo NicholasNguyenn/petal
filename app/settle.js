@@ -837,21 +837,6 @@ function trimLengths(stems) {
   }
 }
 
-// A loose layout as a gift link carries it, so the card shows the sender's arrangement without settling again:
-// each stem's pose in a few rounded numbers ([x, y, sx, sy, length, connector turn] plus, for a turned head,
-// the way it faces, plus the turn and height of its leaf ring), flowers in the bouquet's order, then fillers with their kind. About 1 KB in a link.
-// unpackLayout rebuilds the placements with poseStem; rounding moves a head by well under 0.01 mm.
-const round = (v, k) => Math.round(v * k) / k;
-const packStem = (p) => { const s = resume(p); return [round(s.x, 1e3), round(s.y, 1e3), round(s.sx, 1e5), round(s.sy, 1e5), s.length, s.angle, ...(s.aim || []).map((v) => round(v, 1e5)), ...(p.collarLeaf === undefined ? [] : [p.collarLeaf, p.collarLeafZ])]; };
-export const packLayout = (flowers, { at, fillers = [] }) => ({ s: flowers.map((f) => packStem(at.get(f.id))), f: fillers.map((p) => [p.kind, ...packStem(p)]) });
-export function unpackLayout(flowers, { s, f }, vase = vaseFor(flowers)) {
-  const pose = (item, index, [x, y, sx, sy, length, angle, ...rest]) => {
-    const thin = item.kind === 'sprig', aim = rest.length >= 3 ? rest.slice(0, 3) : [], [collarLeaf, collarLeafZ] = rest.slice(aim.length);
-    return placement({ item, index, vase, thin, r: thin ? 2.3 : SLIM.shaftD / 2, x, y, sx, sy, length, angle, ...(aim.length && { aim }), ...(collarLeaf !== undefined && { collarLeaf, collarLeafZ }) });
-  };
-  return { at: new Map(flowers.map((fl, i) => [fl.id, pose(fl, i, s[i])])), fillers: f.map(([kind, ...q], i) => pose({ kind }, flowers.length + i, q)), vase };
-}
-
 // Shared constraints let the routed-dome packer use the same printed-body checks as the loose baseline.
 export { placement as poseStem, contain as containStem, world as stemWorld, contact as deepestContact, addFillers as fitFillers };
 

@@ -1,12 +1,9 @@
 import { naturalRoses } from './model.js';
 import { decodeGift, normalizeGift } from './gift-data.js';
-import { unpackLayout } from './settle.js';
-import { tallVase } from './dome.js';
 const $ = id => document.getElementById(id);
-let controller = null, gift = null, worker = null, ready = false, phase = 'loading', queuedSkip = false, focusOnArrival = false;
+let controller = null, gift = null, ready = false, phase = 'loading', queuedSkip = false, focusOnArrival = false;
 const portable=window.PETAL_GIFT;
 const preview = !portable && new URLSearchParams(location.search).has('preview');
-let workerUrl=null,loadTimer=null;
 $('edit-card').hidden = !preview;
 let audio = null, enabledSound = false;
 async function setSound(on) {
@@ -55,7 +52,7 @@ function setPhase(next) {
   if (next === 'open') { showNote(); $('gift-status').textContent = gift.message.trim() ? 'Unwrapped. Flowers and a note.' : 'Unwrapped. Your flowers.'; }
 }
 function fallback(error, invalid = false) {
-  clearTimeout(loadTimer);worker?.terminate(); worker = null;if(workerUrl)URL.revokeObjectURL(workerUrl); controller?.stop(); phase = 'fallback';
+  controller?.stop(); phase = 'fallback';
   $('open-card').hidden = true; $('skip').hidden = true;
   if (invalid || !gift) {
     document.body.dataset.phase = 'error'; $('gift-error').hidden = false;
@@ -136,22 +133,7 @@ async function init() {
       control: $('open-card'), onPhase: setPhase, onNote: showNote,
       onReady: () => { ready = true; $('open-card').disabled = phase !== 'waiting'; if (queuedSkip) controller.open(true); },
     });
-    // A gift file, or a link that carries the sender's arrangement, shows exactly that without settling again.
-    let posed=portable?.poses||(gift.stems&&unpackLayout(gift.flowers,gift.stems,gift.rounded?tallVase(gift.flowers):undefined));
-    if(!posed&&preview){try{
-      const saved=JSON.parse(sessionStorage.getItem('petal:export'))?.poses;
-      if(Array.isArray(saved?.at)&&saved.at.length===gift.flowers.length&&gift.flowers.every(f=>saved.at.some(([id])=>id===f.id)))posed=saved;
-    }catch{/* A normal shared link can always arrange itself. */}}
-    if(posed){controller.attachBouquet(gift.flowers,{...posed,at:new Map(posed.at)});return;}
-    worker=portable ? new Worker(workerUrl=URL.createObjectURL(new Blob([portable.worker],{type:'text/javascript'}))) : new Worker(new URL('./gift-worker.js',document.baseURI),{type:'module'});
-    loadTimer=setTimeout(()=>fallback(new Error('The bouquet took too long to load.')),60000);
-    worker.onmessage = ({ data }) => {
-      clearTimeout(loadTimer);worker.terminate(); worker = null;if(workerUrl)URL.revokeObjectURL(workerUrl);
-      if (data.error) { fallback(new Error(data.error)); return; }
-      try { controller.attachBouquet(gift.flowers, data.result); } catch (error) { fallback(error); }
-    };
-    worker.onerror = () => fallback(new Error('The flowers could not be prepared.'));
-    worker.postMessage({ flowers: gift.flowers, loose: gift.loose, rounded: gift.rounded });
+    await controller.attachBouquet(gift.flowers);
   } catch (error) { fallback(error); }
 }
 init();

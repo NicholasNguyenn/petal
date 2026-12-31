@@ -4,8 +4,9 @@ import { createGiftWrap } from './gift-wrap.js';
 import { paperEnvelope } from './paper-clearance.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFlower, buildFiller, oakTexture } from './garden.js';
+import { buildHead, oakTexture } from './garden.js';
 import { COLORS } from './model.js';
+import { posy, gaps, mixed } from './posy.js';
 import { shorten } from './gift-data.js';
 import { arrival, unwrap, bloom, petalFall, tease, smooth, ARRIVAL, OPENING } from './gift-timeline.js';
 
@@ -31,58 +32,52 @@ function giftTag(name) {
   const paper = new THREE.Mesh(new THREE.PlaneGeometry(58, 34.5), new THREE.MeshStandardMaterial({ map, alphaTest: .5, roughness: .9, envMapIntensity: .5, side: THREE.DoubleSide }));
   paper.position.y = -21; const tag = new THREE.Group(); tag.add(paper); return tag;
 }
-// A loose petal: a small cupped oval.
+// A loose petal: broad and notched at the tip, narrow at the base, curled up at its edges.
 function petalShape() {
-  const g = new THREE.CircleGeometry(5, 18), a = g.attributes.position;
-  for (let i = 0; i < a.count; i++) { const x = a.getX(i), y = a.getY(i) * 1.25; a.setXYZ(i, x * (1 - .012 * y), y, .06 * x * x + .035 * y * y - 1); }
+  const g = new THREE.PlaneGeometry(2, 1, 10, 12), a = g.attributes.position;
+  for (let i = 0; i < a.count; i++) {
+    const u = a.getX(i), v = a.getY(i) + .5, wide = 6.4 * Math.pow(Math.sin(Math.PI * Math.min(.94, .06 + .8 * v)), .8), y = 13 * v * (1 - .07 * Math.exp(-u * u * 9) * v) - 6.5;
+    a.setXYZ(i, u * wide, y - 1.3 * u * u * v, 2.6 * u * u + 3.2 * (v - .45) ** 2 + .35 * Math.sin(u * 7) * v - 1);
+  }
   g.computeVertexNormals(); return g;
 }
-
-// Merge static meshes by material within each stem: the same real flowers, with far fewer draw calls.
-function flatten(source, materialCache, floorUniform, sway, index) {
-  source.updateMatrixWorld(true);
-  const buckets = new Map();
+// Florist's greenery: a folded, arching leaf from its base at the origin along +z, one unit long.
+function leafShape() {
+  const g = new THREE.PlaneGeometry(2, 1, 6, 10), a = g.attributes.position;
+  for (let i = 0; i < a.count; i++) {
+    const u = a.getX(i), v = a.getY(i) + .5, wide = .21 * Math.pow(Math.sin(Math.PI * Math.pow(v, .8)), .75) + .008;
+    a.setXYZ(i, .22 * v * v + .06 * Math.abs(u) * Math.sin(Math.PI * v), u * wide, v - .06 * v * v);
+  }
+  g.computeVertexNormals(); return g;
+}
+// A spray of baby's breath: tiny white blossoms at the ends of thin twigs.
+function sprayShape() {
+  const parts = [], paint = (g, hex) => { const c = new THREE.Color(hex), n = g.attributes.position.count, out = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.toArray(out, i * 3); g.deleteAttribute('uv'); g.setAttribute('color', new THREE.BufferAttribute(out, 3)); parts.push(g); };
+  for (let i = 0; i < 17; i++) {
+    const t = .62 * Math.sqrt((i + .5) / 17), a = i * 2.4, r = 38 + 7 * Math.sin(i * 4.1), end = new THREE.Vector3(Math.sin(t) * Math.cos(a), Math.sin(t) * Math.sin(a), Math.cos(t)).multiplyScalar(r);
+    paint(new THREE.SphereGeometry(1.9 + .5 * Math.sin(i * 2.2), 8, 6).translate(end.x, end.y, end.z), '#fffdf6');
+    paint(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new THREE.Vector3(), new THREE.Vector3(0, 0, r * .55), end), 5, .4, 4), '#7d9a68');
+  }
+  return mergeGeometries(parts);
+}
+// One flower head as a single mesh with its colours baked in, so every flower of a kind shares it.
+const headKind = f => [f.species, f.stage, f.form, f.mm, f.width, f.color].join();
+function headShape(f) {
+  const source = buildHead(f), parts = []; source.updateMatrixWorld(true);
   source.traverse(o => {
     if (!o.isMesh) return;
-    const material = o.material;
-    if (!materialCache.has(material.uuid)) {
-      const m = material.clone();
-      m.onBeforeCompile = shader => {
-        shader.uniforms.giftFloor = floorUniform;
-        shader.uniforms.giftSwayTime = sway.time; shader.uniforms.giftSwayAmount = sway.amount;
-        shader.vertexShader = 'attribute float giftPhase; uniform float giftFloor, giftSwayTime, giftSwayAmount;\n' + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-if(giftSwayAmount>0.0){
-  float flex=pow(clamp(((modelMatrix*vec4(transformed,1.0)).y-giftFloor)/230.0,0.0,1.0),2.0);
-  float breeze=.65*sin(giftSwayTime*.73)+.35*sin(giftSwayTime*.41+1.7);
-  float own=sin(giftSwayTime*(.76+.12*sin(giftPhase))+giftPhase);
-  transformed.x+=giftSwayAmount*flex*(.55*breeze+.65*own);
-  transformed.y+=giftSwayAmount*flex*(.3*sin(giftSwayTime*.52+giftPhase*.83)+.2*breeze);
-}`);
-      };
-      m.customProgramCacheKey = () => 'petal-gift-sway-v3'; materialCache.set(material.uuid, m);
-    }
-    if (!buckets.has(material.uuid)) buckets.set(material.uuid, []);
-    // Petals carry their shading as vertex colours; without them the material multiplies to near black.
-    const kept = material.vertexColors ? ['position', 'normal', 'color'] : ['position', 'normal'];
-    for (let i = 0; i < (o.isInstancedMesh ? o.count : 1); i++) {
-      const geometry = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
-      for (const key of Object.keys(geometry.attributes)) if (!kept.includes(key)) geometry.deleteAttribute(key);
-      const count = geometry.attributes.position.count;
-      if (material.vertexColors && !geometry.attributes.color) geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(count * 3).fill(1), 3));
-      geometry.setAttribute('giftPhase', new THREE.BufferAttribute(new Float32Array(count).fill(index * 2.3999632297), 1));
-      let matrix = o.matrixWorld;
-      if (o.isInstancedMesh) { const instance = new THREE.Matrix4(); o.getMatrixAt(i, instance); matrix = matrix.clone().multiply(instance); }
-      geometry.applyMatrix4(matrix); buckets.get(material.uuid).push(geometry);
-    }
+    const g = o.geometry.clone(), tint = o.material.color, n = g.attributes.position.count, shade = g.attributes.color, color = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { const k = shade ? shade.getX(i) : 1; color[i * 3] = tint.r * k; color[i * 3 + 1] = tint.g * k; color[i * 3 + 2] = tint.b * k; }
+    for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal') g.deleteAttribute(name);
+    g.setAttribute('color', new THREE.BufferAttribute(color, 3)); parts.push(g.applyMatrix4(o.matrixWorld));
+    if (o.userData.disposable) o.geometry.dispose();
   });
-  const group = new THREE.Group();
-  for (const [key, geometries] of buckets) {
-    const merged = mergeGeometries(geometries); if (!merged) throw new Error('The flowers could not be prepared.');
-    const mesh = new THREE.Mesh(merged, materialCache.get(key)); mesh.castShadow = mesh.receiveShadow = true;
-    group.add(mesh); geometries.forEach(g => g.dispose());
-  }
-  source.traverse(o => { if (o.userData.disposable) o.geometry.dispose(); });
-  return group;
+  const shape = mergeGeometries(parts); if (!shape) throw new Error('The flowers could not be prepared.');
+  parts.forEach(g => g.dispose()); shape.computeBoundingBox();
+  // How wide the head is at each height, for fitting neighbours and paper round it.
+  const { min, max } = shape.boundingBox, slices = 7, wide = new Float32Array(slices), a = shape.attributes.position;
+  for (let i = 0; i < a.count; i++) { const k = Math.min(slices - 1, Math.floor((a.getZ(i) - min.z) / (max.z - min.z) * slices)); wide[k] = Math.max(wide[k], Math.hypot(a.getX(i), a.getY(i))); }
+  return { shape, low: min.z, h: max.z, wide, r: Math.max(...wide) };
 }
 
 const TABLE = -48;   // the tabletop's height; the gift stands on it
@@ -107,8 +102,8 @@ export function createGiftScene(stage, gift, { control, onPhase, onReady, onNote
   tabletop.rotation.x = -Math.PI / 2; tabletop.position.y = TABLE; tabletop.receiveShadow = true; scene.add(tabletop);
 
   const parcel = new THREE.Group(), model = new THREE.Group(); parcel.position.y = TABLE; model.rotation.x = -Math.PI / 2; parcel.add(model); parcel.visible = false; scene.add(parcel);
-  const materialCache = new Map(), stems = [], petals = [], floorUniform = { value: TABLE }, sway = { time: { value: 0 }, amount: { value: 0 } };
-  let wrapper = null, base = 0;
+  const items = [], petals = [];   // items: what the tie holds, each {holder, home, axis, lean, reach}, moved as rigid pieces
+  let wrapper = null, batches = [];
 
   let phase = 'loading', started = 0, opened = null, arrivedAt = 0, ready = false, noteShown = false, queuedSkip = false, hover = 0, cardHover = false, invitationHover = false, tiltX = 0, tiltY = 0, aimX = 0, aimY = 0, lastPointer = null, screenBounds = null, approach = 0, loosened = 0;
   let width = 1, height = 1, mobile = false, currentFrame = 0;
@@ -117,12 +112,25 @@ export function createGiftScene(stage, gift, { control, onPhase, onReady, onNote
   // `open` runs from the parcel, close and centred, to the bouquet with room beside (or on a phone, below) for the note.
   function cameraFrame(open = currentFrame, reset = false) {
     const distance = mobile ? 850 : 610;
-    if (reset) { camera.position.set(0, mobile ? 220 : 175, distance); controls.target.set(0, mobile ? 75 : 65, 0); camera.lookAt(controls.target); controls.sync(); controls.update(); }
+    if (reset) { camera.position.set(0, mobile ? 290 : 230, distance); controls.target.set(0, mobile ? 75 : 65, 0); camera.lookAt(controls.target); controls.sync(); controls.update(); }
     camera.zoom = (mobile ? 1.08 : 1.12) - (mobile ? .08 : .12) * open;
     camera.setViewOffset(width, height, mobile || !hasNote ? 0 : width * .13 * open, mobile ? (hasNote ? 130 : 45) * open : 0, width, height); camera.updateProjectionMatrix();
   }
   const resize = () => { width = stage.clientWidth; height = stage.clientHeight; mobile = width <= 900; renderer.setSize(width, height); camera.aspect = width / Math.max(1, height); cameraFrame(currentFrame, true); };
   new ResizeObserver(resize).observe(stage); resize();
+
+  // Every piece turns and grows about the tie as one rigid thing, so a flower keeps its shape however it moves.
+  const placed = new THREE.Matrix4(), turned = new THREE.Quaternion(), grown = new THREE.Vector3(), tie0 = new THREE.Vector3(), breeze = new THREE.Quaternion(), side = new THREE.Vector3();
+  function arrange(at, wind = 0, time = 0) {
+    items.forEach((item, i) => {
+      const { scale, spread } = at(item);
+      turned.setFromAxisAngle(item.axis, -item.lean * (1 - spread));
+      if (wind) { side.set(Math.cos(i * 1.7), Math.sin(i * 1.7), 0); breeze.setFromAxisAngle(side, wind * (.4 + .6 * item.reach) * (Math.sin(time * .8 + i * .35) + .4 * Math.sin(time * 1.7 + i))); turned.premultiply(breeze); }
+      placed.compose(tie0, turned, grown.setScalar(scale));
+      if (item.holder.isInstancedMesh) item.holder.setMatrixAt(item.slot, placed.multiply(item.home)); else item.holder.matrix.copy(placed);
+    });
+    for (const mesh of batches) mesh.instanceMatrix.needsUpdate = true;
+  }
 
   // Everything the unwrapping moves, posed for t seconds after the tap (0 is the closed parcel, OPENING the finished bouquet).
   let odd = false;
@@ -135,9 +143,7 @@ export function createGiftScene(stage, gift, { control, onPhase, onReady, onNote
     tie.position.set(side * u.slide, 1.2 + (tieHome.y - 1.2) * (1 - u.fall), tieHome.z + (front - tieHome.z) * u.slide);
     tie.rotation.set(-Math.PI / 2 * u.slide, 0, .34 * u.slide); const hang = 1 - u.slide; tag.position.set(0, drop.y * hang - 2 * u.slide, drop.z * hang + .4); cord.scale.setScalar(Math.max(.02, hang));
     model.visible = t > .45;   // nothing to draw while the paper is shut
-    for (const { group, reach } of stems) {
-      const b = bloom(t, reach); group.scale.set(b.scale * b.spread, b.scale * b.spread, b.scale); group.position.z = base * (1 - b.scale); group.rotation.z = -b.turn;
-    }
+    arrange(item => bloom(t, item.reach));
     for (const p of petals) {
       const f = petalFall(t, p.delay); p.mesh.visible = f.visible; if (!f.visible) continue;
       p.mesh.position.set(p.x + (p.toX - p.x) * f.drift + f.rock * 15, p.y + (1.2 - p.y) * f.down, p.z + (p.toZ - p.z) * f.drift);
@@ -165,46 +171,53 @@ export function createGiftScene(stage, gift, { control, onPhase, onReady, onNote
     hover = approach = loosened = tiltX = tiltY = aimX = aimY = 0; cardHover = invitationHover = false; renderer.domElement.style.cursor = 'default';
     controls.enabled = false; pose(0); cameraFrame(0, true); setPhase(motion.matches ? 'waiting' : 'arrival');
   }
-  function attachBouquet(flowers, placed) {
-    const fillers = placed.fillers || [], heads = flowers.map(f => placed.at.get(f.id)), far = Math.max(1, ...heads.map(p => Math.hypot(p.x, p.y)));
-    const add = (source, p, i) => { const group = flatten(source, materialCache, floorUniform, sway, i); stems.push({ group, reach: Math.hypot(p.x, p.y) / far }); model.add(group); };
-    flowers.forEach((f, i) => add(buildFlower(f, placed.at.get(f.id), i), heads[i], i));
-    fillers.forEach((p, i) => add(buildFiller(p, i), p, flowers.length + i));
-    parcel.rotation.set(0, 0, 0); parcel.position.set(0, 0, 0); model.updateMatrixWorld(true); parcel.updateMatrixWorld(true);
-    const bounds = new THREE.Box3().setFromObject(model), size = bounds.getSize(new THREE.Vector3());
-    // Crop the vase-bound portion in this presentation only, so the paper holds the flowers and not a length of stem.
-    const modelFloor = bounds.min.y, lowestBloom = Math.min(...heads.map(p => p.z)), foot = 30, waist = 25;
-    const trim = Math.max(0, Math.min((placed.vase?.profile.at(-1)[1] ?? lowestBloom * .7) - 50, lowestBloom - modelFloor - 48, size.y * .55));
-    base = modelFloor + trim;
-    const scale = Math.min(1.1, 208 / (size.y - trim), 205 / size.x); model.scale.setScalar(scale); model.position.y = foot - base * scale;
-    const gatherHeight = Math.max(30, Math.min(94, (size.y - trim) * scale * .42)), wrapHeight = Math.min(gatherHeight * 1.65 + 30, Math.max(65, (lowestBloom - base) * scale + 22)) + 20;
-    // Gather only the presentation's cropped stem ends into the paper's tied waist.
-    // The upper flowers and all printable geometry keep their original arrangement.
-    const triangles = [], top = foot + (size.y - trim) * scale;
-    model.traverse(o => { if (!o.isMesh) return; const a = o.geometry.attributes.position;
-      for (let i = 0; i < a.count; i++) {
-        const h = (a.getZ(i) - base) * scale;
-        if (h < 0) a.setZ(i, base);   // the cropped length folds away, so nothing hangs below the paper
-        if (!placed.handTied && h < gatherHeight * 1.15) { const gather = .12 + .88 * smooth(Math.max(0, h) / (gatherHeight * 1.15)); a.setXY(i, a.getX(i) * gather, a.getY(i) * gather); }
-        triangles.push(a.getX(i) * scale, a.getZ(i) * scale + model.position.y, -a.getY(i) * scale);
-      }
-      a.needsUpdate = true; o.geometry.computeBoundingSphere();
-    });
-    const clearance = paperEnvelope(triangles, wrapHeight * 1.5, 3, 2);
-    wrapper = createGiftWrap(gift.wrap, { radius: Math.max(16, Math.min(66, size.x * scale * .31)), height: wrapHeight, waist, closedHeight: Math.max(130, top * .97), clearance, reach: size.x * scale * .56, tag: giftTag(gift.to.trim()) });
+  async function attachBouquet(given) {
+    const flowers = mixed(given, f => f.species + f.color), kinds = new Map();
+    for (const f of flowers) if (!kinds.has(headKind(f))) kinds.set(headKind(f), headShape(f));
+    const heads = flowers.map(f => kinds.get(headKind(f))), bunch = posy(heads.map(({ r, h }) => ({ r: r * .9, h }))), { radius, rise, places } = bunch;
+    const petal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .62, envMapIntensity: .75 });
+    const green = new THREE.MeshStandardMaterial({ color: '#6b8f58', roughness: .6, envMapIntensity: .6, side: THREE.DoubleSide });
+    const up = new THREE.Vector3(0, 0, 1), vec = d => new THREE.Vector3(...d), one = new THREE.Vector3(1, 1, 1);
+    const hold = (holder, home, p, slot = 0) => items.push({ holder, home, slot, reach: p.reach, lean: Math.atan2(Math.hypot(p.x, p.y), p.z), axis: new THREE.Vector3(-p.y, p.x, 0).normalize() });
+    const batch = (shape, material, list) => {
+      const mesh = new THREE.InstancedMesh(shape, material, list.length); mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; batches.push(mesh); model.add(mesh);
+      list.forEach(({ p, home, tint }, i) => { hold(mesh, home, p, i); if (tint) mesh.setColorAt(i, tint); });
+    };
+    const spun = (dir, spin) => new THREE.Quaternion().setFromUnitVectors(up, vec(dir)).multiply(new THREE.Quaternion().setFromAxisAngle(up, spin));
+    for (const [kind, { shape }] of kinds) batch(shape, petal, flowers.flatMap((f, i) => headKind(f) !== kind ? [] : [{ p: places[i],
+      home: new THREE.Matrix4().compose(vec([places[i].x, places[i].y, places[i].z]), spun(places[i].dir, i * 2.1), one), tint: new THREE.Color().setScalar(.95 + .05 * Math.sin(i * 3.3)) }]));
+    // Stems leave each head straight and bend in to the tie.
+    for (const p of places) {
+      const end = vec([p.x, p.y, p.z]), foot = new THREE.Vector3(p.x * .05, p.y * .05, 0);
+      const curve = new THREE.CubicBezierCurve3(foot, new THREE.Vector3(p.x * .3, p.y * .3, p.z * .45), end.clone().addScaledVector(vec(p.dir), -p.z * .3), end);
+      const stem = new THREE.Mesh(new THREE.TubeGeometry(curve, 14, 2.3, 7), green); stem.matrixAutoUpdate = false; stem.receiveShadow = true; stem.frustumCulled = false; model.add(stem); hold(stem, null, p);
+    }
+    // Greenery fills what the heads leave open, and a frill of it shows under the rim; small sprays lighten the top.
+    const open = gaps(bunch, heads.map(h => h.r), Math.round(6 + flowers.length * .8)), sprays = Math.min(7, Math.round(flowers.length / 4));
+    batch(leafShape(), green, open.map((p, i) => ({ p, home: new THREE.Matrix4().compose(vec([p.x, p.y, p.z]).addScaledVector(vec(p.dir), -46), spun(p.dir, p.turn + Math.sin(i * 7) * .8), one.clone().multiplyScalar(56 + 8 * Math.sin(i * 3))) })));
+    if (sprays) batch(sprayShape(), petal, open.filter(p => p.reach < .9).slice(0, sprays).map((p, i) => ({ p, home: new THREE.Matrix4().compose(vec([p.x, p.y, p.z]).addScaledVector(vec(p.dir), -30), spun(p.dir, i), one) })));
+    const crown = Math.max(...places.map((p, i) => p.z + p.dir[2] * heads[i].h)), across = 2 * Math.max(...places.map((p, i) => Math.hypot(p.x, p.y) + heads[i].r));
+    const waist = 25, scale = Math.min(1.1, 212 / crown, 225 / across), top = waist + crown * scale, wrapHeight = waist + scale * (rise + radius * .47);
+    model.scale.setScalar(scale); model.position.y = waist;
+    // The paper follows the heads, each measured as a stack of rings; their soft edges rest against it.
+    const rings = [], point = new THREE.Vector3();
+    places.forEach((p, i) => { const { low, h, wide } = heads[i], turn = spun(p.dir, 0), at = (k, j) => { point.set(.88 * wide[k] * Math.cos(j * Math.PI / 6), .88 * wide[k] * Math.sin(j * Math.PI / 6), low + (h - low) * (k + .5) / wide.length).applyQuaternion(turn); rings.push((p.x + point.x) * scale, waist + (p.z + point.z) * scale, -(p.y + point.y) * scale); };
+      for (let k = 1; k < wide.length; k++) for (let j = 0; j < 12; j++) { at(k - 1, j); at(k, j); at(k, j + 1); } });
+    const clearance = paperEnvelope(rings, wrapHeight * 1.5, 1, 2);
+    wrapper = createGiftWrap(gift.wrap, { radius: Math.max(16, Math.min(66, across * scale * .31)), height: wrapHeight, waist, closedHeight: Math.max(130, top * .97), clearance, reach: across * scale * .56, tag: giftTag(gift.to.trim()) });
     parcel.add(wrapper);
     // A few petals in the bouquet's own colours, shaken loose as the paper opens.
     const shape = petalShape(), petalled = flowers.filter(f => f.species !== 'lavender');
     let seed = 23; const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
     for (let i = 0; petalled.length && i < 7; i++) {
-      const flower = petalled[Math.floor(random() * petalled.length)], a = -.35 + (i + random() * .8) / 7 * (Math.PI + .7), from = size.x * scale * .42, to = 78 + random() * 74;
+      const flower = petalled[Math.floor(random() * petalled.length)], a = -.35 + (i + random() * .8) / 7 * (Math.PI + .7), from = across * scale * .45, to = 78 + random() * 74;
       const mesh = new THREE.Mesh(shape, new THREE.MeshStandardMaterial({ color: COLORS[flower.color] || '#e9a3c4', roughness: .7, envMapIntensity: .6, side: THREE.DoubleSide }));
       mesh.castShadow = mesh.receiveShadow = true; mesh.visible = false; parcel.add(mesh);
       petals.push({ mesh, delay: random() * 1.3, spin: random() * 6, lie: random() * .5 - .25, x: Math.cos(a) * from, z: Math.sin(a) * from, y: top * (.55 + random() * .25), toX: Math.cos(a) * to * (mobile ? .8 : 1.25), toZ: Math.sin(a) * to + 14 });
     }
-    parcel.position.y = TABLE; parcel.visible = true; cameraFrame(0, true); pose(OPENING); renderer.compile(scene, camera); pose(0);
-    // Draw once before the clock starts, so preparing the flowers never eats into the arrival.
-    renderer.render(scene, camera);
+    parcel.position.y = TABLE; parcel.visible = true; cameraFrame(0, true); pose(OPENING); await renderer.compileAsync(scene, camera);
+    // Draw both ends of the show before the clock starts: the open bouquet sends every flower to the graphics card now, not mid-unwrapping.
+    for (const t of [OPENING, 0]) { pose(t); renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera); }
     ready = true; started = performance.now(); setPhase(motion.matches ? 'waiting' : 'arrival'); onReady(); if (queuedSkip) open(true);
   }
   function positionControl() {
@@ -254,8 +267,7 @@ export function createGiftScene(stage, gift, { control, onPhase, onReady, onNote
       loosened = .16 * hover; pose(0);
     }
     const t = opened === null ? -1 : (now - opened) / 1000;
-    sway.time.value = Math.max(0, t - OPENING);
-    sway.amount.value = phase === 'open' && !motion.matches ? .85 * smooth(sway.time.value / 1.8) : 0;
+    if (phase === 'open' && !motion.matches) arrange(() => ({ scale: 1, spread: 1 }), .011 * smooth((t - OPENING) / 1.8), t - OPENING);
     if (phase === 'opening') {
       const settle = ease(6); parcel.rotation.x *= 1 - settle; parcel.rotation.y *= 1 - settle; parcel.rotation.z *= 1 - settle; loosened *= 1 - settle;
       const u = pose(t); currentFrame = u.camera; cameraFrame(u.camera);

@@ -7,8 +7,6 @@ import { COLORS, GLAZES } from './model.js';
 import { PRINTERS, palette, planPlates } from './print-planner.js';
 import { encodeGift } from './gift-data.js';
 import { GIFT_HOME } from './gift-home.js';
-import { packLayout } from './settle.js';
-import { canRound } from './dome.js';
 import { normalizeWrap, wrapPreview } from './wraps.js';
 
 const $ = id => document.getElementById(id);
@@ -116,17 +114,9 @@ function init() {
   async function giftLink() {
     const builder = read(sessionStorage, 'petal:builder');
     if (!Array.isArray(builder?.flowers) || !builder.flowers.length) throw new Error('Return to your bouquet and export it again to prepare its 3D surprise.');
-    const data = { v: 1, flowers: builder.flowers, loose: builder.loose, rounded: builder.rounded, to: $('gift-to').value, from: $('gift-from').value, message: $('gift-message').value, wrap: selectedWrap(), stems: senderLayout(builder) };
+    const data = { v: 1, flowers: builder.flowers, loose: builder.loose, rounded: builder.rounded, to: $('gift-to').value, from: $('gift-from').value, message: $('gift-message').value, wrap: selectedWrap() };
     const url = new URL('receive.html', GIFT_HOME || location.href); url.hash = await encodeGift(data);
     return url;
-  }
-  // The arrangement on the sender's screen, so the card shows the same one (a loose vase bouquet, short or tall;
-  // the rose-set crowns and pegged bouquets arrange the same everywhere, and a hand-tied one goes as the flowers).
-  function senderLayout(builder) {
-    const poses = bundle?.poses;
-    if (!builder.loose || (builder.rounded && canRound(builder.flowers)) || !poses || poses.handTied || !Array.isArray(poses.at)) return undefined;
-    const at = new Map(poses.at);
-    return builder.flowers.every(f => at.has(f.id)) ? packLayout(builder.flowers, { at, fillers: poses.fillers || [] }) : undefined;
   }
   const localLinks = ['localhost', '127.0.0.1', '[::1]'].includes(new URL(GIFT_HOME || location.href).hostname);
   if (localLinks) $('copy-gift-link').textContent = 'Copy local preview link';
@@ -138,7 +128,7 @@ function init() {
   });
   const rememberCard = () => { try { localStorage.setItem('petal:card-draft', JSON.stringify({ to: $('gift-to').value, from: $('gift-from').value, message: $('gift-message').value, wrap: selectedWrap() })); } catch { /* The link itself carries the note. */ } };
   // On the wrapping and review steps the card stage plays the real gift page in a frame, so the sender sees what
-  // the recipient will: the envelope, the pop-up card and the chosen paper. It reloads when the paper changes.
+  // the recipient will: the parcel, the unwrapping and the chosen paper. It reloads when the paper changes.
   const reveal = Object.assign(document.createElement('iframe'), { id: 'reveal-preview', title: 'Your card as it will open' });
   reveal.hidden = true; document.querySelector('#digital-panel .view-stage').append(reveal);
   let revealKey = '', revealTimer = 0;
@@ -162,7 +152,7 @@ function init() {
   });
   $('download-gift').addEventListener('click',async()=>{
     $('download-gift').disabled=true;$('gift-status').textContent='Preparing the card file…';
-    try{const url=await giftLink();rememberCard();await downloadGift(url.hash.slice(1),bundle.poses);$('gift-status').textContent='Gift file downloaded. Send petal-gift.html as an attachment; it opens in a browser without Petal running.';}
+    try{const url=await giftLink();rememberCard();await downloadGift(url.hash.slice(1));$('gift-status').textContent='Gift file downloaded. Send petal-gift.html as an attachment; it opens in a browser without Petal running.';}
     catch(error){$('gift-status').textContent=error.message;}finally{$('download-gift').disabled=false;}
   });
   $('copy-gift-link').addEventListener('click', async () => {

@@ -518,3 +518,12 @@ In the opening bouquet the three spikes settle lower than the blooms (bases 172â
 - **Shadows** are redrawn only while something moves, and every other frame then. Sway in the finished bouquet doesn't move its shadow.
 - **Fixed on the way:** flowers were drawn far too dark on the gift page, because their shading data was dropped when parts were merged. Names too long for the tag take two lines, then an ellipsis.
 - **Gift files** now carry Petal's two fonts. Files downloaded before this keep the old reveal and the dark flowers. Links show the new one.
+
+## 2026-12-31: The gift ties its own bunch
+
+![The vase arrangement in paper, and the florist's bunch](docs/screenshots/gift-florist-bunch.png)
+
+- **Problem:** the gift showed the vase arrangement squeezed into paper. Everything below a set height was pulled toward the middle, which sheared the lowest flower heads, and the tall pile left bare stems showing.
+- **Now:** `posy.js` ties the flowers as a florist would: heads packed over a dome, each facing outward, colours spread evenly, stems curving to one tie, leaves and baby's breath in the gaps. Every flower moves as one rigid piece, so none can warp. The paper widens only as far as the widest flowers.
+- **The trade:** the recipient no longer sees the sender's exact vase positions, only the same flowers. This replaces "Gift links carry the arrangement" (2026-12-02). Links no longer hold stem positions, and older links still open. The gift worker, `packLayout` and `unpackLayout` are gone.
+- **Speed:** flowers of a kind share one mesh, with an indexed surface and a plainer material. Shaders compile in the background, and every flower reaches the graphics card before the parcel lands. On the development laptop the 450 ms freeze is gone, 30 roses and a 34-stem mix hold 60 fps, and that mix is ready in 4.5 s instead of 20 s because nothing is settled.

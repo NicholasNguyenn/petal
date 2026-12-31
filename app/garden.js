@@ -1544,4 +1544,4 @@ export function createPlate(canvas) {
 }
 
 // The digital gift uses the same flower shapes in its own presentation scene.
-export { buildFlower, buildFiller, vase };
+export { buildFlower, buildFiller, bloom as buildHead, vase };

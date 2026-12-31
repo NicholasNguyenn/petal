@@ -32,7 +32,7 @@ Three.js and the built gift runtime are included, so normal use needs no Node in
 
 Choose Digital delivery, add optional names/message and choose kraft, cream or newspaper. The recipient gets a wrapped bouquet on a table and unwraps it. Preview card opens the animated receiving experience; its back arrow returns to the editor. Blank messages leave the flowers centered.
 
-**Download gift file** produces `petal-gift.html`: a standalone card containing its renderer, styles, bouquet and already-arranged flower positions. Recipients open the attachment in a browser; it needs no running Petal server, account, network request or worker to arrange the flowers. Some mail/messaging apps restrict HTML attachments or only show a preview; the recipient should open the file in a full browser. Reduced motion, keyboard opening, replay and Save image are supported.
+**Download gift file** produces `petal-gift.html`: a standalone card containing its renderer, styles and bouquet. Recipients open the attachment in a browser; it needs no running Petal server, account or network request. Some mail/messaging apps restrict HTML attachments or only show a preview; the recipient should open the file in a full browser. Reduced motion, keyboard opening, replay and Save image are supported.
 
 Copy local preview link is deliberately labeled on localhost: it only works on this computer. If the contents of `app/` are publicly hosted, ordinary gift links work for recipients too; their data is in the URL fragment. Petal does not send messages itself. Static hosting supports the editor and gifts; checked STL export still requires the Python/OpenSCAD service.
 
@@ -57,7 +57,7 @@ python -B test_print_export.py
 python -B test_bouquet.py
 ```
 
-Run the build after changing recipient/flower code, so downloaded cards contain the latest version. It copies the existing Three.js 0.160.0 modules/license and builds the portable renderer/worker with esbuild 0.25.12. The server serves source modules directly during development; no frontend framework or bundler server is needed. The geometry suite invokes OpenSCAD and takes longer than the data/HTTP tests.
+Run the build after changing recipient/flower code, so downloaded cards contain the latest version. It copies the existing Three.js 0.160.0 modules/license and builds the portable renderer with esbuild 0.25.12. The server serves source modules directly during development; no frontend framework or bundler server is needed. The geometry suite invokes OpenSCAD and takes longer than the data/HTTP tests.
 
 Main files: `app/main.js` editor, `model.js` geometry and request rules, `settle.js`/`dome.js` arrangements, `export.js` delivery/printing, `receive.js` and `gift-scene.js` receiving experience, `gift-wrap.js` paper, `serve.py` checked STL API, and `scad/parts.scad` printed parts. `bouquet.py` also contains the older CLI and shared mesh checks.
 

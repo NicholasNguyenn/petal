@@ -1,5 +1,5 @@
 import { COLORS, SPECIES, STAGES, LIMITS } from './model.js';
-import { canRound, canStandTall } from './dome.js';
+import { canStandTall } from './dome.js';
 import { normalizeWrap } from './wraps.js';
 const MAX_BYTES = 64000;
 const text = (value, limit) => typeof value === 'string' ? value.slice(0, limit) : '';
@@ -12,25 +12,8 @@ export function normalizeGift(data) {
     ids.add(f.id);
     return { id: f.id, species: f.species, color: f.color, stage: f.stage, form: f.form, width: f.width, mm: f.species === 'lavender' ? null : f.mm };
   });
-  // rounded: the tall vase. A rose set there is its verified crown; any other bouquet carries its stems.
   const loose = data.loose === true, rounded = loose && data.rounded === true && canStandTall(flowers);
-  const stems = loose && !(rounded && canRound(flowers)) ? normalizeStems(data.stems, flowers.length) : null;
-  return { v: 1, wrap: normalizeWrap(data.wrap), to: text(data.to, 60), from: text(data.from, 60), message: text(data.message, 400), flowers, loose, rounded, ...(stems && { stems }) };
-}
-
-// The sender's loose arrangement (settle.js packLayout): one pose per flower, then up to 8 fillers. Anything
-// out of range drops it, and the card arranges the flowers itself, as links without one do.
-const TURNS = [0, 45, 50, 55, 60, 65, 70];
-function stemPose(q) {
-  if (!Array.isArray(q) || ![6, 8, 9, 11].includes(q.length) || !q.every(Number.isFinite)) return false;
-  const [x, y, sx, sy, length, turn, ...rest] = q, aim = rest.length >= 3 ? rest.slice(0, 3) : [], [leaf = 0, leafZ = 0] = rest.slice(aim.length);
-  return Math.hypot(x, y) <= 85 && Math.hypot(sx, sy) <= 0.85 && length >= 30 && length <= 460 && TURNS.includes(turn) && aim.every((v) => Math.abs(v) <= 1) && leaf >= 0 && leaf < 360 && leafZ >= 0 && leafZ <= length;
-}
-function normalizeStems(stems, count) {
-  if (!stems || !Array.isArray(stems.s) || stems.s.length !== count || !stems.s.every(stemPose)) return null;
-  const fillers = Array.isArray(stems.f) ? stems.f : [];
-  if (fillers.length > 8 || !fillers.every((q) => Array.isArray(q) && ['sprig', 'foliage'].includes(q[0]) && stemPose(q.slice(1)))) return null;
-  return { s: stems.s.map((q) => [...q]), f: fillers.map((q) => [...q]) };
+  return { v: 1, wrap: normalizeWrap(data.wrap), to: text(data.to, 60), from: text(data.from, 60), message: text(data.message, 400), flowers, loose, rounded };
 }
 
 async function limitedBytes(stream) {
