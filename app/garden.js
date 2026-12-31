@@ -593,16 +593,9 @@ function paintGreenhouse() {
   return canvas;
 }
 
-// The greenhouse as a place the camera moves through: a floor that the vase and its shadow stand on, and the
-// glazing painted on a ring-shaped back wall. Turning the bouquet or looking down from the top now shows the same space
-// from another angle; the old backdrop was a flat picture that stayed put while the bouquet turned.
-// The wall is a tiered stand: shelves rise and lean back (650 at the floor, 1150 at the top), so from the usual
-// 30° downward view the buckets climb away behind the bouquet instead of hiding above the frame. Two repeats of
-// the strip keep the buckets in proportion on its slope.
-const STALL_R = 650, STALL_TOP = 1150, STALL_H = 700;
-function stallWorld() {
-  const world = new THREE.Group();
-  // The stall's table: pale oak boards, lit brightest under the bouquet. Its warmth sets off the greens and pinks.
+// The stall's table, also under the gift: pale oak boards, lit brightest in the middle. Its warmth sets off the
+// greens and pinks.
+export function oakTexture() {
   const S = 2048, pool = document.createElement('canvas');
   pool.width = pool.height = S;
   const p = pool.getContext('2d');
@@ -623,8 +616,20 @@ function stallWorld() {
   const light = p.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
   light.addColorStop(0, 'rgba(255,248,230,.3)'); light.addColorStop(0.14, 'rgba(255,246,226,.16)'); light.addColorStop(0.32, 'rgba(255,246,226,0)'); light.addColorStop(1, 'rgba(120,96,60,.18)');
   p.fillStyle = light; p.fillRect(0, 0, S, S);
-  const ground = new THREE.CanvasTexture(pool); ground.colorSpace = THREE.SRGBColorSpace; ground.anisotropy = 4;
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(STALL_TOP * 2, 96), new THREE.MeshStandardMaterial({ map: ground, roughness: 0.96, metalness: 0, envMapIntensity: 0.35 }));
+  const oak = new THREE.CanvasTexture(pool); oak.colorSpace = THREE.SRGBColorSpace; oak.anisotropy = 4;
+  return oak;
+}
+
+// The greenhouse as a place the camera moves through: a floor that the vase and its shadow stand on, and the
+// glazing painted on a ring-shaped back wall. Turning the bouquet or looking down from the top now shows the same space
+// from another angle; the old backdrop was a flat picture that stayed put while the bouquet turned.
+// The wall is a tiered stand: shelves rise and lean back (650 at the floor, 1150 at the top), so from the usual
+// 30° downward view the buckets climb away behind the bouquet instead of hiding above the frame. Two repeats of
+// the strip keep the buckets in proportion on its slope.
+const STALL_R = 650, STALL_TOP = 1150, STALL_H = 700;
+function stallWorld() {
+  const world = new THREE.Group();
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(STALL_TOP * 2, 96), new THREE.MeshStandardMaterial({ map: oakTexture(), roughness: 0.96, metalness: 0, envMapIntensity: 0.35 }));
   floor.rotation.x = -Math.PI / 2; floor.position.y = FLOOR - 0.6; floor.receiveShadow = true;
   const map = new THREE.CanvasTexture(paintGreenhouse());
   map.colorSpace = THREE.SRGBColorSpace; map.wrapS = THREE.RepeatWrapping; map.repeat.x = 2; map.anisotropy = 4;

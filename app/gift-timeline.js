@@ -1,38 +1,32 @@
-import { springOffset } from './elastic.js';
+// The gift's timing, as plain functions of seconds: a wrapped parcel is set down, waits, and is unwrapped.
 export const clamp = t => Math.max(0, Math.min(1, t));
 export const smooth = t => { t = clamp(t); return t * t * (3 - 2 * t); };
 export const out = t => 1 - (1 - clamp(t)) ** 3;
-export const ARRIVAL = 3.2, FLIGHT = 2.45, OPENING = 3.8, CLOSED_COVER = -.14;
-const flightPoints=[[180,210,-6500],[-850,300,-3500],[170,205,-140],[0,68,0]];
+export const ARRIVAL = 1.9, OPENING = 5;
+// Lowered onto the table by an unseen hand, with a small give as it takes its own weight.
 export function arrival(t) {
-  if(t>=ARRIVAL)return {x:0,y:68,z:0,rx:1.12,ry:-.08,rz:-.025,turn:1,light:0,gather:1,press:0};
-  const u=clamp(t/FLIGHT),v=1-u,turn=smooth((u-.17)/.67);
-  const point=axis=>v*v*v*flightPoints[0][axis]+3*v*v*u*flightPoints[1][axis]+3*v*u*u*flightPoints[2][axis]+u*u*u*flightPoints[3][axis];
-  const tangent=axis=>3*v*v*(flightPoints[1][axis]-flightPoints[0][axis])+6*v*u*(flightPoints[2][axis]-flightPoints[1][axis])+3*u*u*(flightPoints[3][axis]-flightPoints[2][axis]);
-  const landed=Math.max(0,t-FLIGHT),tail=1-smooth((landed-.5)/.25);
-  const impact=axis=>springOffset(landed,3*(flightPoints[3][axis]-flightPoints[2][axis])/FLIGHT)*tail;
-  const pulse=Math.sin(landed*15)*Math.exp(-landed*7)*tail;
-  const bank=Math.atan2(tangent(0),Math.abs(tangent(2))+400)*.65*Math.sin(Math.PI*u);
-  return {x:point(0)+impact(0),y:point(1)+impact(1),z:point(2)+impact(2),
-    rx:1.12-1.085*(1-turn)-.08*pulse,ry:-.08+Math.sin(u*Math.PI*2)*.25*(1-u),rz:-.025+bank+.035*pulse,
-    turn,light:1-smooth((u-.48)/.42),gather:smooth((u-.46)/.43),press:.065*Math.max(0,pulse)};
+  const u = clamp(t / 1.35), landed = Math.max(0, t - 1.3), press = landed ? Math.sin(landed * 11) * Math.exp(-landed * 7) : 0;
+  return { y: 360 * (1 - u) ** 2.4, turn: .3 * (1 - smooth(t / 1.6)), press: .035 * Math.max(0, press) };
 }
-export const waitingFloat = (t, reduced=false) => reduced ? 0 : 3.2*Math.sin(t*Math.PI*2/5.4)*smooth(t/.6);
-export function anticipation(t, hover = 0, reduced = false) {
-  const peek = smooth(hover);
-  return { cover: CLOSED_COVER - .38 * peek - (reduced ? 0 : .012 * (1 + Math.sin(t * 1.5))), light: 1 + .7 * peek };
-}
-export function unfold(t, cover = CLOSED_COVER, startY = 68) {
-  const flat = smooth(t / 1.05), hinge = smooth((t - .08) / 1.22);
-  return { flat, hinge, y: startY + (-40-startY) * flat, rx: 1.12 * (1 - flat), cover: cover + (-Math.PI - cover) * hinge, reveal: smooth((t - .95) / 1.9), note: smooth((t - 2.25) / .9) };
-}
-export function flowerRise(t, index, count) {
-  const delay = .96 + (count < 2 ? 0 : (index * .61803398875 % 1) * .55), u = clamp((t - delay) / 1.45);
-  // A quick upward jet, one soft overshoot, then an exact resting pose.
-  const p = u < .8 ? 1.055 * out(u / .8) : 1 + .055 * (1 - smooth((u - .8) / .2));
-  return { scale: Math.max(.001, p), lift: u === 1 ? 0 : -65 * (1 - out(u)), visible: u > 0, settled: u === 1 };
-}
+// Now and then the parcel rustles, as if something inside wants out.
 export function tease(t) {
-  const phase = (t + .2) % 5.8;
-  return phase < 1.1 ? Math.sin(phase * 25) * Math.sin(Math.PI * phase / 1.1) * Math.exp(-phase * 2) * .024 : 0;
+  const phase = (t + 4.6) % 5.8;
+  return phase < 1.1 ? Math.sin(phase * 25) * Math.sin(Math.PI * phase / 1.1) * Math.exp(-phase * 2) : 0;
+}
+// The bow slips undone, its ribbon and tag drop to the table, then the paper falls open: first wide, then down into
+// a collar round the flowers. `closed` and `flared` are the paper's morph weights (gift-wrap.js).
+export function unwrap(t) {
+  const open = smooth((t - .5) / 1.2), settle = smooth((t - 1.6) / 2), fall = clamp((t - .42) / .8);
+  return { bow: 1 - smooth(t / .42), fall: fall * fall, slide: smooth(fall), closed: 1 - open, flared: open * (1 - settle),
+    camera: smooth((t - .3) / 3.2), note: smooth((t - 3.7) / .8) };
+}
+// Each flower spreads from the middle of the bunch outward: `reach` is 0 for the centre stem and 1 for the rim.
+export function bloom(t, reach) {
+  const u = clamp((t - .8 - 1.2 * clamp(reach)) / 2), p = out(u) * .55 + smooth(u) * .45;
+  return { scale: .4 + .6 * p, spread: .5 + .5 * p, turn: .5 * (1 - p) };
+}
+// A petal shaken loose: it rocks down from the flowers and comes to rest on the table.
+export function petalFall(t, delay) {
+  const u = clamp((t - 1.5 - delay) / 2.1);
+  return { visible: u > 0, down: u ** 1.35, drift: out(u), rock: Math.sin(u * 13) * (1 - u) ** .7 };
 }

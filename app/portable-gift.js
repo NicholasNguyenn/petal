@@ -21,6 +21,18 @@ async function preparePoses(packet) {
     worker.postMessage(data);
   });
 }
+// A gift file has no folder beside it, so its fonts travel inside the styles. One that can't be read keeps its
+// fallback typeface.
+export async function inlineFonts(css, load = fetch) {
+  for (const [whole, path] of [...css.matchAll(/url\((fonts\/[\w-]+\.woff2)\)/g)]) {
+    try {
+      const bytes = new Uint8Array(await (await load(path)).arrayBuffer()); let text = '';
+      for (const byte of bytes) text += String.fromCharCode(byte);
+      css = css.replace(whole, () => `url(data:font/woff2;base64,${btoa(text)})`);
+    } catch { /* fallback typeface */ }
+  }
+  return css;
+}
 export async function downloadGift(packet, poses) {
   poses ||= await preparePoses(packet);
   const names = ['receive.html','receive.css','gift-runtime.js'];
@@ -29,6 +41,7 @@ export async function downloadGift(packet, poses) {
     if (!response.ok) throw new Error('Gift files are unavailable. Run npm run build in app, then retry.');
     return response.text();
   }));
+  values[1] = await inlineFonts(values[1]);
   const html = makePortableGift(packet, Object.fromEntries(['html','css','runtime'].map((key,i)=>[key,values[i]])),poses);
   const url = URL.createObjectURL(new Blob([html], {type:'text/html'}));
   const a = document.createElement('a'); a.href=url; a.download='petal-gift.html'; document.body.append(a);a.click();a.remove();

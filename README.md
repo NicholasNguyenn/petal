@@ -30,7 +30,7 @@ Three.js and the built gift runtime are included, so normal use needs no Node in
 
 ## Give a digital card
 
-Choose Digital delivery, add optional names/message and choose kraft, cream or newspaper. Preview card opens the animated receiving experience; its back arrow returns to the editor. Blank messages leave the flowers centered.
+Choose Digital delivery, add optional names/message and choose kraft, cream or newspaper. The recipient gets a wrapped bouquet on a table and unwraps it. Preview card opens the animated receiving experience; its back arrow returns to the editor. Blank messages leave the flowers centered.
 
 **Download gift file** produces `petal-gift.html`: a standalone card containing its renderer, styles, bouquet and already-arranged flower positions. Recipients open the attachment in a browser; it needs no running Petal server, account, network request or worker to arrange the flowers. Some mail/messaging apps restrict HTML attachments or only show a preview; the recipient should open the file in a full browser. Reduced motion, keyboard opening, replay and Save image are supported.
 
@@ -67,7 +67,7 @@ This pass prioritizes complete local editing → saved design → digital gift o
 
 Remaining external work, in priority order: calibrate and photograph a small physical print; test file attachments on more phone browsers and messaging apps; optionally deploy the static gift/editor pages for public links. A model-backed request reader is optional future work behind the existing bounded request interface. No fake sending, ordering, authentication or AI success state is implemented.
 
-The automated browser environment permits HTTP/HTTPS and blocks local `file:` navigation. Generated gift downloads and their bundled worker/data contracts were checked; opening a downloaded HTML attachment directly still needs a manual browser check in that environment.
+A generated gift file was opened straight from disk in desktop Chrome and unwrapped without errors. Phone browsers and messaging apps still need a manual check.
 
 ## Scope changes from the course proposal
 

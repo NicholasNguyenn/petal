@@ -1,79 +1,101 @@
 /* Fonts ship with Petal (app/fonts, licenses beside them) so pages render offline. */
 @font-face { font-family:'Figtree'; font-style:normal; font-weight:400 800; font-display:swap; src:url(fonts/figtree-latin.woff2) format('woff2'); }
 @font-face { font-family:'Permanent Marker'; font-style:normal; font-weight:400; font-display:swap; src:url(fonts/permanent-marker-latin.woff2) format('woff2'); }
-:root { color-scheme:dark; --ivory:#f7ecdc; --gold:#ddbd88; --muted:#b8a9b5; font-family:Figtree,system-ui,sans-serif; color:var(--ivory); background:#09080f; }
+/* The gift opens in the stall's daylight: a sage wall with window light on it, behind the oak table (gift-scene.js). */
+:root { color-scheme:light; --ink:#17211d; --ink-soft:#46544c; --awning:#0f4a3b; --paper:#fff9ec; --paper-edge:#eadfc6; --marigold:#ffd83d; --ease:cubic-bezier(.16,1,.3,1); --marker:'Permanent Marker','Segoe Print',cursive; font-family:Figtree,system-ui,sans-serif; color:var(--ink); background:#d5dfcd; }
 * { box-sizing:border-box; }
 [hidden] { display:none!important; }
-body { margin:0; width:100%; height:100dvh; overflow:hidden; background:radial-gradient(ellipse at 48% 55%,#251725 0,#12101c 43%,#08080e 82%); }
+body { margin:0; width:100%; height:100dvh; overflow:hidden; background:linear-gradient(#e9efe2,#d3decb 46%,#bccab3); }
 button,a { -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
-button { font:inherit; cursor:pointer; }
+button { font:inherit; color:inherit; cursor:pointer; }
 a { color:inherit; }
-button:focus-visible,a:focus-visible { outline:2px solid var(--gold); outline-offset:6px; }
-#experience,#gift-stage { position:absolute; inset:0; }
+button:focus-visible,a:focus-visible { outline:3px solid var(--awning); outline-offset:3px; }
+#experience,#gift-stage,.window-light { position:absolute; inset:0; }
+#experience { overflow:hidden; }
 #gift-stage canvas { width:100%; height:100%; display:block; touch-action:none; outline:0; }
-.vignette { position:absolute; inset:0; pointer-events:none; box-shadow:inset 0 0 120px 24px #03030966; }
-.card-control { position:absolute; z-index:2; padding:0; border:0; background:transparent; border-radius:4px; }
-.card-control:focus-visible { outline:1px solid #f5d8a9a0; outline-offset:10px; }
+/* Sun through a four-pane window, falling across the wall. */
+.window-light { opacity:.85; }
+.window-light::before { content:''; position:absolute; left:4%; top:-16%; width:min(56vw,820px); height:78%; transform:skewX(-19deg); filter:blur(13px);
+  background:linear-gradient(90deg,transparent 47.6%,#c6d3bd 48.6% 51.4%,transparent 52.4%),linear-gradient(transparent 53%,#c6d3bd 54% 56.5%,transparent 57.5%),linear-gradient(#fffdf2cc,#fff6dcaa); }
+
+/* The invitation: the whole parcel is the button, its label under it. */
+.card-control { position:absolute; z-index:2; padding:0; border:0; background:transparent; border-radius:24px; }
+.card-control span { position:absolute; left:50%; top:100%; translate:-50% 14px; padding:13px 26px; border-radius:99px; background:var(--awning); color:var(--paper); font-weight:700; font-size:17px; line-height:1.1; box-shadow:0 10px 22px -10px rgb(4 28 22 / .7); animation:invite .6s .35s var(--ease) both; transition:background .15s,scale .15s; }
+.card-control:hover span { background:#17694f; }
+.card-control:active span { scale:.96; }
+@keyframes invite { from { opacity:0; transform:translateY(8px); } }
 .skip-control { position:fixed; z-index:6; top:20px; right:24px; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); border:0; }
-.skip-control:focus-visible { width:auto; height:auto; min-height:44px; padding:10px 15px; margin:0; clip-path:none; background:#17121e; color:var(--ivory); }
+.skip-control:focus-visible { width:auto; height:auto; min-height:44px; padding:10px 15px; margin:0; clip-path:none; border-radius:8px; background:var(--paper); }
+.on-its-way { position:absolute; left:0; right:0; top:44%; margin:0; text-align:center; font-weight:600; color:var(--ink-soft); opacity:0; }
+body[data-phase="loading"] .on-its-way { animation:late .5s 1.2s both; }
+@keyframes late { to { opacity:1; } }
+
+/* Nothing but the gift until it is open: then Petal's tag signs the corner. */
 header { position:fixed; z-index:5; top:0; left:0; width:100%; padding:22px 28px; display:flex; align-items:center; pointer-events:none; }
 header a,header button { pointer-events:auto; }
-#edit-card { display:inline-flex; align-items:center; gap:4px; min-height:40px; margin-right:16px; padding:0 14px 0 8px; border:1px solid #f7ecdc40; border-radius:8px; color:#efe2dc; text-decoration:none; font-size:14px; font-weight:600; }
+#edit-card { display:inline-flex; align-items:center; gap:4px; min-height:44px; margin-right:16px; padding:0 14px 0 8px; border:1px solid #17211d55; border-radius:8px; text-decoration:none; font-size:14px; font-weight:600; }
 #edit-card svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; }
+.petal-tag { position:relative; display:inline-flex; align-items:center; min-height:34px; padding:4px 14px 4px 24px; background:var(--marigold); color:var(--ink); clip-path:polygon(13px 0,100% 0,100% 100%,13px 100%,0 50%); font:400 18px/1 var(--marker); text-decoration:none; rotate:-4deg; opacity:0; visibility:hidden; transition:opacity .8s 1.2s,visibility 0s 1.2s; }
+.petal-tag::before { content:''; position:absolute; left:11px; top:50%; width:6px; height:6px; margin-top:-3px; border-radius:50%; background:var(--ink); }
+body:is([data-phase="open"],[data-phase="fallback"],[data-phase="error"]) .petal-tag { opacity:1; visibility:visible; }
 .quiet-controls { display:none; margin-left:auto; }
-body[data-phase="open"] .quiet-controls { display:flex; }
-.quiet-controls button { display:grid; place-items:center; width:40px; height:40px; padding:10px; color:#c9bdc9; background:none; border:0; }
-#sound svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.3; }
-#sound[aria-pressed="false"] svg { opacity:.5; }
-.personal-note { position:absolute; z-index:3; right:6.5%; top:47%; width:min(30vw,365px); transform:translateY(-35%); padding:25px 12px 28px; opacity:0; transition:opacity 1.3s,transform 1.3s; text-align:center; }
-body[data-note="true"] .personal-note { opacity:1; transform:translateY(-28%); }
-.note-heading { font-size:17px; font-weight:600; color:#ead9dc; letter-spacing:0; text-transform:none; margin:0 0 18px; overflow-wrap:anywhere; }
+body:is([data-phase="waiting"],[data-phase="opening"],[data-phase="open"]) .quiet-controls { display:flex; }
+.quiet-controls button { display:grid; place-items:center; width:44px; height:44px; padding:10px; background:none; border:0; border-radius:50%; }
+.quiet-controls button:hover { background:#17211d14; }
+#sound svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.6; }
+#sound[aria-pressed="false"] svg { opacity:.7; }
+#sound[aria-pressed="true"] .muted { display:none; }
+
+/* The note is a paper card laid down beside the flowers; what to do next waits until it has been read. */
+.personal-note { position:absolute; z-index:3; right:7%; top:50%; width:min(31vw,390px); translate:0 -50%; text-align:center; }
+.note-card { padding:34px 34px 30px; background:var(--paper); border-radius:3px; text-align:left; rotate:-1.6deg; box-shadow:0 1px 2px rgb(60 44 20 / .3),0 22px 34px -18px rgb(60 44 20 / .6); opacity:0; transform:translate(40px,46px) rotate(5deg); transition:opacity .5s,transform 1s var(--ease); }
+body[data-note="true"] .note-card { opacity:1; transform:none; }
+.note-heading { margin:0 0 12px; font-size:17px; font-weight:600; color:var(--ink-soft); overflow-wrap:anywhere; }
 .note-heading.sr { margin:0; }
-blockquote { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; font:500 clamp(22px,2.15vw,31px)/1.32 'Cormorant Garamond',Georgia,serif; color:#f3e5dd; max-height:320px; overflow:auto; scrollbar-width:thin; scrollbar-color:#b28b7980 transparent; }
+blockquote { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; font-weight:500; font-size:clamp(19px,1.6vw,23px); line-height:1.48; max-height:42dvh; overflow:auto; scrollbar-width:thin; padding-bottom:14px; mask-image:linear-gradient(#000 calc(100% - 26px),transparent calc(100% - 2px)); }
 blockquote:empty,#gift-signature:empty { display:none; }
-#gift-signature { color:#d9b2b9; font:italic 23px 'Cormorant Garamond',Georgia,serif; margin:23px 0 0; overflow-wrap:anywhere; }
-.note-actions { display:flex; align-items:center; justify-content:center; gap:25px; flex-wrap:wrap; margin-top:30px; }
-.note-actions button { border:0; border-bottom:1px solid #f7ecdc59; padding:7px 0; background:none; color:#eadbd6; font-size:15px; font-weight:600; min-height:44px; }
-#keep { color:#e4c7a2; }
-.keep-status { color:#a796a5; font-size:12px; min-height:18px; line-height:1.5; margin:10px 0 0; }
-.sr { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; }
-.gift-error { position:absolute; z-index:4; top:36%; left:50%; transform:translateX(-50%); width:min(90vw,490px); padding:30px; text-align:center; background:#18121feb; border:1px solid #6d535c; border-radius:14px; }
-.gift-error h2 { font:500 30px 'Cormorant Garamond',Georgia,serif; margin:0 0 15px; }
-.gift-error p,.gift-error a { font-size:13px; line-height:1.6; color:#c7b7c7; }
-.gift-error a { display:inline-block; margin-top:20px; }
-body[data-phase="fallback"] #gift-stage { display:none; }
-body[data-phase="fallback"] .personal-note { top:43%; left:50%; right:auto; width:min(85vw,400px); transform:translateX(-50%); opacity:1; }
-body[data-phase="fallback"] #replay { display:none; }
-@media(max-width:900px) {
-  header { padding:16px; }
-  .personal-note { left:24px; right:24px; top:auto; bottom:7.8%; width:auto; padding:12px 14px 2px; transform:translateY(12px); background:linear-gradient(transparent,#100d18d9 32%,#100d18e6); border-radius:8px; }
-  body[data-note="true"] .personal-note { transform:translateY(0); }
-  .note-heading { margin-bottom:12px; }
-  blockquote { font-size:23px; max-height:135px; }
-  #gift-signature { font-size:20px; margin-top:13px; }
-  .note-actions { margin-top:18px; }
-  .keep-status { margin:4px 0 0; min-height:10px; }
-}
-@media(max-height:650px) and (min-width:901px) { .personal-note { top:43%; padding-top:0; } blockquote { max-height:180px; font-size:24px; } #gift-signature { margin-top:15px; } }
-@media(prefers-reduced-motion:reduce) { *,*::before { transition:none!important; animation:none!important; } }
-
-body[data-has-message="false"]:not([data-phase="fallback"]) .personal-note { left:50%; right:auto; top:auto; bottom:24px; width:min(90vw,560px); padding:0; transform:translateX(-50%); background:none; display:flex; flex-wrap:wrap; justify-content:center; align-items:baseline; column-gap:14px; }
-body[data-has-message="false"]:not([data-phase="fallback"]) blockquote { display:none; }
-body[data-has-message="false"]:not([data-phase="fallback"]) .note-heading { margin:0; }
-body[data-has-message="false"]:not([data-phase="fallback"]) #gift-signature { font-size:20px; margin:0; }
-body[data-has-message="false"]:not([data-phase="fallback"]) .note-actions { flex-basis:100%; margin-top:12px; }
-body[data-has-message="false"]:not([data-phase="fallback"]) .keep-status { position:absolute; top:100%; left:0; right:0; margin:3px 0 0; }
+.note-card:has(blockquote:empty) { width:max-content; max-width:100%; margin-inline:auto; }
+.note-card:has(blockquote:empty) #gift-signature { margin:0; }
+#gift-signature { margin:8px 0 0; font:400 27px/1.15 var(--marker); text-align:right; overflow-wrap:anywhere; }
+.note-actions,.make-back,.made-with { opacity:0; transition:opacity .8s; }
+body[data-note="true"] .note-actions { opacity:1; transition-delay:1.5s; }
+body[data-note="true"] :is(.make-back,.made-with) { opacity:1; transition-delay:2.1s; }
+.note-actions { display:flex; align-items:center; justify-content:center; gap:6px; flex-wrap:wrap; margin-top:26px; }
+.note-actions button { min-height:44px; padding:0 16px; border:0; border-radius:8px; background:none; font-size:15px; font-weight:600; text-decoration:underline; text-decoration-color:#17211d55; text-underline-offset:4px; }
+.note-actions button:hover { text-decoration-color:currentColor; }
+.make-back { display:inline-flex; align-items:center; justify-content:center; min-height:44px; margin-top:6px; padding:0 20px; border:1.5px solid var(--ink); border-radius:99px; font-weight:700; font-size:15px; text-decoration:none; }
+.make-back:hover { background:var(--ink); color:var(--paper); }
+.made-with { margin:12px auto 0; color:#33413a; font-size:13px; line-height:1.45; text-wrap:balance; }
+.keep-status { margin:8px 0 0; font-size:13px; line-height:1.5; color:var(--ink); }
 .keep-status:empty { display:none; }
+.sr { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; }
+/* With no note the flowers stand alone, centred, over one quiet row. */
+body[data-has-note="false"]:not([data-phase="fallback"]) .personal-note { right:auto; left:50%; top:auto; bottom:22px; width:min(92vw,560px); translate:-50% 0; }
+body[data-has-note="false"] .note-card { display:none; }
+body[data-has-note="false"]:not([data-phase="fallback"]) .note-actions { margin-top:0; }
 
-/* Petal's hang tag signs the night stage: the builder logo's marigold card stock, linking back to make a bouquet. */
-.petal-tag { position:relative; display:inline-flex; align-items:center; min-height:34px; padding:4px 14px 4px 24px; background:#ffd83d; color:#17211d; clip-path:polygon(13px 0,100% 0,100% 100%,13px 100%,0 50%); font-family:'Permanent Marker', 'Segoe Print', cursive; font-size:18px; font-weight:400; line-height:1; text-decoration:none; rotate:-4deg; }
-.petal-tag::before { content:''; position:absolute; left:11px; top:50%; width:6px; height:6px; margin-top:-3px; border-radius:50%; background:#17211d; }
-.petal-tag:focus-visible { outline-offset:4px; }
-/* The ending invites a reply in kind: the same card stock as the tag, the one bright control on the page. */
-.make-back { display:inline-flex; align-items:center; justify-content:center; min-height:44px; margin-top:18px; padding:0 22px; border-radius:99px; background:#ffd83d; color:#17211d; font-weight:700; font-size:15px; text-decoration:none; }
-.make-back:hover { background:#ffe36e; }
-body[data-has-message="false"]:not([data-phase="fallback"]) .make-back { margin-top:10px; }
+.gift-error { position:absolute; z-index:4; top:36%; left:50%; translate:-50% 0; width:min(90vw,490px); padding:30px; text-align:center; background:var(--paper); border-radius:6px; box-shadow:0 22px 34px -18px rgb(60 44 20 / .6); }
+.gift-error h2 { margin:0 0 12px; font-size:23px; font-weight:800; }
+.gift-error p,.gift-error a { font-size:15px; line-height:1.6; }
+.gift-error p { margin:0; }
+.gift-error a { display:inline-block; margin-top:16px; font-weight:700; }
+body[data-phase="fallback"] :is(#gift-stage,#replay) { display:none; }
+body[data-phase="fallback"] .personal-note { top:46%; left:50%; right:auto; width:min(88vw,420px); translate:-50% -50%; }
+
+@media(max-width:900px) {
+  header { padding:14px 16px; }
+  .window-light::before { width:92vw; height:60%; }
+  .personal-note { left:16px; right:16px; top:auto; bottom:14px; width:auto; translate:none; }
+  .note-card { max-width:440px; margin:0 auto; padding:20px 22px 18px; rotate:-1deg; }
+  .note-heading { margin-bottom:8px; font-size:15px; }
+  blockquote { font-size:18px; max-height:21dvh; }
+  #gift-signature { font-size:22px; margin-top:2px; }
+  .note-actions { margin-top:8px; }
+  .make-back { margin-top:0; }
+  .made-with { margin-top:8px; }
+}
+@media(max-height:650px) and (min-width:901px) { .note-card { padding:22px 26px 20px; } blockquote { font-size:18px; } .note-actions { margin-top:12px; } }
+@media(prefers-reduced-motion:reduce) { *,*::before { transition:none!important; animation:none!important; } body[data-phase="loading"] .on-its-way { opacity:1; } }
+
 /* Inside the share page's preview the page chrome and the reply invitation belong to the sender's own page. */
-.made-with { max-width:34ch; margin:12px auto 0; color:#bfb2ad; font-size:13px; line-height:1.45; text-align:center; text-wrap:balance; }
-body[data-has-message="false"]:not([data-phase="fallback"]) .made-with { flex-basis:100%; max-width:none; margin-top:10px; }
-body[data-embed="true"] header, body[data-embed="true"] .make-back, body[data-embed="true"] .made-with { display:none; }
+body[data-embed="true"] :is(header,.make-back,.made-with) { display:none; }

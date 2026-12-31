@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import { arrival, unwrap, bloom, petalFall, tease, ARRIVAL, OPENING } from './gift-timeline.js';
+const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-3, `${a} ≈ ${b}`);
+const down = arrival(ARRIVAL); near(down.y, 0); near(down.turn, 0); near(down.press, 0);
+const start = unwrap(0); near(start.closed, 1); near(start.flared, 0); near(start.bow, 1); near(start.fall, 0);
+const end = unwrap(OPENING); for (const key of ['closed', 'flared', 'bow']) near(end[key], 0); for (const key of ['fall', 'camera', 'note']) near(end[key], 1);
+for (let t = 0; t < OPENING; t += .02) { const p = unwrap(t); assert.ok(p.closed >= 0 && p.flared >= 0 && p.closed + p.flared <= 1 + 1e-9, 'paper shapes blend'); }
+assert.ok(unwrap(.45).closed > .99, 'the bow is undone before the paper moves');
+assert.ok(unwrap(2.6).note === 0, 'the note waits for the flowers');
+for (const reach of [0, .5, 1]) { const b = bloom(OPENING, reach); near(b.scale, 1); near(b.spread, 1); near(b.turn, 0); }
+assert.ok(bloom(1.6, 0).scale > bloom(1.6, 1).scale, 'the middle opens first');
+near(petalFall(OPENING, 1.3).down, 1);
+for (let t = 0; t < 12; t += .017) assert.ok(Math.abs(tease(t)) <= 1 && Object.values(arrival(t)).every(Number.isFinite));
+console.log('ok gift timing: set down, bow before paper, flowers from the middle, then the note');

@@ -507,3 +507,14 @@ In the opening bouquet the three spikes settle lower than the blooms (bases 172â
 - **Help card:** a first visit shows three short lines at the lower left, without the key list. On a phone it only opens from Tools, since it covered the flower picker.
 - **Share page:** the picture is cropped to the bouquet, which stands on the same table, and the two choices are cards.
 - **Left alone:** the gift page's dark reveal, and the colours and type of the rest of the site.
+
+## 2026-12-31: The digital gift is a parcel you unwrap
+
+![Before and after](docs/screenshots/gift-unwrap.png)
+
+- **Why:** the old reveal flew a glowing card through a night sky. It borrowed its drama from effects, looked nothing like the rest of Petal, and hid the paper that the sender had chosen until the end. This replaces the dark reveal that the entry above left alone.
+- **Now:** the wrapped bouquet is set down on the builder's oak table in daylight, rustles while it waits, and is unwrapped: bow, paper, flowers from the middle outward, a few loose petals, then a signed paper note. Buttons come last. `gift-timeline.js` holds the timing.
+- **Paper:** each sheet has one grid in three shapes (closed, falling open, open), so it can blend between them. The open shape is one cone just wide enough to clear every flower.
+- **Shadows** are redrawn only while something moves, and every other frame then. Sway in the finished bouquet doesn't move its shadow.
+- **Fixed on the way:** flowers were drawn far too dark on the gift page, because their shading data was dropped when parts were merged. Names too long for the tag take two lines, then an ellipsis.
+- **Gift files** now carry Petal's two fonts. Files downloaded before this keep the old reveal and the dark flowers. Links show the new one.

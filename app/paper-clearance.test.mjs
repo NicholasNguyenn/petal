@@ -11,4 +11,5 @@ for(let k=0;k<triangles.length;k+=9)for(let i=0;i<=30;i++)for(let j=0;j<=30-i;j+
 }
 for(let y=0;y<60;y+=.2)assert.ok(Math.abs(envelope(y+.1)-envelope(y))<=.10001,'soft radial transition');
 assert.equal(paperEnvelope([],120)(20),3);
+const steep=paperEnvelope(triangles,70,3,2);for(let y=0;y<60;y+=.5)assert.ok(steep(y)<=envelope(y)+1e-9&&steep(y)>=3,'a steeper wrap hugs closer');
 console.log('Paper triangle clearance and smoothness pass.');

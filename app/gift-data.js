@@ -65,3 +65,9 @@ export async function decodeGift(hash) {
   try { return normalizeGift(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))); }
   catch (error) { throw new Error(error instanceof SyntaxError ? 'This card’s link is incomplete.' : error.message); }
 }
+// A name cut to what `fits`, ending in an ellipsis; whole when it already fits.
+export function shorten(text, fits) {
+  let letters = [...text], label = text;
+  while (letters.length && !fits(label)) { letters.pop(); label = letters.join('').trimEnd() + '…'; }
+  return label;
+}
