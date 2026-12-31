@@ -103,7 +103,12 @@ export function createGiftScene(stage, gift, { control, onPhase, onReady, onNote
 
   const parcel = new THREE.Group(), model = new THREE.Group(); parcel.position.y = TABLE; model.rotation.x = -Math.PI / 2; parcel.add(model); parcel.visible = false; scene.add(parcel);
   const items = [], petals = [];   // items: what the tie holds, each {holder, home, axis, lean, reach}, moved as rigid pieces
-  let wrapper = null, batches = [];
+  // The dark where the gift meets the table, which a shadow map is too coarse to draw. It fades as the parcel lifts.
+  const smudge = document.createElement('canvas'); smudge.width = smudge.height = 128;
+  { const c = smudge.getContext('2d'), g = c.createRadialGradient(64, 64, 14, 64, 64, 64); g.addColorStop(0, 'rgb(58 36 14 / .75)'); g.addColorStop(.45, 'rgb(58 36 14 / .42)'); g.addColorStop(1, 'rgb(58 36 14 / 0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); }
+  const contact = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(smudge), transparent: true, depthWrite: false, toneMapped: false }));
+  contact.rotation.x = -Math.PI / 2; contact.position.y = TABLE + .15; contact.visible = false; scene.add(contact);
+  let wrapper = null, batches = [], foot = 0;
 
   let phase = 'loading', started = 0, opened = null, arrivedAt = 0, ready = false, noteShown = false, queuedSkip = false, hover = 0, cardHover = false, invitationHover = false, tiltX = 0, tiltY = 0, aimX = 0, aimY = 0, lastPointer = null, screenBounds = null, approach = 0, loosened = 0;
   let width = 1, height = 1, mobile = false, currentFrame = 0;
@@ -146,7 +151,7 @@ export function createGiftScene(stage, gift, { control, onPhase, onReady, onNote
     arrange(item => bloom(t, item.reach));
     for (const p of petals) {
       const f = petalFall(t, p.delay); p.mesh.visible = f.visible; if (!f.visible) continue;
-      p.mesh.position.set(p.x + (p.toX - p.x) * f.drift + f.rock * 15, p.y + (1.2 - p.y) * f.down, p.z + (p.toZ - p.z) * f.drift);
+      p.mesh.position.set(p.x + (p.toX - p.x) * f.drift + f.rock * 15, p.y + (p.rest - p.y) * f.down, p.z + (p.toZ - p.z) * f.drift);
       p.mesh.rotation.set(-Math.PI / 2 + f.rock * .8 + p.lie * f.down, f.rock * .7 + p.lie * .6 * f.down, p.spin + f.down * 2.4);
     }
     if (t >= OPENING || (odd = !odd)) renderer.shadowMap.needsUpdate = true;   // shadows are redrawn only while something is posed, every other frame
@@ -212,7 +217,7 @@ export function createGiftScene(stage, gift, { control, onPhase, onReady, onNote
       return { p, home: new THREE.Matrix4().compose(vec([p.x, p.y, p.z]), facing(dir), new THREE.Vector3(long * .7, Math.min(long * .75, .6 * rim / scale), long * (1 + .12 * Math.sin(i * 11)))) };
     }));
     wrapper = createGiftWrap(gift.wrap, { radius: Math.max(16, Math.min(66, across * scale * .31)), height, rim, waist, waistR, closedHeight: Math.max(130, top * .97), reach: across * scale * .56, tag: giftTag(gift.to.trim()) });
-    parcel.add(wrapper);
+    parcel.add(wrapper); foot = waistR * 1.9; contact.scale.setScalar(foot * 3); contact.visible = true;
     // A few petals in the bouquet's own colours, shaken loose as the paper opens.
     const shape = petalShape(), petalled = flowers.filter(f => f.species !== 'lavender');
     let seed = 23; const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
@@ -220,7 +225,11 @@ export function createGiftScene(stage, gift, { control, onPhase, onReady, onNote
       const flower = petalled[Math.floor(random() * petalled.length)], a = -.35 + (i + random() * .8) / 7 * (Math.PI + .7), from = across * scale * .45, to = 78 + random() * 74;
       const mesh = new THREE.Mesh(shape, new THREE.MeshStandardMaterial({ color: COLORS[flower.color] || '#e9a3c4', roughness: .7, envMapIntensity: .6, side: THREE.DoubleSide }));
       mesh.castShadow = mesh.receiveShadow = true; mesh.visible = false; parcel.add(mesh);
-      petals.push({ mesh, delay: random() * 1.3, spin: random() * 6, lie: random() * .5 - .25, x: Math.cos(a) * from, z: Math.sin(a) * from, y: top * (.55 + random() * .25), toX: Math.cos(a) * to * (mobile ? .8 : 1.25), toZ: Math.sin(a) * to + 14 });
+      const delay = random() * 1.3, spin = random() * 6, lie = random() * .5 - .25;
+      // How high it must lie for its lowest point to touch the table, not sink in.
+      const settled = new THREE.Euler(-Math.PI / 2 + lie, lie * .6, spin + 2.4), at = shape.attributes.position, v = new THREE.Vector3(); let lowest = Infinity;
+      for (let k = 0; k < at.count; k++) lowest = Math.min(lowest, v.fromBufferAttribute(at, k).applyEuler(settled).y);
+      petals.push({ mesh, delay, spin, lie, rest: .25 - lowest, x: Math.cos(a) * from, z: Math.sin(a) * from, y: top * (.55 + random() * .25), toX: Math.cos(a) * to * (mobile ? .8 : 1.25), toZ: Math.sin(a) * to + 14 });
     }
     parcel.position.y = TABLE; parcel.visible = true; cameraFrame(0, true); pose(OPENING); await renderer.compileAsync(scene, camera);
     // Draw both ends of the show before the clock starts: the open bouquet sends every flower to the graphics card now, not mid-unwrapping.
@@ -281,6 +290,9 @@ export function createGiftScene(stage, gift, { control, onPhase, onReady, onNote
       if (u.note > .1 && !noteShown) { noteShown = true; onNote(); }
       if (t >= OPENING) finishOpen();
     }
+    // Tipping it would push one side of the foot into the table, so it rises by as much.
+    if (phase === 'waiting' || phase === 'opening') parcel.position.y = TABLE + foot * (Math.abs(parcel.rotation.x) + Math.abs(parcel.rotation.z));
+    contact.material.opacity = 1 - smooth((parcel.position.y - TABLE) / 60);
     positionControl();
     if (phase === 'open') controls.update(dt);
     renderer.render(scene, camera);

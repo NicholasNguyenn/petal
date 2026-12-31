@@ -537,3 +537,7 @@ The wrap read as clay. Three faults, worst first, fixed in this order:
 1. **Shape.** It was a bowl that climbed past the lowest flowers. Paper bends only one way, so it is now a straight cone from the tie. `posy.js tuck()` ends it under the outermost heads, which spill over it. This replaces the clearance envelope (`paper-clearance.js`, removed), which pushed the paper out around every flower.
 2. **Folds.** The surface is flat facets between creases: pleats from the tie, short gathers just above it, and light crumpling. All sheets share one fold map, so stacked sheets never cut through each other. Edges are cut straight and rise to pointed corners.
 3. **Material.** Fibres, lit cut edges, shade in the creases and beside the overlap, and a tissue lining. Newsprint has real words at their true size.
+
+**Standing on the table.** The foot used to be a flat cut level with the wood, with no shadow under it, and tilting the parcel pushed one side through the table. It now rests on its pleat tips over a soft contact shadow, and a tilted parcel is raised by as much as its foot would sink. Fallen petals rest on their lowest point.
+
+**String.** The flat ribbon is now two-ply twisted twine with stray fibres, wound four times, knotted, with frayed ends. The tag keeps its loop of twine when it falls.

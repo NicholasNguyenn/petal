@@ -50,7 +50,8 @@ function sheet({radius,height,rim,waist,waistR,closedHeight,reach},{start,end,to
   for(let j=0;j<=rows;j++)for(let i=0;i<=n;i++){
     const u=i/n,v=j/rows,a=start+(end-start)*u,k=Math.max(0,(v-FOOT)/(1-FOOT)),put=(to,r,y)=>to.push(Math.sin(a)*r,y,Math.cos(a)*r);
     if(v<=FOOT){
-      const y=waist*v/FOOT,skirt=Math.pow(1-v/FOOT,1.5),r=waistR*(1+.8*skirt)*(1+.16*pleats(a,22,1)*(.4+skirt)+.08*pleats(a,46,2))+layer;
+      // It stands on the tips of its pleats; the paper between them arches just clear of the table.
+      const y=waist*v/FOOT+(.5+2.6*(.5-.5*pleats(a,22,1))+1.2*hash(Math.round(a*3.5),4))*Math.pow(1-v/FOOT,2),skirt=Math.pow(1-v/FOOT,1.5),r=waistR*(1+.8*skirt)*(1+.16*pleats(a,22,1)*(.4+skirt)+.08*pleats(a,46,2))+layer;
       for(const to of Object.values(shapes))put(to,r,y);
     }else{
       const upper=THREE.MathUtils.smoothstep(k,.05,.9),fold=.09*Math.sin(2*a+.6)+.035*Math.sin(5*a+1);
@@ -77,21 +78,32 @@ function sheet({radius,height,rim,waist,waistR,closedHeight,reach},{start,end,to
   geometry.morphAttributes.normal=[closed.attributes.normal,flared.attributes.normal];
   return geometry;
 }
-function ribbonStrip(points,width,material) {
-  const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p))),vertices=[],indices=[];
-  for(let i=0;i<=36;i++){
-    const t=i/36,p=curve.getPoint(t),d=curve.getTangent(t),normal=new THREE.Vector3(-d.y,d.x,0).normalize().multiplyScalar(width/2);
-    vertices.push(p.x+normal.x,p.y+normal.y,p.z,p.x-normal.x,p.y-normal.y,p.z);
-    if(i<36){const k=i*2;indices.push(k,k+1,k+2,k+1,k+3,k+2);}
+// Twine: two plies twisted round each other along a path, with stray fibres and, at a cut end, a little fray.
+function twine(points,material,{r=1.05,fray=false,closed=false}={}) {
+  const path=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)),closed),length=path.getLength(),n=Math.max(12,Math.ceil(length/.75)),frames=path.computeFrenetFrames(n,closed),turns=Math.max(1,Math.round(length/(r*5.2)));
+  const at=Array.from({length:n+1},(_,i)=>path.getPointAt(i/n)),out=(i,angle,far)=>at[i].clone().addScaledVector(frames.normals[i],Math.cos(angle)*far).addScaledVector(frames.binormals[i],Math.sin(angle)*far);
+  const group=new THREE.Group(),hairs=[];
+  for(const ply of [0,Math.PI]){
+    const strand=new THREE.CatmullRomCurve3(at.map((_,i)=>out(i,ply+i/n*turns*2*Math.PI,r*.5)));
+    group.add(new THREE.Mesh(new THREE.TubeGeometry(strand,n,r*.6,6),material));
   }
-  const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geometry.setIndex(indices);geometry.computeVertexNormals();return new THREE.Mesh(geometry,material);
+  for(let i=2;i<n-2;i+=3){const angle=hash(i,n)*6.3,from=out(i,angle,r),to=out(Math.min(n,i+2),angle+.5,r*(1.5+hash(n,i)*1.1));hairs.push(...from.toArray(),...to.toArray());}
+  if(fray)for(let i=0;i<9;i++){const end=at[n],dir=frames.tangents[n].clone().multiplyScalar(2.2+hash(i,3)*1.8),angle=i*2.4;hairs.push(...end.toArray(),...end.clone().add(dir).addScaledVector(frames.normals[n],Math.cos(angle)*1.4).addScaledVector(frames.binormals[n],Math.sin(angle)*1.4).toArray());}
+  const fuzz=new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(hairs,3)),new THREE.LineBasicMaterial({color:material.color,transparent:true,opacity:.65}));
+  group.add(fuzz);return group;
 }
-// A bow facing +z about its knot: two loops that can be drawn in, and two loose tails.
-function bow(ribbon,size=1) {
+// Twine wound a few times round a gathered waist, each turn lying a little askew on the last.
+function coils(r,y,material,count=4) {
+  const points=[];for(let i=0;i<=count*20;i++){const a=i/20*2*Math.PI;points.push([Math.sin(a)*(r+.25*Math.sin(a*1.7)),y+(i/(count*20)-.5)*count*1.95+.45*Math.sin(a+1),Math.cos(a)*(r+.25*Math.sin(a*1.7))]);}
+  return twine(points,material);
+}
+// A tied bow facing +z about its knot: two drooping loops that can be drawn in, and two loose tails. `out` is how far
+// the tails must swing forward to hang clear of the paper below.
+function bow(material,size=1,out=0) {
   const group=new THREE.Group(),loops=new THREE.Group();
-  loops.add(ribbonStrip([[0,0,0],[-8,10,3],[-17,10,2],[-15,1,1],[-7,-1,2],[0,0,0]],3,ribbon),ribbonStrip([[0,0,0],[9,9,2],[18,7,3],[14,-1,1],[6,-1,2],[0,0,0]],3,ribbon));
-  const tails=[ribbonStrip([[0,-1,0],[-5,-8,3],[-13,-19,2]],3.2,ribbon),ribbonStrip([[1,-1,0],[8,-8,4],[14,-17,2]],3.2,ribbon)];
-  const knot=new THREE.Mesh(new THREE.SphereGeometry(2.5,16,12),ribbon);knot.scale.set(1.15,.8,.7);
+  loops.add(twine([[0,0,2],[-5,5,4],[-13,7.5,4.6],[-19,3,3.8],[-16.5,-4,3.2],[-8,-3.6,3.6],[0,0,2.6]],material),twine([[0,0,2],[6,4,4.4],[13,5.4,5],[17.5,0,4],[14,-6,3.4],[6.5,-4,3.6],[0,0,2.6]],material));
+  const tails=[twine([[0,0,2],[-3.5,-5,4+out*.3],[-5,-11,3.6+out*.7],[-9.5,-18,3+out]],material,{fray:true}),twine([[0,0,2],[4.5,-4,4+out*.3],[8.5,-9,3.8+out*.6],[9,-15.5,3+out]],material,{fray:true})];
+  const knot=new THREE.Group();knot.add(twine([[-1.6,1.9,2],[.3,2.5,4.4],[2.1,.6,4.8],[.9,-1.9,4.2],[-1.4,-2,2.4]],material),twine([[1.9,1.6,2],[-.6,1.2,4.9],[-2.2,-.7,4],[.4,-2.6,2.2]],material));
   group.add(loops,...tails,knot);group.scale.setScalar(size);group.userData={loops,tails};return group;
 }
 // The gift's paper. `reach` is how wide the paper falls before it settles round the flowers.
@@ -112,15 +124,14 @@ export function createGiftWrap(value,{radius=55,height=120,rim=80,waist=24,waist
     const geometry=sheet(size,spec);
     for(const material of spec.lining?[tissue]:[front,back]){const m=new THREE.Mesh(geometry,material);m.castShadow=material!==back;m.receiveShadow=true;m.frustumCulled=false;morphs.push(m);group.add(m);}
   }
-  const ribbon=new THREE.MeshStandardMaterial({color:p.ribbon,roughness:.55,envMapIntensity:.7,side:THREE.DoubleSide});
-  const band=(r,wide,y)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,wide,64,1,true),ribbon);m.position.y=y;m.castShadow=true;return m;};
-  const r=waistR*1.3+4,low=bow(ribbon,Math.max(.75,Math.min(1.1,radius/55)));low.position.set(0,waist,r+1.4);group.add(band(r,3.6,waist),low);
-  const neck=waist+(closedHeight-waist)*.835,tie=new THREE.Group(),loop=band(10.5,4.2,neck),top=bow(ribbon,1.25);
-  tie.position.set(0,neck,12);tie.add(top);if(tag){tie.add(tag);top.userData.tails.forEach((m,i)=>{m.rotation.z=i?.75:-.75;});}
+  const string=new THREE.MeshStandardMaterial({color:p.ribbon,roughness:.95,envMapIntensity:.6});
+  const r=waistR*1.2+3.4,low=bow(string,Math.max(.75,Math.min(1.05,radius/55)),waistR*.55);low.position.set(0,waist,r-.6);group.add(coils(r,waist,string),low);
+  const neck=waist+(closedHeight-waist)*.835,tie=new THREE.Group(),loop=coils(10.5,neck,string),top=bow(string,1.2);
+  tie.position.set(0,neck,12);tie.add(top);if(tag){tag.add(twine([[-.4,-8.8,-.7],[-1.7,-4.6,1],[0,.6,1.7],[1.7,-4.6,1],[.4,-8.6,-.7]],string,{r:.6}));tie.add(tag);top.userData.tails.forEach((m,i)=>{m.rotation.z=i?.75:-.75;});}
   group.add(loop,tie);
   // The tag hangs over the parcel's shoulder on its own cord and rests against the widest part.
-  const drop=new THREE.Vector3(0,waist+(closedHeight-waist)*.66-neck,parcelBody(radius)*1.03-4),cord=ribbonStrip([[0,0,2],[0,drop.y*.3,drop.z*.8],[0,drop.y,drop.z]],1.3,ribbon);tie.add(cord);
+  const drop=new THREE.Vector3(0,waist+(closedHeight-waist)*.66-neck,parcelBody(radius)*1.03-4),cord=twine([[0,0,2],[.8,drop.y*.3,drop.z*.8],[0,drop.y,drop.z]],string,{r:.6});tie.add(cord);
   group.userData={tie,tag,cord,drop,loop,loops:top.userData.loops,tieHome:tie.position.clone(),neck,shape:(closed,flared)=>{for(const m of morphs){m.morphTargetInfluences[0]=closed;m.morphTargetInfluences[1]=flared;}}};
-  tie.traverse(o=>{if(o.isMesh)o.castShadow=true;});
+  group.traverse(o=>{if(o.isMesh&&o.material===string)o.castShadow=o.receiveShadow=true;});tie.traverse(o=>{if(o.isMesh)o.castShadow=true;});
   return group;
 }
