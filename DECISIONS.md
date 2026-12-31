@@ -490,3 +490,11 @@ In the opening bouquet the three spikes settle lower than the blooms (bases 172â
 - **Why:** no single arrangement rule suited every mix, and parallel tries cost about the time of one.
 - **Ready-made bouquets are still chosen by eye** among the top scores, because the score alone has picked ragged ones.
 - **Unchanged:** when an added flower needs a bigger vase, the whole bouquet rearranges.
+
+## 2026-12-31: One way to settle every bouquet
+
+- **What:** the separate path for rose-only domes in the tall vase is gone (about 125 lines of `settle.js`). Every bouquet, in either vase, packs into the low dome and keeps the best of several tries. The routed 30-rose crowns stay as stored layouts.
+- **Why:** the shared path covered more (15 roses 71% to 79%, 28 roses 67% to 78%) with no overlaps.
+- **Limits loosened** in `dome.test.mjs` for the settled crowns: how far blooms may stray from the dome's facing, how strictly height follows it, how far the top rose may tilt, and the count of white sprays. Fill, shoulder and density limits are unchanged. In `settle.test.mjs` a bouquet may be slightly taller than wide (0.9).
+- **Changes print parts:** slim stems, dahlia heads and bowls differ from kits made before. Joints still fit each other, as the peg and socket are the same.
+- **Old gift links** still open, with stems a hair closer together than the new joints allow.

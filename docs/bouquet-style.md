@@ -90,10 +90,21 @@ User feedback: the short vase looked especially bad. Any mixed bouquet, whatever
 - **Greenery:** leaf rings are cupped and spray blades folded. Foliage sprays stand straight, with no elbow. Baby's breath tucks 35 mm under the nearest heads.
 - **Softer roses:** ruffles are calmed to match the smoother tulips and daisies (`flowers/fit/soften_roses.py`).
 - **Picture score:** `look` scores the front view; 0 is perfect. It costs bare stems, a ragged outline, lopsided weight, loners, hidden heads, flower backs, and the biggest bloom dead centre.
-- **Best of several:** each bouquet of 3 or more flowers is settled 2 to 8 ways side by side (`triesFor`) and the best score kept. In desktop Chrome with 8 cores: 0.7 s for 6 stems, 1.3 s for 18, 3.9 s for 40.
+- **Best of several:** each bouquet of 3 or more flowers is settled 4 to 8 ways side by side (`triesFor`) and the best score kept.
 - **Ready-mades are picked by eye** from the top scores (`SEEDS` in `solve-ready-made.mjs`). The score narrows the choice; it doesn't make it.
-- **Still weak:** the code-made dahlia is stiffer than the sculpted flowers, stem joints read a little like bamboo, and small bouquets still show some stem.
-- **Not checked:** a slice, a print, or tipping. A wide, light bowl probably needs weight in the bottom.
+- **Not checked:** a slice or a print.
+
+### Five fixes (2026-12-31)
+
+![Before above, after below](screenshots/five-fixes.png)
+
+- **Tall vase:** every bouquet there now packs into the same low dome as in the bowl, 20 mm higher (`LOW.tallRise`). Before, mixed ones stood on 60-100 mm of bare stem. Past 24 stems it uses the wide-necked vase: the 30-rose crown's own neck (43 mm) jammed thick mixes, with up to 9 mm of overlap.
+- **Rose crowns:** 12, 18 and 24 roses are re-solved the same way and pass `density.test.mjs`. Blooms turn toward the viewer, so they stray further from the dome's own facing (mean under 40 degrees, where the routed 30-rose crown keeps 20).
+- **Stem joints:** each 8 mm collar swells out of the shaft over 16 mm along an S-curve, not a 4 mm cone, so joints no longer read as bamboo.
+- **Dahlia:** rings of narrow petals that get shorter and steeper, over two flat skirt rings that hide the support cup. At most 9 mm2 of overhang in every stage, form and size.
+- **Tipping:** the bowl's foot is 10 mm wider, and the kit says how much sand or gravel keeps the bouquet up when tipped 15 degrees (`ballast`): none to 150 g in the bowls tried, 50-950 g in the tall vase. These are estimates from mesh volumes.
+- **Speed**, desktop Chrome with 8 cores: short 0.5 s for 6 stems, 1.0 s for 18, 3.6 s for 40; tall 0.5, 1.6 and 9.5 s.
+- **Still weak:** small bouquets still show some stem, the opening bouquet stands slightly taller than wide, and 20 large dahlias with 20 roses still overlap in the bowl (6 mm; the app lists it).
 
 Sources: [University of Washington, arrangement height](https://depts.washington.edu/hortlib/pal/flower-arrangement-tips/); [Afloral, vase mouths and stem counts](https://www.afloral.com/blogs/home-styling/guide-to-vases-compotes-bowls); [CBC, vases for each arrangement](https://amp.cbc.ca/life/home/the-ideal-vase-for-every-type-of-floral-arrangement-1.6477322). Read as search summaries, not in full.
 

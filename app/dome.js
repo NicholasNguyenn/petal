@@ -6,7 +6,8 @@ export const canRound = flowers => !!presetFor(flowers);
 // The tall vase takes any bouquet: the rose sets keep their verified crowns, and anything else settles live in
 // the tall vase made for that many stems.
 export const canStandTall = flowers => flowers.length > 0;
-export const tallVase = flowers => roundedPresets[[12, 18, 24, 30].find(n => n >= flowers.length) || 30].vase;
+// Past 24 stems that is the wide-necked one: the 30-rose crown's own vase narrows to 43 mm, where thicker mixes jam.
+export const tallVase = flowers => roundedPresets[[12, 18, 24].find(n => n >= flowers.length) || '30-earlier'].vase;
 export const tallArrangement = (flowers, options = {}) => canRound(flowers) ? roundedArrangement(flowers, options) : settle(flowers, { ...options, vase: tallVase(flowers) });
 // Reuse verified arrangements for the rose sets so comparison is immediate and deterministic.
 // Colours and IDs can change; changing a flower's geometry returns it to the free-stem arranger.

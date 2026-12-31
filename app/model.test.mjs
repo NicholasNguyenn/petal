@@ -112,10 +112,10 @@ for (const { species, stage, form, mm, width } of headCases) {
   const reach = Math.max(...balls.filter((b) => !b.core && b.a !== b.b && Math.hypot(b.a[0], b.a[1]) > 1).flatMap((b) => [b.a, b.b].map((q) => Math.hypot(q[0], q[1]) + b.r)));
   assert.ok(reach - printed <= HEAD_EXCESS, `${species} ${stage} form ${form} ${mm} mm: head shapes reach ${(reach - printed).toFixed(1)} mm past the printed petals`);
 }
-// Loose slim stems: every printed point above the foot (shaft, 8 mm collars, 4 mm shoulders, as scad slim_stem()
+// Loose slim stems: every printed point above the foot (shaft, 8 mm collars, 16 mm tapers, as scad slim_stem()
 // prints them) lies inside the stem's shapes, which reach at most 0.6 mm past the print.
 {
-  const { SLIM, slimPieces } = await import('./model.js');
+  const { SLIM, slimPieces, slimTaper, slimRadius } = await import('./model.js');
   const up = { x: 0, y: 0, z: 1 };
   for (const leaves of [SLIM.foliageLeaves, FILLER.foliage.leaves]) {
     const p = { x: 0, y: 0, z: 120, socket: { x: 0, y: 0, z: 0 }, dir: up, head: up, out: { x: 1, y: 0, z: 0 },
@@ -130,7 +130,7 @@ for (const { species, stage, form, mm, width } of headCases) {
   for (const L of [150, 255, 270]) {
     const p = { x: 0, y: 0, z: L, socket: { x: 0, y: 0, z: 4 }, dir: { x: 0, y: 0, z: 1 }, out: { x: 1, y: 0, z: 0 }, head: { x: 0, y: 0, z: 1 }, loose: true, slim: true, length: L, bend: 0, lean: 0, azimuth: 0, peg: 0 };
     const sh = stemShapes(p, false, 'rose').shapes;
-    const radius = (h) => { let z0 = 0; for (const len of slimPieces(L)) { const y = h - z0; if (y >= 0 && y <= len) return y < SLIM.socketH || y > len - SLIM.topH ? 4 : y < SLIM.socketH + SLIM.shoulder ? 4 - 1.6 * (y - SLIM.socketH) / SLIM.shoulder : y > len - SLIM.topH - SLIM.shoulder ? 2.4 + 1.6 * (y - (len - SLIM.topH - SLIM.shoulder)) / SLIM.shoulder : 2.4; z0 += len; } return 0; };
+    const radius = (h) => { let z0 = 0; for (const len of slimPieces(L)) { const y = h - z0; if (y >= 0 && y <= len) return slimRadius(Math.max(0, Math.min(1, Math.min(y - SLIM.socketH, len - SLIM.topH - y) / slimTaper(len)))); z0 += len; } return 0; };
     for (let h = 4; h <= L; h += 0.25) {
       const r = radius(h), z = 4 + h;
       for (let k = 0; k < 16; k++) assert.ok(sh.some((c) => segGap([r * Math.cos(k * Math.PI / 8), r * Math.sin(k * Math.PI / 8), z], c) <= 1e-9), `${L} mm stem: a printed point at ${h} mm is outside its shapes`);

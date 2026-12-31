@@ -6,7 +6,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { COLORS, SPECIES, HOLDER, VASE, vaseFor, SLIM, LAYER, FILLER, THIN, SPRIG, LAVENDER, lavenderFlorets, DAISY_CENTER, KINK, arrange, design, centerSize, petalPoint, petalCup, petalGrid, leafPoint, stemPieces, slimPieces, connectorPoint, connectorOffset, stemPlan, vaseFlutes, fluted, GLAZES } from './model.js';
+import { COLORS, SPECIES, HOLDER, VASE, vaseFor, SLIM, slimTaper, slimRadius, LAYER, FILLER, THIN, SPRIG, LAVENDER, lavenderFlorets, DAISY_CENTER, KINK, arrange, design, centerSize, petalPoint, petalCup, petalGrid, leafPoint, stemPieces, slimPieces, connectorPoint, connectorOffset, stemPlan, vaseFlutes, fluted, GLAZES } from './model.js';
 
 import { landing, stemTiming, pieceTiming } from './assembly.js';
 import { swayState, swayPivot, stepSway, turnFor, bumpCrowns } from './sway.js';
@@ -251,7 +251,7 @@ function buildStem(at, leaves, index) {
       const R = SLIM.collarD / 2;
       for (const piece of stemPlan(at)) {
         if(piece.piece === 'stem') {
-          const len=piece.length,r=SLIM.shaftD/2,profile=[[0,0],[R,0],[R,SLIM.socketH],[r,SLIM.socketH+SLIM.shoulder],[r,len-SLIM.topH-SLIM.shoulder],[R,len-SLIM.topH],[R,len],[0,len]];
+          const len=piece.length,H=slimTaper(len),ts=Array.from({length:9},(_,k)=>k/8),profile=[[0,0],[R,0],...ts.map(t=>[slimRadius(t),SLIM.socketH+H*t]),...ts.map(t=>[slimRadius(1-t),len-SLIM.topH-H*(1-t)]),[R,len],[0,len]];
           const geo=new THREE.LatheGeometry(profile.map(([r,h])=>new THREE.Vector2(r,h)),24).rotateX(Math.PI/2),m=shadow(new THREE.Mesh(geo,plastic(GREEN,.5)));
           m.position.z=piece.start-base;m.userData.disposable=true;parent.add(printed(m,{name:shafts++?'Stem extension':'Bottom stem',detail:`${Math.round(len)} mm, green`}));
         } else if(piece.piece === 'leaf') {

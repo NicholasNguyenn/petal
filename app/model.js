@@ -69,18 +69,26 @@ export const fluted = (r, angle, { count, depth }) => r * (1 + (depth * (1 + Mat
 export const headWide = (f) => 2 * Math.max(...headShapes(f).flatMap((c) => [c.a, c.b].map((p) => Math.hypot(p[0], p[1]) + c.r)));
 export const domeRadius = (flowers) => Math.sqrt(flowers.reduce((n, f) => n + (headWide(f) / 2) ** 2, 0) / (1.5 * (1 - Math.cos(80 * Math.PI / 180))));
 // The short vase: a round-bellied bowl on the same 105 mm height as VASE, whose mouth follows its dome in 4 mm
-// steps, so most single-flower edits keep the same vase. Straight stems need the wide mouth to fan out low.
+// steps, so most single-flower edits keep the same vase. Straight stems need the wide mouth to fan out low. The foot
+// stays nearly as wide as the belly: heads weigh far more than the shell, so a narrow one tips over.
 function bowl(mouth) {
-  const H = 105, belly = Math.max(37, mouth + 11), foot = belly - 12, ease = (t) => t * t * (3 - 2 * t), at = (r, z) => [Math.round(r * 100) / 100, Math.round(z * 100) / 100];
-  return { ...VASE, profile: [...[0, 1, 2, 3].map((k) => at(foot + 12 * Math.sin(k * Math.PI / 6), 0.38 * H * k / 3)),
+  const H = 105, belly = Math.max(37, mouth + 11), foot = belly - 7, ease = (t) => t * t * (3 - 2 * t), at = (r, z) => [Math.round(r * 100) / 100, Math.round(z * 100) / 100];
+  return { ...VASE, profile: [...[0, 1, 2, 3].map((k) => at(foot + 7 * Math.sin(k * Math.PI / 6), 0.38 * H * k / 3)),
     ...[1, 2, 3, 4, 5, 6].map((k) => at(belly + (mouth - belly) * ease(k / 6), H * (0.38 + k / 12))), [mouth, H - 4], [mouth + 1.5, H]] };
 }
 export const vaseFor = (flowers) => flowers.length ? bowl(Math.min(72, Math.max(24, Math.round(0.11 * domeRadius(flowers)) * 4))) : VASE;
 // Loose stems keep the proven keyed joint in short collars, with a slimmer shaft between them.
 // The first 120 mm piece puts its upper collar above the neck, where it cannot choke the bundle.
-export const SLIM = { shaftD: 4.8, collarD: 8, socketH: 10, shoulder: 4, topH: 4, first: 120,
+export const SLIM = { shaftD: 4.8, collarD: 8, socketH: 10, shoulder: 16, topH: 4, first: 120,
   headAngle: 70, connectorRise: 15, printTop: 20, mouthZ: 5, inputTop: 12,
   foliageHubH: 12, foliageLeaves: [[39, 16, 17, 0], [33, 14, 27, 106], [29, 12, 32, 237]] };
+// Each collar swells out of the shaft along a soft S-curve (scad slim_stem()), so a joint reads as a thickening of the
+// stem, not a ring: 16 mm long, less on a short piece. slimRadius(t) is its radius a share t of the way to the shaft.
+export const slimTaper = (length) => Math.min(SLIM.shoulder, (length - SLIM.socketH - SLIM.topH) / 2);
+export const slimRadius = (t) => SLIM.shaftD / 2 + (SLIM.collarD - SLIM.shaftD) / 4 * (1 + Math.cos(Math.PI * t));
+// The curve as collision capsules, [from, to, radius] in mm from the collar: each is as wide as the curve where it
+// starts, and stops short so its round end meets the curve where the next one takes over.
+const taperCaps = (length) => { const H = slimTaper(length), at = [0, 0.2, 0.45, 0.68, 1]; return at.slice(1).map((t, k) => { const r = slimRadius(at[k]); return [at[k] * H, Math.max(at[k] * H, t * H - Math.sqrt(r * r - slimRadius(t) ** 2)), r]; }); };
 export const connectorOffset = (angle = SLIM.headAngle) => ({ x: SLIM.connectorRise * Math.tan(angle * Math.PI / 360), z: SLIM.connectorRise });
 // After the first piece, the rest splits into as few pieces of at most 120 mm as it takes, in even 15 mm steps,
 // so none is shorter than its two joint collars allow (30 mm). A final 3 mm trim can shorten the last piece.
@@ -667,9 +675,9 @@ function collarShapes(T, z, angle) {
 
 function routedShapes(p,withLeaves) {
   const T=stemFrame(p),shapes=[],leaves=[],R=SLIM.collarD/2;
-  const cap=(a,b,r)=>capsule(T(0,0,a),T(0,0,b),r),shoulder=(a,sign)=>cap(a-sign*.5,a-sign*2.5,3);
+  const cap=(a,b,r)=>capsule(T(0,0,a),T(0,0,b),r);
   for(const q of stemPlan(p)){
-    if(q.piece==='stem'){shapes.push(cap(q.start+4,q.end,SLIM.shaftD/2),cap(q.start+4,q.start+SLIM.socketH,R),shoulder(q.start+SLIM.socketH+SLIM.shoulder,1),cap(q.end-SLIM.topH,q.end,R),shoulder(q.end-SLIM.topH-SLIM.shoulder,-1));}
+    if(q.piece==='stem'){const foot=q.start+SLIM.socketH,top=q.end-SLIM.topH,[[,grow],...taper]=taperCaps(q.end-q.start);shapes.push(cap(q.start+4,q.end,SLIM.shaftD/2),cap(q.start+4,foot+grow,R),cap(top-grow,q.end,R),...taper.flatMap(([a,b,r])=>[cap(foot+a,foot+b,r),cap(top-a,top-b,r)]));}
     if(q.piece==='bend'){
       shapes.push(cap(q.start,q.start+KINK.straight,R));const delta=(KINK.arc/rad(q.angle))*(1-Math.cos(rad(q.angle)/8));
       for(let j=0;j<4;j++)shapes.push(cap(q.start+KINK.straight+KINK.arc*j/4,q.start+KINK.straight+KINK.arc*(j+1)/4,R+delta));
@@ -699,24 +707,21 @@ export function stemShapes(p, leaves, kind, withLeaves = true) {
       shapes.push(...leaves);
     }
     // Collars as scad slim_stem() prints them: an 8 mm socket collar (socketH) at each piece's foot and a topH one
-    // at its head, each narrowing to the shaft over a 4 mm shoulder. One capsule spans the two collars at a joint,
-    // and a 3 mm capsule holds each shoulder's thin end, which a collar capsule's round end doesn't quite reach.
-    // (Collar-long capsules before ran 1.6 mm wide over the shoulders and 4 mm past them.)
-    const R4 = SLIM.collarD / 2, shoulder = (a, dir) => capsule(W(0, 0, a - dir * 0.5), W(0, 0, a - dir * 2.5), 3);  // a: shoulder meets shaft
-    const pieces = slimPieces(p.length);
-    shapes.push(capsule(W(0, 0, R4), W(0, 0, SLIM.socketH), R4), shoulder(SLIM.socketH + SLIM.shoulder, 1));
+    // at its head, each narrowing to the shaft (taperCaps). One capsule spans the two collars at a joint.
+    const R4 = SLIM.collarD / 2, pieces = slimPieces(p.length), grow = pieces.map((len) => taperCaps(len)[0][1]);
+    const taper = (at, len, edge, dir) => taperCaps(len).slice(1).map(([a, b, r]) => capsule(at(0, 0, edge + dir * a), at(0, 0, edge + dir * b), r));
+    shapes.push(capsule(W(0, 0, R4), W(0, 0, SLIM.socketH + grow[0]), R4), ...taper(W, pieces[0], SLIM.socketH, 1));
     // Above a bend, the same shapes follow the turned frame (Wk); the bent piece itself is collar-thick throughout.
-    const shoulderK = (a, dir) => capsule(Wk(0, 0, a - dir * 0.5), Wk(0, 0, a - dir * 2.5), 3);
     let z = 0;
     pieces.forEach((len, i) => {
       const top = z + len, kinked = K && i === 0, next = top + (top === p.collarLeafZ ? lift : 0) + (kinked ? K : 0);
-      shapes.push((z ? shoulderK : shoulder)(top - SLIM.topH - SLIM.shoulder, -1));
+      shapes.push(...taper(z ? Wk : W, len, top - SLIM.topH, -1));
       if (kinked) {
-        shapes.push(capsule(W(0, 0, top - SLIM.topH), W(0, 0, top + KINK.straight), R4));
+        shapes.push(capsule(W(0, 0, top - SLIM.topH - grow[i]), W(0, 0, top + KINK.straight), R4));
         for (let j = 0; j < 4; j++) shapes.push(capsule(Wk(0, 0, top + KINK.straight + (KINK.arc * j) / 4), Wk(0, 0, top + KINK.straight + (KINK.arc * (j + 1)) / 4), R4 + (KINK.arc / rad(p.kink)) * (1 - Math.cos(rad(p.kink) / 8))));
-        shapes.push(capsule(Wk(0, 0, next), Wk(0, 0, next + SLIM.socketH), R4), shoulderK(next + SLIM.socketH + SLIM.shoulder, 1));
-      } else if (i < pieces.length - 1) shapes.push(capsule(Wk(0, 0, top - SLIM.topH), Wk(0, 0, next + SLIM.socketH), R4), shoulderK(next + SLIM.socketH + SLIM.shoulder, 1));
-      else shapes.push(capsule(Wk(0, 0, top - SLIM.topH), Wk(0, 0, top), R4));
+        shapes.push(capsule(Wk(0, 0, next), Wk(0, 0, next + SLIM.socketH + grow[i + 1]), R4), ...taper(Wk, pieces[i + 1], next + SLIM.socketH, 1));
+      } else if (i < pieces.length - 1) shapes.push(capsule(Wk(0, 0, top - SLIM.topH - grow[i]), Wk(0, 0, next + SLIM.socketH + grow[i + 1]), R4), ...taper(Wk, pieces[i + 1], next + SLIM.socketH, 1));
+      else shapes.push(capsule(Wk(0, 0, top - SLIM.topH - grow[i]), Wk(0, 0, top), R4));
       z = next;
     });
     if (p.bend) {
@@ -1018,15 +1023,17 @@ function rosePoint(p, u, v, under) {
 
 const ROSE_SEPALS = [{ ...SEPALS[0], petal: { ...SEPALS[0].petal, width: 10 } }];
 const HEADS = {
-  // The outer ring lies flat; the inner rings climb from 48° to 72°.
-  // Open: a flat outer ring under rings climbing 48-72°; half-open: a pompom of shell rings; bud: inner rings only.
-  dahlia: (w, stage) => ({
-    open: [[13, 8, 0, 0, 22, 10], [13, 7, 2, 48, 28, 11.5], [11, 6, 4, 56, 24, 11], [9, 5, 6, 64, 20, 10], [7, 3.5, 7, 72, 15, 8.5]],
-    half: [[13, 7, 0, 50, 28, 11.5], [11, 6, 2, 58, 24, 11], [9, 5, 4, 66, 20, 10], [7, 3.5, 5, 74, 15, 8.5]],
-    bud: [[11, 6, 0, 66, 22, 10], [9, 5, 2, 74, 18, 9], [7, 3.5, 3, 80, 13, 8]],
-  })[stage]
-    .map(([n, r, h, tilt, len, width], i) => ({ n, r, h, tilt, phase: i * 14, flat: tilt === 0,
-      petal: P(len, width * 1.2 * w, tilt ? 0.72 : 0.3, { pointed: true, curl: tilt ? 0.04 : 0, thick: tilt ? 2.4 : 1.6 }) })),
+  // A decorative dahlia: rings of narrow, softly pointed petals, each ring shorter, steeper and turned into the gaps
+  // of the last, around a tight eye. Open adds two bed-backed skirt rings under them, which hide the support cup.
+  // Closed ones keep to the usual petal width: wider shells folded over at the edge (100-220 mm² of overhang at 110 mm;
+  // now 9 at most, in every stage and form).
+  dahlia: (w, stage) => {
+    const [t0, rings, skirt, cup] = { open: [50, 6, 2, 0.6], half: [54, 6, 0, 0.52], bud: [61, 4, 0, 0.52] }[stage], s = skirt ? w : Math.min(w, 1);
+    return [...Array.from({ length: skirt }, (_, k) => ({ n: 13, r: 8, h: 0, tilt: 0, phase: k * 13.85, flat: true,
+      petal: P(27 - 4 * k, 11.5 * w, 0.45, { pointed: true, point: 0.6, curl: 0.07 + 0.05 * k, thick: 1.7 + 0.8 * k }) })),
+    ...Array.from({ length: rings }, (_, k) => { const t = k / (rings - 1); return { n: Math.round(13 - 7 * t), r: 9 - 6 * t, h: 1 + 5 * t, tilt: t0 + (85 - t0) * t ** 0.85, phase: 6.3 + k * 17.3, flat: false,
+      petal: P(24 - 12 * t, (11 - 4.5 * t) * s, cup, { pointed: true, point: 0.6, curl: 0.03, maxCurl: 0.05, thick: 2 }) }; })];
+  },
   // Two rings of three broad, deeply cupped petals with soft points, overlapping into a tulip's egg-shaped cup;
   // each curls up and in from the hub, which rounds the cup's base instead of making a cone. The rings lean out
   // less as the tulip closes (open, half-open, bud). Checked through serve.build_piece at 45 mm: 3.0 / 6.3 / 8.3 mm²
@@ -1141,7 +1148,7 @@ function spread(tiers) {
   return 2 * r;
 }
 
-const CORES = { rose: [[9.6, 0], [10.5, 3], [7.1, 10], [4.4, 16.8]], tulip: [[6, 0], [6.6, 3], [6.2, 8], [4, 11], [1.5, 13]], ranunculus: [[10, 0], [12.5, 3], [11, 8], [6, 13], [2, 16]] };
+const CORES = { rose: [[9.6, 0], [10.5, 3], [7.1, 10], [4.4, 16.8]], tulip: [[6, 0], [6.6, 3], [6.2, 8], [4, 11], [1.5, 13]], ranunculus: [[10, 0], [12.5, 3], [11, 8], [6, 13], [2, 16]], dahlia: [[10, 0], [13.5, 7], [6, 13], [2, 19]] };
 // A printed center: the daisy's (DAISY_CENTER) unless sized. ring widens its foot into a ring of stamen nubs.
 export const centerSize = (piece) => ({ d: DAISY_CENTER.diameter, h: DAISY_CENTER.height, ring: 0, ...piece.dims });
 // What serve.py needs to print one design() piece.
@@ -1181,8 +1188,8 @@ export function design(f) {
     // A flared support cup under upright petals holds up their roots (roses, tulips, dahlias print without overhang).
     // The tulip's is slim and stays inside its petals: the wide one showed below them as a skirt.
     // The tulip's only rounds the hub's shoulder (HUB_D 12, 10 high) inside its broad petal roots; the
-    // ranunculus's sits just inside its outer ring.
-    ...(tiers.some((t) => !t.flat) && { core: CORES[f.species] || [[14, 0], [19, 9], [7, 14], [2, 22]] }) });
+    // ranunculus's and the dahlia's sit just inside their outer rings.
+    ...(tiers.some((t) => !t.flat) && { core: CORES[f.species] }) });
   if (s.center) out.push(s.center === true ? { piece: 'center', color: 'yellow', z: z + LAYER }
     : { piece: 'center', color: s.center.color, z: z + LAYER, dims: { d: s.center.d, h: s.center.h, ring: s.center.ring } });
   return out;

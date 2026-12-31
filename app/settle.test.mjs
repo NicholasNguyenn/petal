@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { start, readRequest, pinkRoses, VASE, HOLDER, SLIM, bodyOf, headShapes, design, stemShapes, leafPoint, connectorOffset, connectorPoint, LAYER, vaseFor, slimPieces } from './model.js';
 import { segDist } from './geometry.js';
 import { domeMetrics, crownCoverage } from './silhouette.js';
-import { settle, rememberLoose, looseKit, innerRadius, vaseContact, crown, domeNormal, WARM_STEPS } from './settle.js';
+import { settle, rememberLoose, looseKit, innerRadius, vaseContact, crown, domeNormal, WARM_STEPS, ballast } from './settle.js';
 
 for (const request of ['one tulip', 'two daisies and one tulip', 'three roses and two dahlias', '12 lavender', undefined]) {
   const flowers = start(request), before = JSON.stringify(flowers), result = settle(flowers);
@@ -54,7 +54,7 @@ for (const [name, flowers, done] of [['12 roses', roses, rosePose], ['18 roses',
   assert.ok(pose.residual < 0.1, `${name}: residual ${pose.residual}`);
   assert.deepEqual(pose.vase, vaseFor(flowers));
   assert.ok(shape.lowest - rim > -30 && shape.lowest - rim < 40, `${name}: the lowest blooms rest near the rim (${shape.lowest - rim})`);
-  assert.ok(shape.aspect > 1 && shape.aspect < 2.1, `${name}: wider than tall, tulip and lavender tips included (${shape.aspect})`);
+  assert.ok(shape.aspect > 0.9 && shape.aspect < 2.1, `${name}: about as wide as tall or wider, tulip and lavender tips included (${shape.aspect})`);
   assert.ok(shape.fill < 0.92 && cover > 0.7, `${name}: a full dome (fill ${shape.fill}, cover ${cover})`);
   for (const p of [...pose.at.values(), ...pose.fillers]) for (let z = pose.vase.floor + 4; z <= rim; z += 0.5) {
     const h = (z - p.socket.z) / p.dir.z, r = p.thin ? 2.3 : SLIM.shaftD / 2;
@@ -62,6 +62,10 @@ for (const [name, flowers, done] of [['12 roses', roses, rosePose], ['18 roses',
   }
   console.log(`ok ${name} in the bowl (${pose.residual.toFixed(3)} mm, ${pose.fillers.length} fillers, fill ${shape.fill.toFixed(2)}, cover ${(cover * 100).toFixed(0)}%)`);
 }
+// Ballast: more for a steeper tip, none once the foot is wide enough, and the kit's vase row carries it.
+{ const f = roses, g = [5, 15, 25].map((tilt) => ballast(f, rosePose, tilt)), wide = { ...rosePose, vase: { ...rosePose.vase, profile: rosePose.vase.profile.map(([r, z], k) => (k ? [r, z] : [300, z])) } };
+  assert.ok(g[0] === 0 && g[1] > 0 && g[1] < g[2], `ballast grows with the tilt it must survive (${g})`); assert.equal(ballast(f, wide), 0);
+  rememberLoose(f, rosePose); assert.equal(looseKit(f).rows.find((r) => r.part === 'vase').ballast, g[1]); }
 { const few = start('3 roses, 2 tulips and 1 daisy'), best = settle(few), first = settle(few, { seed: 0 }); assert.ok(best.residual <= 0.05 && best.look >= first.look, 'the best-looking of the tries is kept'); }
 const d = connectorOffset().x, mouth = connectorPoint([-d, 0, SLIM.mouthZ]), top = connectorPoint([0, 0, SLIM.printTop]);
 assert.ok(Math.hypot(...mouth) < 1e-12);

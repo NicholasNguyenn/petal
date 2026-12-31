@@ -172,20 +172,18 @@ module stem(len = 30, solid = false) {
   translate([0, 0, len]) peg();
 }
 
-// Slim shafts, compatible with the existing keyed head/stem joints. Only the short end collars are 8 mm.
+// Slim shafts, compatible with the existing keyed head/stem joints. Only the short end collars are 8 mm; each swells
+// out of the shaft along a soft S-curve SLIM_SHOULDER long, or as long as a short piece has room for.
 SLIM_D = 4.8;
 SLIM_SOCKET = 10;
-SLIM_SHOULDER = 4;
+SLIM_SHOULDER = 16;
 SLIM_TOP = 4;
 module slim_stem(len, solid = false) {
+  taper = min(SLIM_SHOULDER, (len - SLIM_SOCKET - SLIM_TOP) / 2);
+  function r(t) = SLIM_D / 2 + (STEM_D - SLIM_D) / 4 * (1 + cos(180 * t));
   difference() {
-    union() {
-      cylinder(d = STEM_D, h = SLIM_SOCKET);
-      translate([0, 0, SLIM_SOCKET]) cylinder(d1 = STEM_D, d2 = SLIM_D, h = SLIM_SHOULDER);
-      translate([0, 0, SLIM_SOCKET]) cylinder(d = SLIM_D, h = len - SLIM_SOCKET - SLIM_TOP);
-      translate([0, 0, len - SLIM_TOP - SLIM_SHOULDER]) cylinder(d1 = SLIM_D, d2 = STEM_D, h = SLIM_SHOULDER);
-      translate([0, 0, len - SLIM_TOP]) cylinder(d = STEM_D, h = SLIM_TOP);
-    }
+    rotate_extrude() polygon([[0, 0], [STEM_D / 2, 0], for (k = [0:8]) [r(k / 8), SLIM_SOCKET + taper * k / 8],
+      for (k = [taper * 2 < len - SLIM_SOCKET - SLIM_TOP ? 0 : 1:8]) [r(1 - k / 8), len - SLIM_TOP - taper * (1 - k / 8)], [STEM_D / 2, len], [0, len]]);
     if (!solid) {
       rib_hole();
       translate([0, 0, HOLE_DEPTH - 0.01]) cylinder(d1 = HOLE_D, d2 = 0, h = HOLE_D / 2 + 0.01);

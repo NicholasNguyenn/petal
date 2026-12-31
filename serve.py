@@ -173,10 +173,10 @@ def defines(geo):
         if piece == "slim_stem":
             dims = geo.get("dimensions") or {"shaftD": 4.8, "collarD": 8, "socketH": 10, "shoulder": 4, "topH": 4}
             values.update({"SLIM_D": num(dims, "shaftD", 4.8, 5.6), "STEM_D": num(dims, "collarD", 8, 8.4),
-                           "SLIM_SOCKET": num(dims, "socketH", 10, 14), "SLIM_SHOULDER": num(dims, "shoulder", 2, 6), "SLIM_TOP": num(dims, "topH", 3, 6)})
-            if values["SLIM_SOCKET"] + 2 * values["SLIM_SHOULDER"] + values["SLIM_TOP"] >= values["STEM_LEN"]:
-                raise Rejected("slim stem is too short for its joint collars")
-            if 2 * values["SLIM_SHOULDER"] < values["STEM_D"] - values["SLIM_D"]:
+                           "SLIM_SOCKET": num(dims, "socketH", 10, 14), "SLIM_SHOULDER": num(dims, "shoulder", 2, 20), "SLIM_TOP": num(dims, "topH", 3, 6)})
+            # The collars' S-curve is shorter on a short piece (parts.scad slim_stem), and pi/2 times steeper at its middle than on average.
+            taper = min(values["SLIM_SHOULDER"], (values["STEM_LEN"] - values["SLIM_SOCKET"] - values["SLIM_TOP"]) / 2)
+            if 4 * taper < math.pi * (values["STEM_D"] - values["SLIM_D"]):
                 raise Rejected("slim stem shoulders must rise at least 45 degrees")
         return values
     if piece == "center" and "d" in geo:  # a sized center (model.js centerSize); the daisy's uses the defaults
@@ -269,17 +269,19 @@ def parts_list(m):
         size = " x ".join(map(str, r["size_mm"]))
         out.append(f"| `{r['file']}` | {piece} | {r['color']} | {r['qty']} | {size} | {'; '.join(r['warnings']) or '-'} |")
     if m.get("mode") == "loose":
+        ballast_note = (f"Pour about {m['ballast']} g of dry sand, gravel or coins into the vase: the flowers are heavier than it is, and by our estimate that much keeps it up when tipped 15 degrees."
+                        if m.get("ballast") else "Add dry ballast to the wide vase base.")
         leaf_note = "Slide each listed leaf ring over its stem peg and clamp it with the next piece; its 2 mm thickness leaves 6 mm of peg engaged." if any("leaf ring" in step for build in m["builds"] for step in build["steps"]) else "No leaf rings are included."
         out += ["", f"{sum(r['qty'] for r in m['rows'])} pieces in all.", "", "## Printing",
                 "Print the flower and stem pieces as exported, without supports. For the vase, use spiral-vase slicing, zero top layers, zero infill, and a 4 mm solid bottom. Match the single-wall width to your nozzle and check the sliced wall before printing.", "",
                 *(["## Fit test first", "Test the keyed joints with the coupon and test peg before printing all the stems. These joints join stem pieces and heads; there are no mounting pegs, insert or feet.", ""] if m.get("fit_test") else NO_FIT_TEST),
-                "## Putting it together", f"Add dry ballast to the wide vase base. Build each slim stem bottom-up in the order below, then set its solid bottom on the vase floor. The shafts are 4.8 mm wide. Follow each stem’s own rod lengths and bend positions; rounded crowns use different bottom lengths. Join extensions with their keys aligned. Place each outward stem bend with its key facing away from the bouquet centre. On a 70-degree head connector, the stem groove faces inward and the bloom faces outward. The connector turns the flower head, not the lower stem. Let the loose stems rest against the neck and each other; the preview is one possible resting arrangement. {leaf_note} White sprigs and smaller foliage sprays are added only where they fit.", "",
+                "## Putting it together", f"{ballast_note} Build each slim stem bottom-up in the order below, then set its solid bottom on the vase floor. The shafts are 4.8 mm wide. Follow each stem’s own rod lengths and bend positions; rounded crowns use different bottom lengths. Join extensions with their keys aligned. Place each outward stem bend with its key facing away from the bouquet centre. On a 70-degree head connector, the stem groove faces inward and the bloom faces outward. The connector turns the flower head, not the lower stem. Let the loose stems rest against the neck and each other; the preview is one possible resting arrangement. {leaf_note} White sprigs and smaller foliage sprays are added only where they fit.", "",
                 "## Stem by stem", *[f"{i}. Stem {b['peg'] + 1}, {b['label']}: {' → '.join(b['steps'])}" for i, b in enumerate(m["builds"], 1)], "",
                 "## Collision check", "Loose mode reports actual capsule overlap, without the pegged mode's extra 1 mm clearance. Contact with the neck and other stems is expected; overlaps below 1 mm are the prototype's solver tolerance, not proof of a physical fit.",
                 *[f"- {c}" for c in m["collisions"]], "", "## Try a small print first", "Start with a slim bottom piece, an extension and one 70-degree connector. Check both keyed fits before printing a whole bouquet. The 120 mm upright shafts may need a brim. Then try a few stems in the weighted vase to check leaning, sliding and tip resistance. Friction, flex and stability have not been physically tested."]
         if not m.get("has_vase", True):
             out = [line.replace("For the vase, use spiral-vase slicing, zero top layers, zero infill, and a 4 mm solid bottom. Match the single-wall width to your nozzle and check the sliced wall before printing.", "Arrange the assembled flowers by hand.")
-                   .replace("Add dry ballast to the wide vase base. Build each slim stem bottom-up in the order below, then set its solid bottom on the vase floor.", "Build each slim stem bottom-up in the order below, gather them in a spiral grip and arrange the flowers by hand.")
+                   .replace(ballast_note + " Build each slim stem bottom-up in the order below, then set its solid bottom on the vase floor.", "Build each slim stem bottom-up in the order below, gather them in a spiral grip and arrange the flowers by hand.")
                    .replace("Let the loose stems rest against the neck and each other; the preview is one possible resting arrangement.", "Adjust the stems gently at the tie; the preview is one possible gathered arrangement.")
                    .replace("Then try a few stems in the weighted vase to check leaning, sliding and tip resistance.", "Try a few assembled stems before completing the bouquet.") for line in out]
         return "\n".join(out) + "\n"
@@ -411,6 +413,7 @@ def build_zip(order):
         raise Rejected("mode must be pegged or loose")
     m = {"request": str(order.get("request") or "")[:500], "rows": [], "builds": build_steps(order.get("builds")),
          "mode": mode, "has_vase": any(r.get("geometry", {}).get("piece") == "vase" for r in rows),
+         "ballast": next((whole(r, "ballast", 0, 2000) for r in rows if r.get("ballast")), 0),
          "calibration": order.get("calibration") or {"rib": 0.4}, "fit_test": wants_fit_test(order),
          "collisions": [f"{str(c.get('a'))[:40]} and {str(c.get('b'))[:40]}: {num(c, 'depth', 0, 1000):.1f} mm" for c in clash[:40] if isinstance(c, dict)]}
     buf = io.BytesIO()

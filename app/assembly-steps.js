@@ -107,7 +107,7 @@ export function assemblySteps({ flowers, builds, rows }, { handful = 8, perStep 
     const first = vaseRow >= 0 && !steps.some(s => s.kind === 'place'), n = hand.length;
     const ones = hand.filter(([, g]) => g.one).map(([, g]) => ({ ...partFor(g.steps[0], rows, g.item), at: 0 }));
     add({ kind: 'place', stems: hand.map(([i]) => i), vase: first, times: 1, parts: merge([...(first ? [{ row: vaseRow, qty: 1, caption: 'vase' }] : []), ...ones]),
-      text: `${first ? 'Set the vase on a flat table. ' : ''}Stand ${n === 1 ? 'this stem' : n === 2 ? 'both' : `these ${n}`} ${where} by their numbers, leaning out where the picture shows.` });
+      text: `${first ? `Set the vase on a flat table${rows[vaseRow].ballast ? ` and pour in about ${rows[vaseRow].ballast} g of dry sand, gravel or coins, so it doesn't tip over` : ''}. ` : ''}Stand ${n === 1 ? 'this stem' : n === 2 ? 'both' : `these ${n}`} ${where} by their numbers, leaning out where the picture shows.` });
   }
   add({ kind: 'finish', times: 1, parts: [], text: 'Done. Turn the vase and nudge any stem by hand until the bouquet looks even.' });
   return { groups: groups.map(g => ({ name: g.name, label: g.label, members: g.members, steps: g.steps, top: g.top, one: g.one, tag: g.tag, head: g.head ? heads.indexOf(g.head) : undefined })), heads: heads.map(h => ({ name: h.name, count: h.count, group: groups.indexOf(h.group) })), steps };
