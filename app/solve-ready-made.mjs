@@ -1,17 +1,17 @@
 // Solves the mixed ready-made bouquets, and each rose set as a natural bouquet in the short vase (the Tall/Short
 // vase choice), ahead of time and writes ready-made-layouts.js, so picking or switching skips the live settle. Also the
-// tall vase's crowns of 12, 18 and 24 pink roses, into dome-presets.js.
+// tall vase's crowns of 12, 18, 24 and 30 pink roses, into dome-presets.js.
 // Run from app/ after changing settle.js or model.js: node solve-ready-made.mjs [id ...] (only those; the rest are kept)
 import { writeFileSync } from 'node:fs';
 import { READY_MADE } from './ready-made.js';
 import { settle } from './settle.js';
-import { pinkRoses } from './model.js';
+import { pinkRoses, naturalRoses } from './model.js';
 import { roundedPresets } from './dome-presets.js';
 import { layouts as saved } from './ready-made-layouts.js';
 
 // Picked by eye from pictures of each bouquet's best-scoring arrangements (settle.js look): 24 seeds each, and for a
 // crown the best of 80 (24 roses: 180) that pass density.test.mjs and dome.test.mjs.
-const SEEDS = { 'pink-crown': 19, 'red-dozen': 2, 'peach-cream': 14, 'garden-mix': 11, 'lilac-meadow': 13 }, CROWNS = { 12: 68, 18: 0, 24: 175 };
+const SEEDS = { 'pink-crown': 19, 'red-dozen': 2, 'peach-cream': 14, 'garden-mix': 0, 'lilac-meadow': 13 }, CROWNS = { 12: 68, 18: 0, 24: 175, 30: 4 };
 const only = process.argv.slice(2), layouts = only.length ? { ...saved } : {};
 for (const pick of READY_MADE) {
   if (only.length && !only.includes(pick.id)) continue;
@@ -25,11 +25,12 @@ writeFileSync(new URL('./ready-made-layouts.js', import.meta.url),
 // A crown as dome.js reads it back: each stem's pose (settle.js poseStem's inputs).
 const pose = (p) => ({ x: p.socket.x, y: p.socket.y, sx: p.dir.x / p.dir.z, sy: p.dir.y / p.dir.z, length: p.length, angle: p.bend, r: p.thin ? 2.3 : 2.4, thin: p.thin,
   ...(p.bend && { aim: [p.head.x, p.head.y, p.head.z] }), ...(p.collarLeaf !== undefined && { collarLeaf: p.collarLeaf, collarLeafZ: p.collarLeafZ }) });
+const tallCrown = (n) => roundedPresets[n === 30 ? '30-earlier' : n]; // 30 roses stand in the wide-necked vase
 let crowns = 0;
 for (const [n, seed] of Object.entries(CROWNS)) {
   if (only.length && !only.includes(n)) continue;
-  const flowers = pinkRoses(+n), { vase } = roundedPresets[n], result = settle(flowers, { vase, seed, polish: true });
+  const flowers = +n === 30 ? naturalRoses() : pinkRoses(+n), { vase } = tallCrown(+n), result = settle(flowers, { vase, seed, polish: true });
   roundedPresets[n] = { flowers: flowers.map(({ species, mm, width, stage, form }) => [species, mm, width, stage, form]), stems: flowers.map((f) => pose(result.at.get(f.id))), fillers: result.fillers.map((p) => ({ kind: p.kind, ...pose(p) })), vase };
   crowns++; console.log(`${n} roses in the tall vase`);
 }
-if (crowns) writeFileSync(new URL('./dome-presets.js', import.meta.url), `// Verified rose arrangements for the tall vase, in millimetres. 12, 18 and 24 come from solve-ready-made.mjs.\nexport const roundedPresets = ${JSON.stringify(roundedPresets)};\n`);
+if (crowns) writeFileSync(new URL('./dome-presets.js', import.meta.url), `// Verified rose arrangements for the tall vase, in millimetres. 12, 18, 24 and 30 come from solve-ready-made.mjs.\nexport const roundedPresets = ${JSON.stringify(roundedPresets)};\n`);

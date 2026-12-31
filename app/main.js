@@ -494,7 +494,7 @@ for(const [id,count] of [['pink-roses',12],['full-roses',18],['wide-roses',24],[
 // Ready-made bouquets open instantly: their solved layout goes into the preview cache before drawing.
 // Each card shows a picture of the bouquet, rendered once in idle time and kept on this device (colour dots
 // stand in until then). Bump THUMBS when flowers are drawn differently.
-const THUMBS = 'petal:ready-thumbs:v5';   // v5: wider-footed bowls, smooth stem joints, new dahlia
+const THUMBS = 'petal:ready-thumbs:v6';   // v6: fuller 30-rose crown and garden mix
 const thumbs = (() => { try { return JSON.parse(deviceStore?.getItem(THUMBS)) || {}; } catch { return {}; } })();
 const showThumb = (b, url) => { const img = document.createElement('img'); img.alt = ''; img.src = url; b.querySelector('.ready-thumb').replaceChildren(img); };
 function renderThumbs() {
@@ -594,6 +594,7 @@ hint.classList.add('faded');   // a class, since draw() sets .hidden
 const help = $('help-card');
 let helpReturn = null;
 function showHelp(on, focus = true) {
+  if (focus) help.classList.remove('brief');
   if (on === !help.hidden) { if (on && focus) $('help-done').focus({ preventScroll: true }); return; }
   help.hidden = !on;
   if (on) { if (focus) { helpReturn = document.activeElement; $('help-done').focus({ preventScroll: true }); } return; }
@@ -604,7 +605,8 @@ function showHelp(on, focus = true) {
 if (/Mac|iPhone|iPad/.test(navigator.platform)) for (const k of help.querySelectorAll('.mod-key')) k.textContent = '⌘';
 $('help-done').addEventListener('click', () => showHelp(false));
 $('open-help').addEventListener('click', () => { $('bouquet-tools').open = false; helpReturn = $('bouquet-tools').querySelector('summary'); showHelp(true); });
-if (!deviceStore?.getItem('petal:hint-seen')) showHelp(true, false);
+// On a phone the card would cover the flower picker, so there it only opens from Tools.
+if (!deviceStore?.getItem('petal:hint-seen') && !matchMedia('(max-width: 780px)').matches) { help.classList.add('brief'); showHelp(true, false); }
 $('undo').addEventListener('click', () => {
   stageNote('');
   const last = history.pop();

@@ -511,9 +511,9 @@ function contactShadow() {
   c.width = c.height = 256;
   const x = c.getContext('2d');
   const fade = x.createRadialGradient(128, 128, 18, 128, 128, 126);
-  fade.addColorStop(0, 'rgba(38,58,42,.55)');
-  fade.addColorStop(0.4, 'rgba(38,58,42,.3)');
-  fade.addColorStop(1, 'rgba(38,58,42,0)');
+  fade.addColorStop(0, 'rgba(70,48,24,.6)');
+  fade.addColorStop(0.4, 'rgba(70,48,24,.3)');
+  fade.addColorStop(1, 'rgba(70,48,24,0)');
   x.fillStyle = fade;
   x.fillRect(0, 0, 256, 256);
   const m = new THREE.Mesh(new THREE.PlaneGeometry(250, 250), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
@@ -524,7 +524,7 @@ function contactShadow() {
 
 // The greenhouse's glazing as one seamless strip (it wraps the back wall): bright sage glass in daylight, white
 // mullions and transoms, and plants behind the glass, all out of focus so the bouquet is the only sharp thing.
-// The bottom of the strip is a stone sill that meets the floor; the top is the brightest, nearest the roof.
+// The bottom of the strip is a wooden sill that meets the table; the top is the brightest, nearest the roof.
 function paintGreenhouse() {
   const w = 2048, h = 640, pane = 256, canvas = document.createElement('canvas'), c = canvas.getContext('2d');
   canvas.width = w; canvas.height = h;
@@ -586,9 +586,9 @@ function paintGreenhouse() {
     }
   }
   c.filter = 'blur(4px) saturate(1.15)'; c.drawImage(stock, 0, 0); c.filter = 'none';
-  // The stone sill along the foot of the glass, which meets the floor.
+  // The wooden sill along the foot of the glass, which meets the table.
   const sill = c.createLinearGradient(0, h * 0.86, 0, h);
-  sill.addColorStop(0, '#aebda7'); sill.addColorStop(0.25, '#a7b79f'); sill.addColorStop(1, '#a1b298');   // shaded under the glass, into the floor's edge
+  sill.addColorStop(0, '#c9b48c'); sill.addColorStop(0.25, '#cdb78d'); sill.addColorStop(1, '#d3bb8e');   // shaded under the glass, into the floor's edge
   c.fillStyle = sill; c.fillRect(0, h * 0.86, w, h * 0.14);
   return canvas;
 }
@@ -602,19 +602,27 @@ function paintGreenhouse() {
 const STALL_R = 650, STALL_TOP = 1150, STALL_H = 700;
 function stallWorld() {
   const world = new THREE.Group();
-  // A mossy stone floor, lit brightest under the bouquet; its edge matches the sill so the corner reads soft.
-  const pool = document.createElement('canvas');
-  pool.width = pool.height = 1024;
-  const p = pool.getContext('2d'), light = p.createRadialGradient(512, 512, 0, 512, 512, 512);
-  light.addColorStop(0, '#d3dfcb'); light.addColorStop(0.12, '#c5d3bc'); light.addColorStop(0.32, '#b0c1a7'); light.addColorStop(0.6, '#a2b499'); light.addColorStop(1, '#9cae93');
-  p.fillStyle = light; p.fillRect(0, 0, 1024, 1024);
+  // The stall's table: pale oak boards, lit brightest under the bouquet. Its warmth sets off the greens and pinks.
+  const S = 2048, pool = document.createElement('canvas');
+  pool.width = pool.height = S;
+  const p = pool.getContext('2d');
   let seed = 5;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let k = 0; k < 2600; k++) {   // moss and grit, faint
-    p.globalAlpha = 0.05 + rnd() * 0.08; p.fillStyle = rnd() < 0.6 ? '#8fa886' : '#f4f6ef';
-    p.beginPath(); p.arc(rnd() * 1024, rnd() * 1024, 1 + rnd() * 5, 0, TAU); p.fill();
+  const boards = ['#cfa66f', '#c79c64', '#d6b07c', '#c0945c', '#d2aa75'];
+  for (let y = 0, k = 0; y < S; y += 58, k++) {
+    p.globalAlpha = 1; p.fillStyle = boards[(k * 3 + Math.floor(rnd() * 2)) % 5]; p.fillRect(0, y, S, 58);
+    for (let j = 0; j < 26; j++) {   // grain: long, faint, slightly wavering streaks
+      const gy = y + 3 + rnd() * 52, gx = rnd() * S, len = 200 + rnd() * 700;
+      p.globalAlpha = 0.06 + rnd() * 0.12; p.strokeStyle = rnd() < 0.7 ? '#a97f4c' : '#fff3da'; p.lineWidth = 0.8 + rnd() * 1.6;
+      p.beginPath(); p.moveTo(gx, gy); p.quadraticCurveTo(gx + len / 2, gy + (rnd() - 0.5) * 7, gx + len, gy + (rnd() - 0.5) * 3); p.stroke();
+    }
+    p.globalAlpha = 0.5; p.fillStyle = '#9b7443'; p.fillRect(0, y, S, 1.6);
+    p.globalAlpha = 0.4; p.fillStyle = '#fff6e2'; p.fillRect(0, y + 1.6, S, 1.4);
   }
   p.globalAlpha = 1;
+  const light = p.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+  light.addColorStop(0, 'rgba(255,248,230,.3)'); light.addColorStop(0.14, 'rgba(255,246,226,.16)'); light.addColorStop(0.32, 'rgba(255,246,226,0)'); light.addColorStop(1, 'rgba(120,96,60,.18)');
+  p.fillStyle = light; p.fillRect(0, 0, S, S);
   const ground = new THREE.CanvasTexture(pool); ground.colorSpace = THREE.SRGBColorSpace; ground.anisotropy = 4;
   const floor = new THREE.Mesh(new THREE.CircleGeometry(STALL_TOP * 2, 96), new THREE.MeshStandardMaterial({ map: ground, roughness: 0.96, metalness: 0, envMapIntensity: 0.35 }));
   floor.rotation.x = -Math.PI / 2; floor.position.y = FLOOR - 0.6; floor.receiveShadow = true;
@@ -636,12 +644,27 @@ function stallWorld() {
   return world;
 }
 
+// The picture cut to what's drawn on it plus a small margin, so the bouquet fills the card and the share page at any
+// window shape.
+function cropped(source) {
+  const W = source.width, H = source.height, k = 8, c = document.createElement('canvas'), w = (c.width = Math.ceil(W / k)), h = (c.height = Math.ceil(H / k)), x = c.getContext('2d');
+  x.drawImage(source, 0, 0, w, h);
+  const a = x.getImageData(0, 0, w, h).data;
+  let l = w, r = -1, t = h, b = -1;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (a[(j * w + i) * 4 + 3] > 24) { l = Math.min(l, i); r = Math.max(r, i); t = Math.min(t, j); b = j; }
+  if (r < 0) throw new Error('Nothing was drawn.');   // a lost graphics context: share without a picture
+  const pad = 3, left = Math.max(0, l - pad) * k, top = Math.max(0, t - pad) * k, out = document.createElement('canvas');
+  out.width = Math.min(W, (r + 1 + pad) * k) - left; out.height = Math.min(H, (b + 1 + pad) * k) - top;
+  out.getContext('2d').drawImage(source, -left, -top);
+  return out;
+}
+
 export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setClearColor(0x000000, 0);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.92;
+  renderer.toneMappingExposure = 1;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   stage.querySelector('.scene').appendChild(renderer.domElement);
@@ -649,17 +672,17 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
   if (backdrop) backdrop.style.display = 'none';  // the stall is now part of the 3D scene (stallWorld)
 
   const scene = new THREE.Scene();
-  // Greenhouse air: everything further than the bouquet's far side fades toward pale sage, so the floor runs into
+  // Greenhouse air: everything further than the bouquet's far side fades toward pale daylight, so the floor runs into
   // the glazing without a hard edge. It starts past the flowers (HAZE_NEAR beyond the target) and follows the zoom.
   const HAZE_NEAR = 360, HAZE_FAR = 1500;   // light enough that the buckets on the sill keep their colour
-  scene.fog = new THREE.Fog('#e2eadc', 800, 2000);
+  scene.fog = new THREE.Fog('#eef0e4', 800, 2000);
   const world = stallWorld();
   scene.add(world);
   scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(renderer), 0.04).texture;
   // Greenhouse daylight: a high, warm-white sun (a short shadow under the bouquet) and a sky fill that keeps
   // the shaded side soft instead of black.
-  scene.add(new THREE.HemisphereLight('#f6faf1', '#a9b9a2', 0.75));
-  const key = new THREE.DirectionalLight('#fff7ea', 1.25);
+  scene.add(new THREE.HemisphereLight('#f8faf2', '#c2b08c', 0.62));
+  const key = new THREE.DirectionalLight('#fff4e0', 1.65);
   key.position.set(110, 520, 190);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
@@ -786,7 +809,7 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
     dollyTo = far; aimTo = aim; refitting = true;
   }
 
-  // Keep the whole bouquet, crown top to vase base, between the cards over the stage's top (topInset px) and the
+  // Keep the whole bouquet, crown top to vase base, clear of the awning that hangs over the stage, and between the cards over the stage's top (topInset px) and the
   // message area over its bottom (bottomInset px): when it doesn't fit, zoom out and shift as little as needed.
   // Measured with an unshifted copy of the camera.
   function fitFrame() {
@@ -799,7 +822,7 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
       const yT = Math.min(...[...live.keys()].map((id) => { const s = screenOf(id, ref); return s ? s.y - s.r : Infinity; }));
       const box = new THREE.Box3().setFromObject(loose ? looseVase : pail);
       const yB = Math.max(...[box.min.x, box.max.x].flatMap((x) => [box.min.z, box.max.z].map((z) => screenY(x, box.min.y, z))));
-      const T = topInset ? topInset + 16 : 0, B = h - bottomInset - 8, c = h / 2;
+      const T = Math.max(topInset ? topInset + 16 : 0, (document.querySelector('.awning')?.offsetHeight || 0) + 22), B = h - bottomInset - 28, c = h / 2;
       if (h < 460 && yB > yT) {
         fit = Math.min(1.8, (0.94 * (B - T)) / (yB - yT));
         drop = (T + B) / 2 - c - ((yT + yB) / 2 - c) * fit;
@@ -1404,8 +1427,8 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
       // The picture is the bouquet alone on a clear background, so the stall's floor and wall stay out of it.
       const inStall = world.visible;
       finishAssembly(); calmStems(); hover(null); moveFades(1); shedMesh.visible = false; world.visible = false; groundShadow.material.opacity = 0.3; renderer.render(scene, camera);
-      const url = renderer.domElement.toDataURL('image/png');
-      world.visible = inStall; shedMesh.visible = true; groundShadow.material.opacity = 1; renderer.render(scene, camera); return url;
+      try { return cropped(renderer.domElement).toDataURL('image/png'); }
+      finally { world.visible = inStall; shedMesh.visible = true; groundShadow.material.opacity = 1; renderer.render(scene, camera); }
     } };
 }
 

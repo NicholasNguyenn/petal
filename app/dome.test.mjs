@@ -6,13 +6,12 @@ import {roundedArrangement,canRound,canStandTall,tallArrangement,tallVase} from 
 import {normalizeGift} from './gift-data.js';
 import {roundedPresets} from './dome-presets.js';
 import {domeMetrics} from './silhouette.js';
-// 12, 18 and 24 roses settle like any bouquet (solve-ready-made.mjs); the 30-rose crown is an older routed one with bent
-// stems. The settled ones turn their blooms toward the viewer, so they may stray further from the dome's own facing.
+// 12, 18, 24 and 30 roses settle like any bouquet (solve-ready-made.mjs).
+// They turn their blooms toward the viewer, so they may stray further from the dome's own facing.
 for(const n of [12,18,24,30]){
- const routed=n===30;
  const f=n===30?naturalRoses():pinkRoses(n),r=roundedArrangement(f),ps=f.map(f=>r.at.get(f.id)),world=[...f.map((item,i)=>({item,p:ps[i]})),...r.fillers.map(p=>({item:{kind:p.kind},p}))],bodies=world.map(({item,p})=>bodyOf(item,p));
  assert.deepEqual(roundedArrangement(f),r,'deterministic rounded layout');
- assert.equal(ps.length,n);if(routed)assert.equal(r.fillers.filter(p=>p.kind==='sprig').length,4);
+ assert.equal(ps.length,n);
  for(const [i,{item,p}]of world.entries()){
   for(const shape of bodies[i].shapes)assert.ok([...shape.a,...shape.b,shape.r].every(Number.isFinite),'finite printed-part coordinates');
   assert.ok(!(vaseContact({...bodies[i],vase:r.vase})?.depth>=1e-6),`vase clearance ${n}/${i}`);
@@ -25,10 +24,10 @@ for(const n of [12,18,24,30]){
  for(let i=0;i<n;i++){const leaves=stemShapes(ps[i],true,'rose').leaves||[];assert.ok(leaves.every(a=>heads[i].every(b=>segDist(a.a,a.b,b.a,b.b)>=a.r+b.r-1e-7)),'leaf clears its own flower');}
  if(r.dome)for(const cap of [...heads.flat(),...r.fillers.filter(p=>p.kind==='sprig').flatMap(p=>bodyOf({kind:'sprig'},p).shapes.slice(6))])for(const point of[cap.a,cap.b]){const d=point.map((v,i)=>(v-r.dome.c[i])/(i===2?r.dome.stretch:1));assert.ok(Math.hypot(...d)+cap.r<=r.dome.r+1e-5,'printed blooms and white florets remain inside the crown envelope');}
  const tops=heads.map(a=>Math.max(...a.flatMap(q=>[q.a[2]+q.r,q.b[2]+q.r]))),top=Math.max(...tops);
- for(let i=0;i<n;i++){if(tops[i]>top-1)assert.ok(ps[i].head.z>=Math.cos(Math.PI/(routed?6:4)),'tallest printed blooms face up');if(ps[i].head.z<Math.cos(Math.PI/4))assert.ok(tops[i]<top-5,'tilted blooms remain below the crown');}
+ for(let i=0;i<n;i++){if(tops[i]>top-1)assert.ok(ps[i].head.z>=Math.cos(Math.PI/4),'tallest printed blooms face up');if(ps[i].head.z<Math.cos(Math.PI/4))assert.ok(tops[i]<top-5,'tilted blooms remain below the crown');}
  const m=domeMetrics(f,r);console.log(n,JSON.stringify({...m,leaves:ps.filter(p=>p.collarLeaf!==undefined).length,foliage:r.fillers.filter(p=>p.kind==='foliage').length}));
- assert.ok(m.fill>=.74&&m.fill<=.825,'rounded silhouette fill (0.825 max since 2026-11-17, user-approved for the 245 mm vase)');assert.ok(m.shoulder>=.62&&m.shoulder<=.78,'rounded shoulders');assert.ok(m.aspect>=1.3&&m.aspect<=1.8,'crown proportions');assert.ok(m.rank<(routed?-.85:-.7));assert.ok(m.meanAim<(routed?20:40)&&m.maxAim<(routed?40:55));assert.ok(m.gap<6,'dense blooms');assert.ok(m.touching>=n/3,'at least a third nearly touch');
- rememberLoose(f,r);const kit=looseKit(f),vase=kit.rows.find(q=>q.part==='vase');assert.deepEqual(vase.geometry.profile,r.vase.profile);assert.equal(kit.builds.length,world.length);assert.equal(kit.rows.some(q=>q.part==='bend'),routed);
+ assert.ok(m.fill>=.74&&m.fill<=.825,'rounded silhouette fill (0.825 max since 2026-11-17, user-approved for the 245 mm vase)');assert.ok(m.shoulder>=.62&&m.shoulder<=.78,'rounded shoulders');assert.ok(m.aspect>=1.3&&m.aspect<=1.8,'crown proportions');assert.ok(m.rank<-.7);assert.ok(m.meanAim<40&&m.maxAim<55);assert.ok(m.gap<6,'dense blooms');assert.ok(m.touching>=n/3,'at least a third nearly touch');
+ rememberLoose(f,r);const kit=looseKit(f),vase=kit.rows.find(q=>q.part==='vase');assert.deepEqual(vase.geometry.profile,r.vase.profile);assert.equal(kit.builds.length,world.length);assert.equal(kit.rows.some(q=>q.part==='bend'),false);
  const renamed=f.map((f,i)=>({...f,id:100+i,color:'cream'}));assert.ok(canRound(renamed));assert.equal(roundedArrangement(renamed).at.size,n);assert.ok(!canRound(f.map((q,i)=>i? q:{...q,mm:q.mm+1})));
 }
 // Vase contact uses each vase's own rim: a part touching a 200 mm vase's wall at 150 mm is a contact (it used to be

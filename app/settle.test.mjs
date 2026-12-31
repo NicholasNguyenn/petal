@@ -54,7 +54,7 @@ for (const [name, flowers, done] of [['12 roses', roses, rosePose], ['18 roses',
   assert.ok(pose.residual < 0.1, `${name}: residual ${pose.residual}`);
   assert.deepEqual(pose.vase, vaseFor(flowers));
   assert.ok(shape.lowest - rim > -30 && shape.lowest - rim < 40, `${name}: the lowest blooms rest near the rim (${shape.lowest - rim})`);
-  assert.ok(shape.aspect > 0.9 && shape.aspect < 2.1, `${name}: about as wide as tall or wider, tulip and lavender tips included (${shape.aspect})`);
+  assert.ok(shape.aspect > 1 && shape.aspect < 2.1, `${name}: about as wide as tall or wider, tulip and lavender tips included (${shape.aspect})`);
   assert.ok(shape.fill < 0.92 && cover > 0.7, `${name}: a full dome (fill ${shape.fill}, cover ${cover})`);
   for (const p of [...pose.at.values(), ...pose.fillers]) for (let z = pose.vase.floor + 4; z <= rim; z += 0.5) {
     const h = (z - p.socket.z) / p.dir.z, r = p.thin ? 2.3 : SLIM.shaftD / 2;

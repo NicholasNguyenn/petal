@@ -493,8 +493,17 @@ In the opening bouquet the three spikes settle lower than the blooms (bases 172â
 
 ## 2026-12-31: One way to settle every bouquet
 
-- **What:** the separate path for rose-only domes in the tall vase is gone (about 125 lines of `settle.js`). Every bouquet, in either vase, packs into the low dome and keeps the best of several tries. The routed 30-rose crowns stay as stored layouts.
+- **What:** the separate path for rose-only domes in the tall vase is gone (about 125 lines of `settle.js`). Every bouquet, in either vase, packs into the low dome and keeps the best of several tries. The routed 30-rose crowns stayed as stored layouts; the main one was replaced later the same day (below).
 - **Why:** the shared path covered more (15 roses 71% to 79%, 28 roses 67% to 78%) with no overlaps.
-- **Limits loosened** in `dome.test.mjs` for the settled crowns: how far blooms may stray from the dome's facing, how strictly height follows it, how far the top rose may tilt, and the count of white sprays. Fill, shoulder and density limits are unchanged. In `settle.test.mjs` a bouquet may be slightly taller than wide (0.9).
+- **Limits loosened** in `dome.test.mjs` for the settled crowns: how far blooms may stray from the dome's facing, how strictly height follows it, how far the top rose may tilt, and the count of white sprays. Fill, shoulder and density limits are unchanged.
 - **Changes print parts:** slim stems, dahlia heads and bowls differ from kits made before. Joints still fit each other, as the peg and socket are the same.
 - **Old gift links** still open, with stems a hair closer together than the new joints allow.
+
+## 2026-12-31: A warmer stage and a clearer page
+
+- **First view:** the 30-rose crown is a settled dome (seed 4 of 16) in the wide-necked vase. The tighter neck of the old crown is given up, because it forced bent stems and a sparse middle. "Compare earlier" still shows the older bud-heavy set.
+- **Stage:** the grey-green floor is now a pale oak table with slightly stronger light. The bouquet is framed below the awning, not behind it.
+- **Flower cards:** one way to add per card (pick the bunch, or its stepper), with the second round + removed. Shorter pictures fit three rows, and flowers already in the bouquet are outlined.
+- **Help card:** a first visit shows three short lines at the lower left, without the key list. On a phone it only opens from Tools, since it covered the flower picker.
+- **Share page:** the picture is cropped to the bouquet, which stands on the same table, and the two choices are cards.
+- **Left alone:** the gift page's dark reveal, and the colours and type of the rest of the site.

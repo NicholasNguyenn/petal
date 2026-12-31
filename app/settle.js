@@ -13,7 +13,7 @@ export const neckRadius = VASE.profile.at(-1)[0] - VASE.wall;
 // in it packs into a low dome that rests on the rim. Chosen by scanning eight bouquets against bouquet-style.md
 // and looking at renders: how tightly blooms cover the dome, how high the rim flowers'
 // bases sit, how far the dome rises (per mm of its radius), how far stems may lean, and foliage sprays at the rim.
-const LOW = { pack: 0.75, rim: 122, rise: 0.7, lean: 40, foliage: 3, steps: 120, gather: 0.8, tallLean: 28, tallRise: 20 };
+const LOW = { pack: 0.75, rim: 122, rise: 0.7, lean: 40, foliage: 3, steps: 120, gather: 0.8, tallLean: 28, tallRise: 20, tallest: 0.65 };
 // In the tall vase they pack into the same dome, lifted to its rim (tallRise higher). Its neck lets a stem lean less.
 export function innerRadius(z, vase = VASE) {
   for (let i = 1; i < vase.profile.length; i++) {
@@ -766,6 +766,8 @@ function look(stems, az) {
     ragged += Math.abs(edge - lip - (top - lip) * Math.sqrt(Math.max(0, 1 - (x / wide) ** 2))); columns++;
   }
   let cost = 3 * bare / (cells || 1) + 1.5 * ragged / columns / (top - lip) + Math.abs(discs.reduce((n, d) => n + d.area * d.x, 0)) / total / mouth;
+  // A dome taller than it is wide reads as leggy.
+  cost += 4 * Math.max(0, (top - lip) / (2 * wide) - LOW.tallest);
   const big = discs.reduce((a, b) => (b.area > a.area ? b : a));
   if (discs.length > 5) cost += 0.25 * Math.exp(-((big.x / 14) ** 2)) + 0.6 * Math.max(0, 0.75 - big.f);
   for (const d of discs) {
