@@ -8,17 +8,12 @@ export function arrival(t) {
   const u = clamp(t / 1.35), landed = Math.max(0, t - 1.3), press = landed ? Math.sin(landed * 11) * Math.exp(-landed * 7) : 0;
   return { y: 360 * (1 - u) ** 2.4, turn: .3 * (1 - smooth(t / 1.6)), press: .035 * Math.max(0, press) };
 }
-// Now and then the parcel rustles, as if something inside wants out.
-export function tease(t) {
-  const phase = (t + 4.6) % 5.8;
-  return phase < 1.1 ? Math.sin(phase * 25) * Math.sin(Math.PI * phase / 1.1) * Math.exp(-phase * 2) : 0;
-}
 // The tag pulls the bow undone, the string runs off the neck after it (gift-string.js), and only then can the paper fall
 // open: first wide, then down into a collar round the flowers. `closed` and `flared` are the paper's morph weights
 // (gift-wrap.js); `slip` is how much of the string has run off.
 export function unwrap(t) {
-  const open = smooth((t - 1) / 1.15), settle = smooth((t - 2) / 1.9), fall = clamp(t / .78);
-  return { bow: 1 - smooth(t / .7), slip: smooth((t - .4) / .72), fall: fall ** 1.7, slide: smooth(fall), closed: 1 - open, flared: open * (1 - settle),
+  const open = smooth((t - 1.1) / 1.15), settle = smooth((t - 2) / 1.9), fall = clamp(t / .78);
+  return { bow: 1 - smooth(t / .7), slip: smooth((t - .42) / .88), fall: fall ** 1.7, slide: smooth(fall), closed: 1 - open, flared: open * (1 - settle),
     camera: smooth((t - .5) / 3.4), note: smooth((t - 4.1) / .8) };
 }
 // Each flower spreads from the middle of the bunch outward: `reach` is 0 for the centre stem and 1 for the rim.
@@ -30,4 +25,10 @@ export function bloom(t, reach) {
 export function petalFall(t, delay) {
   const u = clamp((t - 1.9 - delay) / 2.1);
   return { visible: u > 0, down: u ** 1.35, drift: out(u), rock: Math.sin(u * 13) * (1 - u) ** .7 };
+}
+// How the string stirs as the parcel is set down, t seconds after it began to come down: the tag swings on behind and the
+// bow bounces once. Both die away, and then the parcel sits perfectly still until someone reaches for it.
+export function stir(t) {
+  const ring = (s, fast, calm) => s > 0 && s < 4 ? Math.sin(s * fast) * Math.exp(-s * calm) * smooth(s / .12) * smooth(4 - s) : 0;
+  return { sway: .16 * ring(t - .15, 7.5, 1.9), bob: -.8 * ring(t - 1.28, 17, 4.5) };
 }

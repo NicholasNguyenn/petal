@@ -7,7 +7,7 @@ import { buildHead, oakTexture } from './garden.js';
 import { COLORS } from './model.js';
 import { posy, gaps, mixed, tuck } from './posy.js';
 import { shorten } from './gift-data.js';
-import { arrival, unwrap, bloom, petalFall, tease, smooth, ARRIVAL, OPENING } from './gift-timeline.js';
+import { arrival, unwrap, bloom, petalFall, stir, smooth, ARRIVAL, OPENING } from './gift-timeline.js';
 
 // The paper tag on the parcel's ribbon, lettered with the same marker as Petal's own tag.
 function giftTag(name) {
@@ -110,7 +110,7 @@ export function createGiftScene(stage, gift, { control, onPhase, onReady, onNote
   contact.rotation.x = -Math.PI / 2; contact.position.y = TABLE + .15; contact.visible = false; scene.add(contact);
   let wrapper = null, batches = [], foot = 0;
 
-  let phase = 'loading', started = 0, opened = null, arrivedAt = 0, ready = false, noteShown = false, queuedSkip = false, hover = 0, cardHover = false, invitationHover = false, tiltX = 0, tiltY = 0, aimX = 0, aimY = 0, lastPointer = null, screenBounds = null, approach = 0;
+  let phase = 'loading', started = 0, opened = null, ready = false, noteShown = false, queuedSkip = false, hover = 0, cardHover = false, invitationHover = false, tiltX = 0, tiltY = 0, aimX = 0, aimY = 0, lastPointer = null, screenBounds = null, approach = 0;
   let width = 1, height = 1, mobile = false, currentFrame = 0;
   const screenPoint = new THREE.Vector3();
   const setPhase = next => { if (phase !== next) { phase = next; onPhase(next); } };
@@ -137,21 +137,11 @@ export function createGiftScene(stage, gift, { control, onPhase, onReady, onNote
     for (const mesh of batches) mesh.instanceMatrix.needsUpdate = true;
   }
 
-  // The string hangs from the parcel by its own weight: it is told how the parcel moved, and lags, swings and settles.
-  const before = new THREE.Matrix4(), carry = new THREE.Matrix4(); let carried = false;
-  function swing(dt, t) {
-    const { string } = wrapper.userData; parcel.updateMatrix(); const m = parcel.matrix.elements;
-    if (carried) string.move(carry.copy(parcel.matrix).invert().multiply(before).elements, [-m[1], -m[5], -m[9]]);
-    before.copy(parcel.matrix); carried = true;
-    if (t === undefined) string.swing(dt, .12 * hover); else string.to(t, [mobile ? -52 : -104, mobile ? 92 : 104]);
-    string.draw();
-  }
-  // The string as it is t seconds after the tap, with the parcel standing still.
-  function setString(t) { const { string } = wrapper.userData; if (!t) string.reset(); string.to(t, [mobile ? -52 : -104, mobile ? 92 : 104]); string.draw(); carried = false; }
-  // Everything else the unwrapping moves, posed for t seconds after the tap (0 is the closed parcel, OPENING the finished bouquet).
+  // Everything the unwrapping moves, posed for t seconds after the tap (0 is the closed parcel, OPENING the finished bouquet).
   let odd = false;
-  function pose(t) {
-    const u = unwrap(t); wrapper.userData.shape(u.closed, u.flared);
+  let sway = 0, bob = 0;   // how the string is stirring; it carries on for a moment as the tag is pulled
+  function pose(t, jump = false) {
+    const u = unwrap(t); wrapper.userData.shape(u.closed, u.flared); wrapper.userData.drawString(t, { sway: sway * u.bow, bob: bob * u.bow }, jump);
     model.visible = t > .95;   // nothing to draw while the paper is shut
     arrange(item => bloom(t, item.reach));
     for (const p of petals) {
@@ -173,13 +163,13 @@ export function createGiftScene(stage, gift, { control, onPhase, onReady, onNote
   function finishOpen() {
     if (!ready) { queuedSkip = true; return; }
     opened = performance.now() - OPENING * 1000; currentFrame = 1;
-    parcel.position.y = TABLE; parcel.scale.setScalar(1); parcel.rotation.set(0, 0, 0); pose(OPENING); setString(OPENING);
+    parcel.position.y = TABLE; parcel.scale.setScalar(1); parcel.rotation.set(0, 0, 0); pose(OPENING, phase !== 'opening');
     cameraFrame(1); controls.enabled = true; if (!noteShown) { noteShown = true; onNote(); } setPhase('open');
   }
   function replay() {
-    started = performance.now(); opened = null; arrivedAt = 0; noteShown = false; queuedSkip = false; currentFrame = 0;
+    started = performance.now(); opened = null; noteShown = false; queuedSkip = false; currentFrame = 0;
     hover = approach = tiltX = tiltY = aimX = aimY = 0; cardHover = invitationHover = false; renderer.domElement.style.cursor = 'default';
-    controls.enabled = false; pose(0); setString(0); cameraFrame(0, true); setPhase(motion.matches ? 'waiting' : 'arrival');
+    controls.enabled = false; sway = bob = 0; pose(0, true); cameraFrame(0, true); setPhase(motion.matches ? 'waiting' : 'arrival');
   }
   async function attachBouquet(given) {
     const flowers = mixed(given, f => f.species + f.color), kinds = new Map();
@@ -221,7 +211,7 @@ export function createGiftScene(stage, gift, { control, onPhase, onReady, onNote
       const p = { x: out * Math.cos(a), y: out * Math.sin(a), z, reach: .8 };
       return { p, home: new THREE.Matrix4().compose(vec([p.x, p.y, p.z]), facing(dir), new THREE.Vector3(long * .7, Math.min(long * .75, .6 * rim / scale), long * (1 + .12 * Math.sin(i * 11)))) };
     }));
-    wrapper = createGiftWrap(gift.wrap, { radius: Math.max(16, Math.min(66, across * scale * .31)), height, rim, waist, waistR, closedHeight: Math.max(130, top * .97), reach: across * scale * .56, tag: giftTag(gift.to.trim()) });
+    wrapper = createGiftWrap(gift.wrap, { radius: Math.max(16, Math.min(66, across * scale * .31)), height, rim, waist, waistR, closedHeight: Math.max(130, top * .97), reach: across * scale * .56, land: [mobile ? -52 : -104, mobile ? 92 : 104], tag: giftTag(gift.to.trim()) });
     parcel.add(wrapper); foot = waistR * 1.9; contact.scale.setScalar(foot * 3); contact.visible = true;
     // A few petals in the bouquet's own colours, shaken loose as the paper opens.
     const shape = petalShape(), petalled = flowers.filter(f => f.species !== 'lavender');
@@ -238,7 +228,7 @@ export function createGiftScene(stage, gift, { control, onPhase, onReady, onNote
     }
     parcel.position.y = TABLE; parcel.visible = true; cameraFrame(0, true); pose(OPENING); await renderer.compileAsync(scene, camera);
     // Draw both ends of the show before the clock starts: the open bouquet sends every flower to the graphics card now, not mid-unwrapping.
-    for (const t of [OPENING, 0]) { pose(t); setString(t); renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera); }
+    for (const t of [OPENING, 0]) { pose(t, true); renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera); }
     ready = true; started = performance.now(); setPhase(motion.matches ? 'waiting' : 'arrival'); onReady(); if (queuedSkip) open(true);
   }
   function positionControl() {
@@ -278,14 +268,14 @@ export function createGiftScene(stage, gift, { control, onPhase, onReady, onNote
     hover += ((phase === 'waiting' && !motion.matches ? invitationHover ? 1 : approach * .6 + (cardHover ? .4 : 0) : 0) - hover) * ease(5);
     tiltX += ((motion.matches ? 0 : aimX) - tiltX) * ease(4); tiltY += ((motion.matches ? 0 : aimY) - tiltY) * ease(4);
     if (phase === 'arrival') {
-      const a = arrival(elapsed); parcel.position.y = TABLE + a.y; parcel.rotation.set(0, -a.turn, 0); parcel.scale.set(1 + a.press * .5, 1 - a.press, 1 + a.press * .5); renderer.shadowMap.needsUpdate = true;
-      if (elapsed >= ARRIVAL) { arrivedAt = elapsed; setPhase('waiting'); }
+      const a = arrival(elapsed); parcel.position.y = TABLE + a.y; parcel.rotation.set(0, -a.turn, 0); parcel.scale.set(1 + a.press * .5, 1 - a.press, 1 + a.press * .5); ({ sway, bob } = stir(elapsed)); pose(0);
+      if (elapsed >= ARRIVAL) setPhase('waiting');
     }
     if (phase === 'waiting') {
       // Leaning toward the pointer, its bow slackening, as if it might come open by itself.
-      const shake = motion.matches ? 0 : tease(elapsed - arrivedAt);
-      parcel.position.y = TABLE; parcel.scale.setScalar(1); parcel.rotation.set(tiltY * .025, shake * .05, -tiltX * .035 + shake * .035);
-      pose(0);
+      parcel.position.y = TABLE; parcel.scale.setScalar(1); parcel.rotation.set(tiltY * .025, 0, -tiltX * .035);
+      // The tag hangs straight down however the parcel leans, and the bow droops as it slackens.
+      const s = motion.matches ? { sway: 0, bob: 0 } : stir(elapsed); sway = s.sway - parcel.rotation.z; bob = s.bob - .45 * hover; pose(0);
     }
     const t = opened === null ? -1 : (now - opened) / 1000;
     if (phase === 'open' && !motion.matches) arrange(() => ({ scale: 1, spread: 1 }), .011 * smooth((t - OPENING) / 1.8), t - OPENING);
@@ -297,7 +287,6 @@ export function createGiftScene(stage, gift, { control, onPhase, onReady, onNote
     }
     // Tipping it would push one side of the foot into the table, so it rises by as much.
     if (phase === 'waiting' || phase === 'opening') parcel.position.y = TABLE + foot * (Math.abs(parcel.rotation.x) + Math.abs(parcel.rotation.z));
-    if (ready && !motion.matches && (phase === 'arrival' || phase === 'waiting' || phase === 'opening')) swing(dt, phase === 'opening' ? t : undefined);
     contact.material.opacity = 1 - smooth((parcel.position.y - TABLE) / 60);
     positionControl();
     if (phase === 'open') controls.update(dt);

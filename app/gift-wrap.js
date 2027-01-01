@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {WRAPS,normalizeWrap} from './wraps.js';
-import {createString,LIE} from './gift-string.js';
+import {recordString,LIE} from './gift-string.js';
 
 function paperMap(style) {
   const p=WRAPS[style],c=document.createElement('canvas');c.width=c.height=1024;const g=c.getContext('2d');
@@ -80,7 +80,8 @@ function sheet({radius,height,rim,waist,waistR,closedHeight,reach},{start,end,to
   return geometry;
 }
 // Twine: two plies twisted round each other along n+1 points, with stray fibres and, at a cut end, a little fray.
-// userData.lay(points) lays it along a new line, for the string that moves.
+// userData.lay(points, fresh) lays it along a new line, for the string that moves. Each slice turns from the way it last
+// faced, so the twist never flickers; `fresh` forgets that, for a line that did not move there.
 function rope(n,material,{r=1.05,gap=.75,fray=false}={}) {
   const SIDES=6,ring=2*SIDES,at=new Float32Array((n+1)*ring*3),normal=new Float32Array(at.length),index=[],twist=2*Math.PI*gap/(r*5.2);
   for(let i=0;i<n;i++)for(let ply=0;ply<2;ply++)for(let k=0;k<SIDES;k++){const a=i*ring+ply*SIDES+k,b=i*ring+ply*SIDES+(k+1)%SIDES;index.push(a,b,a+ring,b,b+ring,a+ring);}
@@ -89,10 +90,11 @@ function rope(n,material,{r=1.05,gap=.75,fray=false}={}) {
   const body=new THREE.BufferGeometry(),fuzz=new THREE.BufferGeometry(),frames=new Float32Array((n+1)*9),strands=new Float32Array(hairs.length*3);
   body.setIndex(index);body.setAttribute('position',new THREE.BufferAttribute(at,3));body.setAttribute('normal',new THREE.BufferAttribute(normal,3));fuzz.setAttribute('position',new THREE.BufferAttribute(strands,3));
   const mesh=new THREE.Mesh(body,material),hair=new THREE.LineSegments(fuzz,new THREE.LineBasicMaterial({color:material.color,transparent:true,opacity:.65})),group=new THREE.Group();mesh.frustumCulled=hair.frustumCulled=false;group.add(mesh,hair);
-  group.userData.lay=c=>{
-    let nx=.3,ny=.5,nz=.8;
+  let laid=false;group.userData.lay=(c,fresh=false)=>{
+    const keep=laid&&!fresh;laid=true;let nx=.3,ny=.5,nz=.8;
     for(let i=0;i<=n;i++){
       const a=Math.max(0,i-1)*3,b=Math.min(n,i+1)*3;let tx=c[b]-c[a],ty=c[b+1]-c[a+1],tz=c[b+2]-c[a+2],l=Math.hypot(tx,ty,tz)||1;tx/=l;ty/=l;tz/=l;
+      if(keep){const f=i*9+3,w=i?.06:0;nx=nx*w+frames[f]*(1-w);ny=ny*w+frames[f+1]*(1-w);nz=nz*w+frames[f+2]*(1-w);}
       const d=nx*tx+ny*ty+nz*tz;nx-=d*tx;ny-=d*ty;nz-=d*tz;l=Math.hypot(nx,ny,nz);if(l<1e-4){nx=ty;ny=-tx;nz=0;l=Math.hypot(nx,ny)||1;}nx/=l;ny/=l;nz/=l;
       const bx=ty*nz-tz*ny,by=tz*nx-tx*nz,bz=tx*ny-ty*nx;frames.set([tx,ty,tz,nx,ny,nz,bx,by,bz],i*9);
       for(let ply=0;ply<2;ply++){
@@ -128,7 +130,7 @@ function bow(material,size=1,out=0) {
 // The gift's paper. `reach` is how wide the paper falls before it settles round the flowers.
 // userData.shape(closed, flared) blends the paper; userData.string is the string round its neck,
 // which the scene moves and undoes, with the tag on its end.
-export function createGiftWrap(value,{radius=55,height=120,rim=80,waist=24,waistR=12,closedHeight=230,reach=radius*1.4,tag=null}={}) {
+export function createGiftWrap(value,{radius=55,height=120,rim=80,waist=24,waistR=12,closedHeight=230,reach=radius*1.4,tag=null,land}={}) {
   const style=normalizeWrap(value),p=WRAPS[style],group=new THREE.Group(),map=paperMap(style);
   map.wrapS=map.wrapT=THREE.RepeatWrapping;map.anisotropy=8;
   const printed=style==='newspaper',paper={roughness:.95,envMapIntensity:.6,vertexColors:true};
@@ -154,20 +156,21 @@ export function createGiftWrap(value,{radius=55,height=120,rim=80,waist=24,waist
     for(let j=1;j<rows;j++){const r=Math.max(mix(j-1,0),mix(j,0)),ends=[mix(j-1,1),mix(j,1)].sort((a,b)=>a-b);for(let b=Math.max(0,Math.floor(ends[0]/2));b<=Math.min(at.length-1,ends[1]/2);b++)at[b]=Math.max(at[b],r);}
     return at;
   };
-  const neck=waist+(closedHeight-waist)*.835,line=createString({neck,skin,hang:[0,waist+(closedHeight-waist)*.66,parcelBody(radius)*1.1]});
+  const neck=waist+(closedHeight-waist)*.835,line=recordString({neck,skin,to:land,hang:[0,waist+(closedHeight-waist)*.66,parcelBody(radius)*1.1]});
   const FINE=4,n=(line.count-1)*FINE,cord=rope(n,string,{r:1.15,gap:line.link/FINE,fray:true}),fine=new Float32Array((n+1)*3);
   if(tag){tag.add(twine([[-.4,-8.8,-.7],[-1.7,-4.6,1],[0,.6,1.7],[1.7,-4.6,1],[.4,-8.6,-.7]],string,{r:.6}));group.add(tag);}
-  group.add(cord);let roll=0;
-  line.draw=()=>{
-    const p=line.points,last=line.count-1;
-    for(let i=0;i<=n;i++){const j=Math.min(last-1,Math.floor(i/FINE)),u=i/FINE-j,a=Math.max(0,j-1)*3,b=j*3,c=b+3,d=Math.min(last,j+2)*3;for(let k=0;k<3;k++)fine[i*3+k]=.5*(2*p[b+k]+(p[c+k]-p[a+k])*u+(2*p[a+k]-5*p[b+k]+4*p[c+k]-p[d+k])*u*u+(3*p[b+k]-p[a+k]-3*p[c+k]+p[d+k])*u*u*u);}
-    cord.userData.lay(fine);if(!tag)return;
-    // The tag hangs in line with its string; once its foot meets the table it leans back until it lies flat, face up.
-    const up=THREE.MathUtils.clamp((p[1]-1.4)/37,0,1),lean=Math.asin(up);roll+=((line.clock?.2:THREE.MathUtils.clamp(Math.atan2(p[0]-p[24],p[25]-p[1]),-.5,.5))-roll)*.2;
-    tag.position.set(p[0],p[1],p[2]);tag.rotation.set(lean-Math.PI/2,0,LIE*(1-up)+roll*up);
+  group.add(cord);const now=new Float32Array(line.count*3);let drawn='';
+  // Draws the string t seconds into the unwrapping; sway and bob stir it while it is tied.
+  const drawString=(t,{sway=0,bob=0}={},fresh=false)=>{
+    const key=[Math.min(t,2.6),sway.toFixed(4),bob.toFixed(3)].join();if(key===drawn)return;drawn=key;line.pose(t,now,sway,bob);const last=line.count-1;
+    for(let i=0;i<=n;i++){const j=Math.min(last-1,Math.floor(i/FINE)),u=i/FINE-j,a=Math.max(0,j-1)*3,b=j*3,c=b+3,d=Math.min(last,j+2)*3;for(let k=0;k<3;k++)fine[i*3+k]=.5*(2*now[b+k]+(now[c+k]-now[a+k])*u+(2*now[a+k]-5*now[b+k]+4*now[c+k]-now[d+k])*u*u+(3*now[b+k]-now[a+k]-3*now[c+k]+now[d+k])*u*u*u);}
+    cord.userData.lay(fine,fresh);if(!tag)return;
+    // The tag hangs in line with its string; near the table it leans back, its foot always clear of the wood, until it lies face up.
+    const up=THREE.MathUtils.smoothstep(now[1],1.4,65),lean=up*Math.PI/2,roll=sway*1.1+.2*THREE.MathUtils.smoothstep(t,0,.45);
+    tag.position.set(now[0],now[1],now[2]);tag.rotation.set(lean-Math.PI/2,0,LIE*(1-up)+roll*up);
   };
-  line.draw();
-  group.userData={string:line,neck,shape:(closed,flared)=>{for(const m of morphs){m.morphTargetInfluences[0]=closed;m.morphTargetInfluences[1]=flared;}}};
+  drawString(0);
+  group.userData={drawString,neck,shape:(closed,flared)=>{for(const m of morphs){m.morphTargetInfluences[0]=closed;m.morphTargetInfluences[1]=flared;}}};
   group.traverse(o=>{if(o.isMesh&&o.material===string)o.castShadow=o.receiveShadow=true;});tag?.traverse(o=>{if(o.isMesh)o.castShadow=true;});
   return group;
 }
