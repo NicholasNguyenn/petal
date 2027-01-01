@@ -2,17 +2,21 @@
 import { gardenMesh } from './garden-rose.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { readRequest, kit, builds, start, layout, arrange, design, collisions, bodyOf, headShapes, stemShapes, leafPoint, petalPoint, petalGrid, stemPieces, FILLER, HOLDER, SPECIES, EXAMPLE, SPRIG, sprigTwigs, sprigFlorets } from './model.js';
+import { readRequest, kit, builds, start, layout, arrange, design, collisions, bodyOf, headShapes, stemShapes, leafPoint, petalPoint, petalGrid, stemPieces, FILLER, HOLDER, SPECIES, EXAMPLE, SPRIG, SPRIG_FORKS, SPRIG_BALLS, sprigCone, sprigSwap } from './model.js';
 
-// The printed baby's breath (scad/parts.scad) uses the same numbers as the preview and collisions. Its balls keep apart, so
-// it prints as an open spray, and no twig leans past what prints without support.
+// The printed baby's breath (scad/parts.scad) uses the same numbers as the preview and collisions. Its balls keep apart,
+// nothing leans past what prints without support, and every ball starts above the one filament change.
 const scadText = readFileSync(new URL('../scad/parts.scad', import.meta.url), 'utf8');
-for (const [name, value] of Object.entries({ BALLS: SPRIG.balls, LEAN: SPRIG.lean, REACH: SPRIG.reach, TAPER: SPRIG.taper, UNEVEN: SPRIG.uneven, BALL: SPRIG.ball, TWIG: SPRIG.twig, COLLAR: SPRIG.collar, COLLAR_H: SPRIG.collarH, SOCKET: SPRIG.socket }))
-  assert.equal(+scadText.match(new RegExp(String.raw`^SPRIG_${name} = (.*);`, 'm'))[1], value, `SPRIG_${name} matches scad/parts.scad`);
-const sprayBalls = sprigFlorets({ x: 0, y: 0, z: 0, bend: 0, head: { x: 0, y: 0, z: 1 }, dir: { x: 0, y: 0, z: 1 }, out: { x: 1, y: 0, z: 0 } }).map((s) => s.a);
-const underside = SPRIG.lean + Math.asin((SPRIG.ball - SPRIG.twig) / 2 / SPRIG.taper) * 180 / Math.PI;  // the outer balls' undersides, from upright
-assert.ok(SPRIG.lean <= 45 && sprigTwigs.every(([lean]) => lean <= SPRIG.lean) && 0.2 * Math.tan(underside * Math.PI / 180) < 0.45, 'no 0.2 mm layer reaches more than one line past the one below');
-for (const [i, p] of sprayBalls.entries()) for (const q of sprayBalls.slice(0, i)) assert.ok(Math.hypot(...p.map((v, k) => v - q[k])) > SPRIG.ball + 0.4, 'the balls keep apart');
+for (const [name, value] of Object.entries({ TRUNK: SPRIG.trunk, TWIG: SPRIG.twig, UNDER: SPRIG.under, SWAP: SPRIG.swap, COLLAR: SPRIG.collar, COLLAR_H: SPRIG.collarH, SOCKET: SPRIG.socket, FORKS: SPRIG_FORKS, BALLS: SPRIG_BALLS }))
+  assert.deepEqual(JSON.parse(scadText.match(new RegExp(String.raw`^SPRIG_${name} = (.*);`, 'm'))[1]), value, `SPRIG_${name} matches scad/parts.scad`);
+assert.ok(SPRIG_FORKS.every(([x, y, z]) => Math.hypot(x, y) < z), 'no twig leans past 45 degrees');
+for (const [i, [x, y, z, r, n]] of SPRIG_BALLS.entries()) {
+  const f = SPRIG_FORKS[n], rise = z - f[2], length = Math.hypot(x - f[0], y - f[1], rise), a = sprigCone(rise, length);
+  assert.ok(Math.acos(rise / length) + a <= 62.1 * Math.PI / 180, 'a ball narrows steeply enough to print without support');
+  assert.ok(z - r * Math.sin(a) - (r * Math.cos(a) - SPRIG.twig / 2) / Math.tan(a) > SPRIG.swap, 'every ball is white all over');
+  for (const q of SPRIG_BALLS.slice(0, i)) assert.ok(Math.hypot(x - q[0], y - q[1], z - q[2]) > r + q[3] + 0.3, 'the balls keep apart');
+}
+assert.ok(Math.abs(sprigSwap / 0.2 - Math.round(sprigSwap / 0.2)) < 1e-9, 'the filament changes between two 0.2 mm layers');
 import { overlap } from './geometry.js';
 
 const qty = (flowers) => Object.fromEntries(kit(flowers).rows.map((r) => [r.name + (r.detail ? ` (${r.detail})` : ''), r.qty]));
@@ -43,7 +47,7 @@ assert.deepEqual(demo.flowers.map((f) => demoArr.at.get(f.id).segments), [5, 7, 
 assert.equal(qty(demo.flowers)['Leaf rings'], 5);
 assert.equal(kit(demo.flowers).total, 8 + 5 + demoStems + 2);
 assert.equal(Object.keys(qty(demo.flowers)).filter((k) => k.startsWith("Baby's breath stems, flat")).length, 1);
-assert.equal(qty(demo.flowers)["Baby's breath sprays (15 blossoms)"], 1);
+assert.equal(qty(demo.flowers)["Baby's breath sprays (30 blossoms, white from 29.6 mm up)"], 1);
 assert.equal(qty(demo.flowers)['Stem feet'], 1);
 assert.equal(qty(demo.flowers)['Foliage sprays'], 1);
 assert.equal(qty(demo.flowers)['Bouquet insert (5 pegs)'], 1);

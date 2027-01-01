@@ -232,7 +232,7 @@ def test_sprig_top():
     import serve
     stl, st, warnings = serve.build_piece({"piece": "sprig_top"})
     assert st["closed"] and st["bodies"] == 1 and st["min"][2] == 0 and not warnings, (st, warnings)
-    assert 35 < st["max"][2] < 50 and st["volume_mm3"] * 1.24e-3 < 5, st
+    assert 35 < st["max"][2] < 50 and st["volume_mm3"] * 1.24e-3 < 6, st
 
 
 def test_keyed_joint():

@@ -14,6 +14,12 @@ assert.ok(single.plates.every(p => p.colors.length === 1));
 assert.ok(multi.plates.every(p => p.colors.length <= 4));
 assert.ok(multi.plates.some(p => p.kind === 'parts' && p.tower));
 assert.equal(palette(rows).length, 3, 'fit tests need no extra filament color');
+for (const automatic of [false, true]) {
+  const plan = planPlates([...rows, row('spray', 'green', 3, [36, 36, 44], { piece: 'sprig_top' })], { ...printer, automatic, slots: 4 }), two = plan.plates.filter(p => p.swap);
+  assert.equal(two.length, 1, 'two-colour sprays share one plate, with nothing else on it');
+  assert.ok(two[0].parts.length === 3 && two[0].parts.every(p => p.file === 'spray') && two[0].colors.join() === 'green,white' && two[0].swap.at > 20);
+  assert.equal(plan.colors.find(c => c.color === 'white').qty, 3, 'and need white as well as green');
+}
 const small = planPlates(rows, { width: 180, depth: 180, height: 180 });
 assert.equal(small.blocked.length, 1);
 assert.equal(small.blocked[0].file, 'vase', 'check Z as well as the plate footprint');

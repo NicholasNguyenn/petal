@@ -1,4 +1,7 @@
 // A conservative plate guide from measured STL bounds, not a slicer or G-code generator.
+import { sprigSwap } from './model.js';
+// Pieces printed in two colours: the filament changes once for the whole plate, at this height, so they share plates only with each other.
+const SWAPS = { sprig_top: { color: 'white', at: sprigSwap } };
 export const PRINTERS = [
   { id: 'a1', name: 'Bambu Lab A1', size: [256, 256, 256], source: 'https://cdn1.bambulab.com/documentation/quick-start-a75adcb1d5d5e/Quick%20Start%20Guide%20for%20A1.pdf' },
   { id: 'mini', name: 'Bambu Lab A1 mini', size: [180, 180, 180], source: 'https://cdn1.bambulab.com/documentation/quick-start-f507128172bdf/Quick%20start%20guide%20-%20A1%20mini-EN.pdf' },
@@ -38,10 +41,13 @@ function insert(plate, part, slots) {
   return true;
 }
 
+// What a plate holds, for its heading.
+export const plateTitle = plate => plate.swap ? `Change ${plate.colors[0]} to ${plate.swap.color} at ${plate.swap.at} mm` : plate.kind === 'fit' ? 'Joint test first' : plate.kind === 'vase' ? 'Vase only' : 'Bouquet pieces';
+
 function newPlate(kind, width, depth, automatic) {
   const plate = { kind, colors: [], parts: [], free: [{ x: EDGE, y: EDGE, w: width - 2 * EDGE, h: depth - 2 * EDGE }] };
   // Leave a provisional tower zone on automatic plates; the slicer determines its actual size.
-  if (automatic && kind === 'parts') {
+  if (automatic && (kind === 'parts' || kind === 'swap')) {
     plate.tower = { x: width - EDGE - 40, y: EDGE, w: 40, h: 70 };
     occupy(plate, plate.tower);
   }
@@ -53,7 +59,9 @@ export function palette(rows) {
   for (const row of rows.filter(r => r.color !== 'any')) {
     if (!colors.has(row.color)) colors.set(row.color, { color: row.color, qty: 0, uses: new Set() });
     const c = colors.get(row.color); c.qty += row.qty;
-    c.uses.add(row.piece === 'vase' || row.piece === 'bucket' ? 'vessel' : ['head', 'center', 'sprig_top'].includes(row.piece) && row.color !== 'green' ? 'flowers' : 'stems & leaves');
+    const swap = SWAPS[row.piece]?.color;
+    if (swap) { const to = colors.get(swap) || { color: swap, qty: 0, uses: new Set() }; to.qty += row.qty; to.uses.add('flowers'); colors.set(swap, to); }
+    c.uses.add(row.piece === 'vase' || row.piece === 'bucket' ? 'vessel' : ['head', 'center'].includes(row.piece) && row.color !== 'green' ? 'flowers' : 'stems & leaves');
   }
   return [...colors.values()].map(c => ({ ...c, uses: [...c.uses] }));
 }
@@ -67,7 +75,7 @@ export function planPlates(rows, { width, depth, height, automatic = false, slot
     return Array.from({ length: row.qty }, (_, i) => ({ ...row, color: row.color === 'any' ? calibrationColor : row.color, copy: i + 1 }));
   }).sort((a, b) => b.size_mm[0] * b.size_mm[1] - a.size_mm[0] * a.size_mm[1] || a.file.localeCompare(b.file) || a.copy - b.copy);
   for (const part of parts) {
-    const kind = part.fit_test ? 'fit' : part.piece === 'vase' ? 'vase' : 'parts';
+    const kind = part.fit_test ? 'fit' : part.piece === 'vase' ? 'vase' : SWAPS[part.piece] ? 'swap' : 'parts';
     const limit = kind === 'parts' && automatic ? slots : 1;
     if (part.size_mm[2] > height - 1) { blocked.push({ ...part, reason: `${part.size_mm[2]} mm tall; this printer allows ${height - 1} mm with clearance.` }); continue; }
     const existing = plates.find(p => p.kind === kind && kind !== 'vase' && insert(p, part, p.singleColor ? 1 : limit));
@@ -83,6 +91,7 @@ export function planPlates(rows, { width, depth, height, automatic = false, slot
     }
     plates.push(fresh);
   }
-  plates.sort((a, b) => ({ fit: 0, parts: 1, vase: 2 })[a.kind] - ({ fit: 0, parts: 1, vase: 2 })[b.kind]);
+  for (const p of plates) if (p.kind === 'swap') { p.swap = SWAPS.sprig_top; p.colors.push(p.swap.color); }
+  plates.sort((a, b) => ({ fit: 0, parts: 1, swap: 2, vase: 3 })[a.kind] - ({ fit: 0, parts: 1, swap: 2, vase: 3 })[b.kind]);
   return { printer: { width, depth, height, automatic, slots: automatic ? slots : 1 }, plates: plates.map(({ free, ...p }, i) => ({ ...p, number: i + 1 })), blocked, colors: palette(rows), totalParts: parts.length, estimated: true, edge_mm: EDGE, spacing_mm: GAP };
 }

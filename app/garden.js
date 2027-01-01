@@ -6,7 +6,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { COLORS, SPECIES, HOLDER, VASE, vaseFor, SLIM, slimTaper, slimRadius, LAYER, FILLER, THIN, SPRIG, sprigTwigs, LAVENDER, lavenderFlorets, DAISY_CENTER, KINK, arrange, design, centerSize, petalPoint, petalCup, petalGrid, leafPoint, stemPieces, slimPieces, connectorPoint, connectorOffset, stemPlan, vaseFlutes, fluted, GLAZES } from './model.js';
+import { COLORS, SPECIES, HOLDER, VASE, vaseFor, SLIM, slimTaper, slimRadius, LAYER, FILLER, THIN, SPRIG, SPRIG_FORKS, SPRIG_BALLS, sprigCone, LAVENDER, lavenderFlorets, DAISY_CENTER, KINK, arrange, design, centerSize, petalPoint, petalCup, petalGrid, leafPoint, stemPieces, slimPieces, connectorPoint, connectorOffset, stemPlan, vaseFlutes, fluted, GLAZES } from './model.js';
 
 import { landing, stemTiming, pieceTiming } from './assembly.js';
 import { swayState, swayPivot, stepSway, turnFor, bumpCrowns } from './sway.js';
@@ -325,15 +325,29 @@ function buildStem(at, leaves, index) {
 // A thin flower as printed flat and stood up (scad/parts.scad thin_lavender / thin_sprig): a foot on the peg,
 // then one curving 4 mm stem in the plane of its peg's lean, with flat buds or blossom clusters.
 const footGeo = new THREE.CylinderGeometry(5, 5, THIN.foot, 20).rotateX(Math.PI / 2).translate(0, 0, THIN.foot / 2);
-// The printed baby's breath spray (scad/parts.scad sprig_top) in one mesh, its stem's tip at the origin and z up it.
+// The printed baby's breath spray (scad/parts.scad sprig_top), its stem's tip at the origin and z up it: one mesh for the
+// green below the filament change and one for the white above it.
 let spray = null;
 export function sprigGeo() {
   if (spray) return spray;
-  const turned = (points, n) => new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), n).rotateX(Math.PI / 2), R = SPRIG.ball / 2, t = SPRIG.twig / 2, slope = Math.asin((R - t) / SPRIG.taper);
-  const parts = [turned([[0, -SPRIG.socket], [SPRIG.collar / 2, -SPRIG.socket], [SPRIG.collar / 2, SPRIG.root], [2.2, SPRIG.root + 3], [0, SPRIG.root + 3]], 24)];
-  for (const [lean, turn, length] of sprigTwigs) parts.push(turned([[1.3, 0], [t, length - SPRIG.taper], ...Array.from({ length: 9 }, (_, i) => { const a = -slope + (Math.PI / 2 + slope) * i / 8; return [R * Math.cos(a), length + R * Math.sin(a)]; })], 12)
-    .rotateY(deg(lean)).rotateZ(deg(turn)).translate(0, 0, SPRIG.root));
-  return spray = mergeGeometries(parts);
+  const green = [], white = [], from = new THREE.Vector3(), way = new THREE.Vector3(), up = new THREE.Vector3(0, 0, 1);
+  const turned = (points, n) => new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), n).rotateX(Math.PI / 2);
+  // A turned shape along the line a to b, [radius, distance] by [radius, distance], parted where it crosses the change.
+  const rod = (a, b, points) => {
+    way.set(...b).sub(from.set(...a)).normalize();
+    const cut = (SPRIG.swap - a[2]) / way.z, put = (list, part) => part.length > 1 && list.push(turned(part, 9).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, way)).translate(from.x, from.y, from.z + SPRIG.root));
+    const k = points.findIndex(([, y]) => y > cut); if (k <= 0) return put(k < 0 ? green : white, points);
+    const [p, q] = [points[k - 1], points[k]], t = (cut - p[1]) / (q[1] - p[1]), edge = [p[0] + (q[0] - p[0]) * t, cut];
+    put(green, [...points.slice(0, k), edge]); put(white, [edge, ...points.slice(k)]);
+  };
+  const trunk = SPRIG.trunk / 2, twig = SPRIG.twig / 2;
+  green.push(turned([[0, -SPRIG.socket], [SPRIG.collar / 2, -SPRIG.socket], [SPRIG.collar / 2, SPRIG.root], [2, SPRIG.root + 3], [0, SPRIG.root + 3]], 24));
+  for (const fork of SPRIG_FORKS) rod([0, 0, 0], fork, [[trunk, 0], [trunk, Math.hypot(...fork)]]);
+  for (const [x, y, z, r, n] of SPRIG_BALLS) {
+    const fork = SPRIG_FORKS[n], length = Math.hypot(x - fork[0], y - fork[1], z - fork[2]), a = sprigCone(z - fork[2], length), neck = length - r * Math.sin(a);
+    rod(fork, [x, y, z], [[trunk, 0], [twig, 1.5], [twig, neck - (r * Math.cos(a) - twig) / Math.tan(a)], ...Array.from({ length: 7 }, (_, i) => { const t = -a + (Math.PI / 2 + a) * i / 6; return [r * Math.cos(t), length + r * Math.sin(t)]; })]);
+  }
+  return spray = { green: mergeGeometries(green), white: mergeGeometries(white) };
 }
 function buildThin(p, kind, color, index) {
   const g = new THREE.Group();
@@ -369,7 +383,8 @@ function buildThin(p, kind, color, index) {
       m.rotation.y=b*bud.s/p.len-deg(bud.angle);part.add(m);
     }
   } else {
-    const up = along(p.len), side = across(p.len), top = shadow(new THREE.Mesh(sprigGeo(), plastic(color)));
+    const up = along(p.len), side = across(p.len), top = new THREE.Group(), { green, white } = sprigGeo();
+    top.add(shadow(new THREE.Mesh(green, plastic(GREEN, 0.5))), shadow(new THREE.Mesh(white, plastic(color))));
     top.position.copy(at(p.len));
     top.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, up.clone().cross(side), up));
     g.add(printed(top));

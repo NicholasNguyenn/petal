@@ -49,10 +49,13 @@ function leafShape() {
   }
   g.computeVertexNormals(); return g;
 }
-// The same baby's breath spray the print kit makes, white all through.
+// The same baby's breath spray the print kit makes, in its two colours.
 function sprayShape() {
-  const g = sprigGeo().clone(); g.deleteAttribute('uv');
-  return g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(.97), 3));
+  const { green, white } = sprigGeo(), leaf = new THREE.Color('#6b8f58');
+  return mergeGeometries([[green, leaf.r, leaf.g, leaf.b], [white, .97, .97, .97]].map(([from, ...tint]) => {
+    const g = from.clone(); g.deleteAttribute('uv');
+    return g.setAttribute('color', new THREE.BufferAttribute(Float32Array.from({ length: g.attributes.position.count * 3 }, (_, i) => tint[i % 3]), 3));
+  }));
 }
 // One flower head as a single mesh with its colours baked in, so every flower of a kind shares it.
 const headKind = f => [f.species, f.stage, f.form, f.mm, f.width, f.color].join();

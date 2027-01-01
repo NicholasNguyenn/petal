@@ -336,37 +336,46 @@ module thin_lavender(len, bend) {
     translate(arc_pt(len, bend, bud[0])) rotate(arc_turn(len, bend, bud[0])) translate([bud[1], 0, 0]) rotate(bud[4]) lavender_floret(bud[2], bud[3]);
 }
 
-// Baby's breath: a loose spray of little balls on thin twigs, in one piece. Printed upright: the collar's socket takes the
-// flat stem's tip (45-degree roof, no support), and no twig leans more than SPRIG_LEAN. These numbers and the
-// twigs' pattern are app/model.js SPRIG and sprigTwigs (app/model.test.mjs checks).
-SPRIG_BALLS = 15;
-SPRIG_LEAN = 38;
-SPRIG_REACH = 30;
-SPRIG_UNEVEN = 0.04;
-SPRIG_BALL = 5;
-SPRIG_TWIG = 1.8;
-SPRIG_TAPER = 3.5;
+// Baby's breath: a fluffy spray of white balls on thin green twigs, in one piece. Printed upright: the collar's socket takes
+// the flat stem's tip (45-degree roof, no support), each twig forks into three, and every ball narrows into its twig so nothing
+// leans past SPRIG_UNDER. All the balls sit above SPRIG_SWAP, where the filament changes from green to white. The numbers
+// are app/model.js SPRIG, SPRIG_FORKS [x, y, z] and SPRIG_BALLS [x, y, z, radius, fork] (app/model.test.mjs checks).
+SPRIG_TRUNK = 1.9;
+SPRIG_TWIG = 1.4;
+SPRIG_UNDER = 62;
+SPRIG_SWAP = 20.1;
 SPRIG_COLLAR = 8.4;
 SPRIG_COLLAR_H = 9.5;
 SPRIG_SOCKET = 6;
+SPRIG_FORKS = [[1, -0.3, 16.3], [1, 4.6, 16.5], [-2.3, -2.7, 16], [-6.4, 2.5, 15.6], [-6.4, -4.1, 15.5], [-0.7, -8.1, 15.8], [5.4, -4.8, 15.3], [6.9, 0.4, 15.5], [6, 5.5, 15], [-2.8, 7.4, 14.8]];
+SPRIG_BALLS = [[1.7, -0.2, 28.9, 2.4, 0], [-2.8, 2.4, 31, 2.4, 0], [-1.1, -5.3, 31.3, 3.4, 2], [4.3, 5.3, 30.4, 3.4, 1], [-6.5, -1.1, 27.9, 2.4, 2], [6.3, -3.6, 27.5, 2.9, 0], [-2, 7.8, 27.5, 3.4, 1], [-4.5, -8.1, 26.7, 2.4, 2], [10.3, 2.3, 30.1, 2.9, 7], [-8.2, 4.1, 28.2, 2, 3], [4.6, -9.7, 29.9, 3.4, 6], [3, 11.5, 30.3, 2.4, 1], [-9.5, -5.4, 28, 2, 4], [11.8, -2.3, 26.2, 2.4, 7], [-7.9, 10.6, 25.6, 2.9, 9], [-1.6, -12.1, 30.4, 2, 5], [9.7, 8, 26.3, 2, 8], [-13.2, 1.1, 27.9, 3.4, 3], [9.9, -9.6, 25.6, 2.9, 6], [-0.6, 13.7, 25.7, 2.4, 9], [-9.6, -10.9, 26.9, 2.9, 4], [14.6, 1.9, 26.9, 2, 7], [-12.7, 8.2, 27.8, 2.4, 3], [3.1, -15.6, 26.9, 2.9, 5], [7.6, 13.5, 26.4, 3.4, 8], [-15.2, -5.4, 28.3, 2.9, 4], [14.7, -6.6, 26.5, 2.4, 6], [-6.3, 15.1, 28, 2, 9], [-5.5, -15.7, 27.3, 2.9, 5], [14.9, 7.8, 27.6, 2.4, 8]];
 module thin_sprig(len, bend) { flat_stem(len, bend); }
+// Children stand on `a`, turned to point along `v`.
+module toward(a, v) { translate(a) rotate([0, acos(v[2] / norm(v)), atan2(v[1], v[0])]) children(); }
 module sprig_top() {
-  w = FLAT_W + 0.4; t = FLAT_T + 0.4; R = SPRIG_BALL / 2; slope = asin((R - SPRIG_TWIG / 2) / SPRIG_TAPER);
+  w = FLAT_W + 0.4; t = FLAT_T + 0.4;
   difference() {
     union() {
       cylinder(d = SPRIG_COLLAR, h = SPRIG_COLLAR_H, $fn = 48);
-      translate([0, 0, SPRIG_COLLAR_H]) cylinder(d1 = SPRIG_COLLAR, d2 = 4.4, h = 3, $fn = 48);
+      translate([0, 0, SPRIG_COLLAR_H]) cylinder(d1 = SPRIG_COLLAR, d2 = 4, h = 3, $fn = 48);
     }
     translate([-w / 2, -t / 2, -0.01]) cube([w, t, SPRIG_SOCKET + 0.01]);
     translate([0, 0, SPRIG_SOCKET]) linear_extrude(height = w / 2, scale = 0) square([w, t], center = true);
   }
-  for (i = [0 : SPRIG_BALLS - 1]) let(len = SPRIG_REACH * (1 - SPRIG_UNEVEN * ((i * 7) % 5)))
-    translate([0, 0, SPRIG_COLLAR_H]) rotate(i * 137.508) rotate([0, SPRIG_LEAN * sqrt((i + 0.5) / SPRIG_BALLS), 0]) {
-      cylinder(d1 = 2.6, d2 = SPRIG_TWIG, h = len, $fn = 16);
-      // The ball tapers into its twig, which carries its underside.
-      translate([0, 0, len - SPRIG_TAPER]) cylinder(r1 = SPRIG_TWIG / 2, r2 = R * cos(slope), h = SPRIG_TAPER - R * sin(slope), $fn = 32);
-      translate([0, 0, len]) sphere(d = SPRIG_BALL, $fn = 32);
+  translate([0, 0, SPRIG_COLLAR_H]) {
+    for (f = SPRIG_FORKS) {
+      toward([0, 0, 0], f) cylinder(d = SPRIG_TRUNK, h = norm(f), $fn = 16);
+      translate(f) sphere(d = SPRIG_TRUNK, $fn = 16);
     }
+    for (b = SPRIG_BALLS) let(f = SPRIG_FORKS[b[4]], v = [b[0], b[1], b[2]] - f, r = b[3], len = norm(v),
+                              a = max(18, min(50, SPRIG_UNDER - acos(v[2] / len))), neck = len - r * sin(a), cone = (r * cos(a) - SPRIG_TWIG / 2) / tan(a))
+      toward(f, v) {
+        cylinder(d1 = SPRIG_TRUNK, d2 = SPRIG_TWIG, h = 1.5, $fn = 16);
+        cylinder(d = SPRIG_TWIG, h = len, $fn = 16);
+        translate([0, 0, neck - cone]) cylinder(r1 = SPRIG_TWIG / 2, r2 = r * cos(a), h = cone, $fn = 32);
+        translate([0, 0, len]) sphere(r = r, $fn = 32);
+      }
+  }
 }
 
 // Sits on an insert peg (keyed, so its slot faces the way the peg leans); the flat flower's tab slides in.

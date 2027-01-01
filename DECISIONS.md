@@ -558,3 +558,13 @@ The user liked the white balls on the gift page, which could not be printed, and
 - **Finished bouquet:** the paper is fitted to the real petals. `posy.js brim()` gives, for each direction, the height just below the lowest petal that leans out past the paper, and every sheet stops there.
 - **While opening:** the paper is down before the flowers spread, and each flower grows to full height before it leans out, so it comes down over the edge and not through it.
 - **Checked** on 11 bouquets, from one rose to 40 stems, at eight moments from 2.0 s to the end: no petal touches the paper. A few leaf tips inside the paper still do, by up to 4 mm, in the narrowest bunches. On those the edge may climb by no more than 0.7 of its radius, so it stays a cut edge and not a row of spikes.
+
+## 2026-12-31: Fluffier baby's breath, green and white in one print
+
+The first spray read as matchsticks: thick white sticks, small balls. The user asked for more balls, mixed sizes and green sticks.
+
+- **Shape:** 30 balls of 4 to 6.8 mm on ten twigs that each fork into three. Twigs are 1.9 mm, then 1.4 mm (they were 1.8 to 2.6 mm). 36 x 36 x 44 mm, 5.1 g. Positions are plain tables in `app/model.js` (`SPRIG_FORKS`, `SPRIG_BALLS`), copied in `scad/parts.scad`.
+- **Colour:** still one piece. All balls sit above 29.6 mm on the bed, so the filament changes once, from green to white, at that height. No glue, and no tiny parts to press on. Separate balls were rejected: 30 loose 5 mm parts per sprig.
+- **Plates:** a change at a height affects the whole plate, so sprays get their own. The plate guide's heading gives the height, and the parts list repeats it. STL files carry no colour: the pause is set in the slicer.
+- **Printing:** no floating islands at 0.2 mm, and no layer reaches more than 0.4 mm past the one below. **Not test printed.** The 1.4 mm twigs are the risk.
+- **Saved bouquets:** touching sprigs moved 3 to 45 mm; nothing touches now. No flower moved.

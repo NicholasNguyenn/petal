@@ -246,7 +246,7 @@ def build_piece(geo):
     errors, warnings, st = b.validate_mesh(b.load_stl(stl), {}, NO_SOCKETS, PROFILE)
     if errors:
         raise Rejected("; ".join(errors))
-    # The ball spray's undersides read as overhang face by face, but layer by layer each reaches at most 0.6 mm past the last.
+    # The ball spray's undersides read as overhang face by face, but layer by layer each reaches at most 0.4 mm past the last.
     if d.get("mesh") in SCULPTED or geo.get("piece") == "sprig_top":
         warnings = [w for w in warnings if "overhang" not in w]
     st["mesh"] = "api/mesh/" + stl.name

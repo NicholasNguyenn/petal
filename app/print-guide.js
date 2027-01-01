@@ -1,4 +1,5 @@
 import { COLORS, GLAZES } from './model.js';
+import { plateTitle } from './print-planner.js';
 const escape = value => String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
 const hex = color => COLORS[color] || GLAZES[color] || '#b2bcb0';
 // The Petal tag, as in the app header; the twine is drawn in soft ink for paper. "Petal" is the Permanent Marker
@@ -35,7 +36,7 @@ export function printGuide(plan) {
     const tower=plate.tower?`<rect x="${escape(plate.tower.x)}" y="${escape(plate.tower.y)}" width="40" height="70" fill="none" stroke="#46544c" stroke-width=".8" stroke-dasharray="3 2"><title>Reserved color-change tower area</title></rect>`:'';
     const bed=`<rect width="${escape(width)}" height="${escape(depth)}" fill="#f3ead6" stroke="#17211d" stroke-width=".8"/>`;
     const colors=plate.colors.map(c=>`<span><i style="background:${hex(c)}"></i>${escape(c)}</span>`).join('');
-    return `<section class="plate"><h2>Plate ${escape(plate.number)} · ${plate.kind==='fit'?'Joint test first':plate.kind==='vase'?'Vase only':'Bouquet pieces'}</h2><p class="colors">${colors}</p><svg class="bed" viewBox="-1 -1 ${escape(width+2)} ${escape(depth+2)}" role="img" aria-label="Plate ${escape(plate.number)} layout">${bed}${tower}${shapes}</svg><ul class="parts">${[...counts].map(([label,count])=>`<li>${count} × ${escape(label)}</li>`).join('')}</ul></section>`;
+    return `<section class="plate"><h2>Plate ${escape(plate.number)} · ${escape(plateTitle(plate))}</h2><p class="colors">${colors}</p><svg class="bed" viewBox="-1 -1 ${escape(width+2)} ${escape(depth+2)}" role="img" aria-label="Plate ${escape(plate.number)} layout">${bed}${tower}${shapes}</svg><ul class="parts">${[...counts].map(([label,count])=>`<li>${count} × ${escape(label)}</li>`).join('')}</ul></section>`;
   }).join('');
   const c=plan.calibration||{};
   const facts=[
