@@ -6,7 +6,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { COLORS, SPECIES, HOLDER, VASE, vaseFor, SLIM, slimTaper, slimRadius, LAYER, FILLER, THIN, SPRIG, SPRIG_FORKS, SPRIG_BALLS, sprigCone, LAVENDER, lavenderFlorets, DAISY_CENTER, KINK, arrange, design, centerSize, petalPoint, petalCup, petalGrid, leafPoint, stemPieces, slimPieces, connectorPoint, connectorOffset, stemPlan, vaseFlutes, fluted, GLAZES } from './model.js';
+import { COLORS, SPECIES, HOLDER, VASE, vaseFor, SLIM, slimTaper, slimRadius, LAYER, FILLER, THIN, SPRIG, SPRIG_FORKS, SPRIG_TIPS, PUFF_BALLS, LAVENDER, lavenderFlorets, DAISY_CENTER, KINK, arrange, design, centerSize, petalPoint, petalCup, petalGrid, leafPoint, stemPieces, slimPieces, connectorPoint, connectorOffset, stemPlan, vaseFlutes, fluted, GLAZES } from './model.js';
 
 import { landing, stemTiming, pieceTiming } from './assembly.js';
 import { swayState, swayPivot, stepSway, turnFor, bumpCrowns } from './sway.js';
@@ -325,29 +325,24 @@ function buildStem(at, leaves, index) {
 // A thin flower as printed flat and stood up (scad/parts.scad thin_lavender / thin_sprig): a foot on the peg,
 // then one curving 4 mm stem in the plane of its peg's lean, with flat buds or blossom clusters.
 const footGeo = new THREE.CylinderGeometry(5, 5, THIN.foot, 20).rotateX(Math.PI / 2).translate(0, 0, THIN.foot / 2);
-// The printed baby's breath spray (scad/parts.scad sprig_top), its stem's tip at the origin and z up it: one mesh for the
-// green below the filament change and one for the white above it.
+// Baby's breath's printed pieces (scad/parts.scad sprig_branch, sprig_puff), the stem's tip at the origin and z up it: the
+// green branch, one white puff, and where a puff sits on each twig.
 let spray = null;
 export function sprigGeo() {
   if (spray) return spray;
-  const green = [], white = [], from = new THREE.Vector3(), way = new THREE.Vector3(), up = new THREE.Vector3(0, 0, 1);
-  const turned = (points, n) => new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), n).rotateX(Math.PI / 2);
-  // A turned shape along the line a to b, [radius, distance] by [radius, distance], parted where it crosses the change.
-  const rod = (a, b, points) => {
-    way.set(...b).sub(from.set(...a)).normalize();
-    const cut = (SPRIG.swap - a[2]) / way.z, put = (list, part) => part.length > 1 && list.push(turned(part, 9).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, way)).translate(from.x, from.y, from.z + SPRIG.root));
-    const k = points.findIndex(([, y]) => y > cut); if (k <= 0) return put(k < 0 ? green : white, points);
-    const [p, q] = [points[k - 1], points[k]], t = (cut - p[1]) / (q[1] - p[1]), edge = [p[0] + (q[0] - p[0]) * t, cut];
-    put(green, [...points.slice(0, k), edge]); put(white, [edge, ...points.slice(k)]);
-  };
-  const trunk = SPRIG.trunk / 2, twig = SPRIG.twig / 2;
-  green.push(turned([[0, -SPRIG.socket], [SPRIG.collar / 2, -SPRIG.socket], [SPRIG.collar / 2, SPRIG.root], [2, SPRIG.root + 3], [0, SPRIG.root + 3]], 24));
-  for (const fork of SPRIG_FORKS) rod([0, 0, 0], fork, [[trunk, 0], [trunk, Math.hypot(...fork)]]);
-  for (const [x, y, z, r, n] of SPRIG_BALLS) {
-    const fork = SPRIG_FORKS[n], length = Math.hypot(x - fork[0], y - fork[1], z - fork[2]), a = sprigCone(z - fork[2], length), neck = length - r * Math.sin(a);
-    rod(fork, [x, y, z], [[trunk, 0], [twig, 1.5], [twig, neck - (r * Math.cos(a) - twig) / Math.tan(a)], ...Array.from({ length: 7 }, (_, i) => { const t = -a + (Math.PI / 2 + a) * i / 6; return [r * Math.cos(t), length + r * Math.sin(t)]; })]);
-  }
-  return spray = { green: mergeGeometries(green), white: mergeGeometries(white) };
+  const up = new THREE.Vector3(0, 0, 1), at = ([x, y, z]) => new THREE.Vector3(x, y, z + SPRIG.root), root = at([0, 0, 0]), forks = SPRIG_FORKS.map(at), along = (a, b) => new THREE.Quaternion().setFromUnitVectors(up, b.clone().sub(a).normalize());
+  const rod = (a, b, r0, r1 = r0) => { const l = a.distanceTo(b); return new THREE.CylinderGeometry(r1, r0, l, 10).rotateX(Math.PI / 2).translate(0, 0, l / 2).applyQuaternion(along(a, b)).translate(a.x, a.y, a.z); };
+  const r = SPRIG.twig / 2, green = [rod(at([0, 0, -SPRIG.collarH]), root, SPRIG.collar / 2), rod(root, at([0, 0, 3]), SPRIG.collar / 2, 2), ...forks.map(f => rod(root, f, r))], seats = [];
+  SPRIG_TIPS.forEach((t, i) => {
+    const from = forks[t[3]] || root, tip = at(t), turn = along(from, tip); green.push(rod(from, tip, r));
+    seats.push(new THREE.Matrix4().compose(tip.clone().addScaledVector(up.clone().applyQuaternion(turn), -SPRIG.seat), turn.multiply(new THREE.Quaternion().setFromAxisAngle(up, i * 2.4)), new THREE.Vector3(1, 1, 1)));
+  });
+  const puff = mergeGeometries(PUFF_BALLS.map(([x, y, z, q]) => {
+    const g = new THREE.SphereGeometry(q, 14, 10).rotateX(Math.PI / 2).translate(x, y, z), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) if (p.getZ(i) < 0) p.setZ(i, 0);  // its flat underside
+    return g;
+  }));
+  return spray = { branch: mergeGeometries(green), puff, seats };
 }
 function buildThin(p, kind, color, index) {
   const g = new THREE.Group();
@@ -383,11 +378,12 @@ function buildThin(p, kind, color, index) {
       m.rotation.y=b*bud.s/p.len-deg(bud.angle);part.add(m);
     }
   } else {
-    const up = along(p.len), side = across(p.len), top = new THREE.Group(), { green, white } = sprigGeo();
-    top.add(shadow(new THREE.Mesh(green, plastic(GREEN, 0.5))), shadow(new THREE.Mesh(white, plastic(color))));
-    top.position.copy(at(p.len));
-    top.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, up.clone().cross(side), up));
-    g.add(printed(top));
+    const up = along(p.len), side = across(p.len), { branch, puff, seats } = sprigGeo();
+    const tip = new THREE.Matrix4().makeBasis(side, up.clone().cross(side), up).setPosition(at(p.len));
+    for (const [k, seat] of [null, ...seats].entries()) {  // the branch, then its puffs
+      const m = shadow(new THREE.Mesh(k ? puff : branch, k ? plastic(color) : plastic(GREEN, 0.5)));
+      m.applyMatrix4(seat ? tip.clone().multiply(seat) : tip); g.add(printed(m));
+    }
   }
   return g;
 }

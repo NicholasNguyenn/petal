@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
-import { plateTitle } from './print-planner.js';
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 
 // Match the packer's lower-left XY bounds after its optional 90 degree turn.
@@ -53,11 +52,6 @@ export function createPlateViewer(host,colorHex) {
     for(const p of plate.parts){const r=document.createElementNS(svg.namespaceURI,'rect');for(const [k,v]of Object.entries({x:p.x,y:p.y,width:p.width,height:p.depth,fill:colorHex(p.color),stroke:'#455648','stroke-width':.5}))r.setAttribute(k,v);svg.append(r);}return svg;
   }
   const showFallback=()=>{if(plan?.plates[selected])view.replaceChildren(fallback(plan.plates[selected]));};
-  // A piece that changes filament part-way up is coloured by height.
-  const twoTone=(geometry,from,{color,at})=>{
-    if(!geometry.attributes.color){const p=geometry.attributes.position,tint=[from,color].map(c=>new THREE.Color(colorHex(c)).toArray());geometry.computeBoundingBox();const change=geometry.boundingBox.min.z+at;geometry.setAttribute('color',new THREE.Float32BufferAttribute(Array.from({length:p.count},(_,i)=>tint[p.getZ(i)>change?1:0]).flat(),3));}
-    if(!materials.has('two'))materials.set('two',new THREE.MeshStandardMaterial({vertexColors:true,roughness:.64,metalness:.02}));return materials.get('two');
-  };
   const material=color=>{if(!materials.has(color))materials.set(color,new THREE.MeshStandardMaterial({color:colorHex(color),roughness:.64,metalness:.02}));return materials.get(color);};
   const bedGeometry=(w,d)=>{const key=`${w}x${d}`;if(!beds.has(key))beds.set(key,new THREE.BoxGeometry(w,d,3));return beds.get(key);};
 
@@ -67,7 +61,7 @@ export function createPlateViewer(host,colorHex) {
     const plate=plan.plates[i],{width:w,depth:d}=plan.printer,group=new THREE.Group(),content=new THREE.Group();content.position.set(-w/2,-d/2,0);group.add(content);
     const bed=new THREE.Mesh(bedGeometry(w,d),bedMaterial);bed.position.set(w/2,d/2,-1.7);bed.userData.keep=true;content.add(bed);
     const grid=new THREE.GridHelper(Math.max(w,d),Math.ceil(Math.max(w,d)/10),'#adb9b0','#86988c');grid.rotation.x=Math.PI/2;grid.position.set(w/2,d/2,-.12);content.add(grid);
-    for(const p of plate.parts){const geometry=assets.get(p.file)?.geometry;if(!geometry)continue;const mesh=placePart(new THREE.Mesh(geometry,plate.swap?twoTone(geometry,p.color,plate.swap):material(p.color)),p);mesh.userData.part=true;content.add(mesh);}
+    for(const p of plate.parts){const geometry=assets.get(p.file)?.geometry;if(!geometry)continue;const mesh=placePart(new THREE.Mesh(geometry,material(p.color)),p);mesh.userData.part=true;content.add(mesh);}
     if(plate.tower){const t=plate.tower,tower=new THREE.Mesh(new THREE.BoxGeometry(t.w,t.h,1),new THREE.MeshStandardMaterial({color:'#a0a69c',wireframe:true}));tower.position.set(t.x+t.w/2,t.y+t.h/2,1);content.add(tower);}
     built.set(i,group);track.add(group);
   }
@@ -127,7 +121,7 @@ export function createPlateViewer(host,colorHex) {
   function describe(){
     const n=plan.plates.length,plate=plan.plates[selected];
     save.disabled=!renderer;title.textContent=sampleMode?`Reference plate ${plate.number}`:`Plate ${plate.number} of ${n}`;
-    subtitle.textContent=sampleMode?'256 × 256 mm reference bed · choose your printer to calculate your plates.':`${plateTitle(plate)} · ${plate.parts.length} ${plate.parts.length===1?'piece':'pieces'} · ${plate.colors.join(', ')} · ${plan.printer.width} × ${plan.printer.depth} mm`;
+    subtitle.textContent=sampleMode?'256 × 256 mm reference bed · choose your printer to calculate your plates.':`${plate.kind==='fit'?'Joint test first':plate.kind==='vase'?'Vase only':'Bouquet pieces'} · ${plate.parts.length} ${plate.parts.length===1?'piece':'pieces'} · ${plate.colors.join(', ')} · ${plan.printer.width} × ${plan.printer.depth} mm`;
     previous.disabled=selected===0;next.disabled=selected===n-1;previous.hidden=next.hidden=n<2;
     list.replaceChildren();const counts=new Map();for(const p of plate.parts){const key=`${p.name} · ${p.color}`;counts.set(key,(counts.get(key)||0)+1);}for(const [name,count]of counts)list.append(el('li',`${count} × ${name}`));
     renderer?.domElement.setAttribute('aria-label',`Plate ${plate.number}: ${plate.parts.length} printed parts on a ${plan.printer.width} by ${plan.printer.depth} millimeter bed`);

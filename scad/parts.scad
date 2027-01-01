@@ -336,23 +336,30 @@ module thin_lavender(len, bend) {
     translate(arc_pt(len, bend, bud[0])) rotate(arc_turn(len, bend, bud[0])) translate([bud[1], 0, 0]) rotate(bud[4]) lavender_floret(bud[2], bud[3]);
 }
 
-// Baby's breath: a fluffy spray of white balls on thin green twigs, in one piece. Printed upright: the collar's socket takes
-// the flat stem's tip (45-degree roof, no support), each twig forks into three, and every ball narrows into its twig so nothing
-// leans past SPRIG_UNDER. All the balls sit above SPRIG_SWAP, where the filament changes from green to white. The numbers
-// are app/model.js SPRIG, SPRIG_FORKS [x, y, z] and SPRIG_BALLS [x, y, z, radius, fork] (app/model.test.mjs checks).
-SPRIG_TRUNK = 1.9;
-SPRIG_TWIG = 1.4;
-SPRIG_UNDER = 62;
-SPRIG_SWAP = 20.1;
+// Baby's breath: a green branch whose collar takes the flat stem's tip, and a white puff pressed onto each twig. Sizes, forks
+// [x, y, z], tips [x, y, z, fork] and a puff's balls [x, y, z, radius] are app/model.js SPRIG, SPRIG_FORKS, SPRIG_TIPS and
+// PUFF_BALLS (app/model.test.mjs checks).
+SPRIG_TWIG = 2.2;
 SPRIG_COLLAR = 8.4;
 SPRIG_COLLAR_H = 9.5;
 SPRIG_SOCKET = 6;
-SPRIG_FORKS = [[1, -0.3, 16.3], [1, 4.6, 16.5], [-2.3, -2.7, 16], [-6.4, 2.5, 15.6], [-6.4, -4.1, 15.5], [-0.7, -8.1, 15.8], [5.4, -4.8, 15.3], [6.9, 0.4, 15.5], [6, 5.5, 15], [-2.8, 7.4, 14.8]];
-SPRIG_BALLS = [[1.7, -0.2, 28.9, 2.4, 0], [-2.8, 2.4, 31, 2.4, 0], [-1.1, -5.3, 31.3, 3.4, 2], [4.3, 5.3, 30.4, 3.4, 1], [-6.5, -1.1, 27.9, 2.4, 2], [6.3, -3.6, 27.5, 2.9, 0], [-2, 7.8, 27.5, 3.4, 1], [-4.5, -8.1, 26.7, 2.4, 2], [10.3, 2.3, 30.1, 2.9, 7], [-8.2, 4.1, 28.2, 2, 3], [4.6, -9.7, 29.9, 3.4, 6], [3, 11.5, 30.3, 2.4, 1], [-9.5, -5.4, 28, 2, 4], [11.8, -2.3, 26.2, 2.4, 7], [-7.9, 10.6, 25.6, 2.9, 9], [-1.6, -12.1, 30.4, 2, 5], [9.7, 8, 26.3, 2, 8], [-13.2, 1.1, 27.9, 3.4, 3], [9.9, -9.6, 25.6, 2.9, 6], [-0.6, 13.7, 25.7, 2.4, 9], [-9.6, -10.9, 26.9, 2.9, 4], [14.6, 1.9, 26.9, 2, 7], [-12.7, 8.2, 27.8, 2.4, 3], [3.1, -15.6, 26.9, 2.9, 5], [7.6, 13.5, 26.4, 3.4, 8], [-15.2, -5.4, 28.3, 2.9, 4], [14.7, -6.6, 26.5, 2.4, 6], [-6.3, 15.1, 28, 2, 9], [-5.5, -15.7, 27.3, 2.9, 5], [14.9, 7.8, 27.6, 2.4, 8]];
+SPRIG_HOLE = 2.5;
+SPRIG_SEAT = 5;
+SPRIG_FORKS = [[5.8, 2.1, 12.5], [-4.7, 4, 12.5], [-1.1, -6.1, 12.5]];
+SPRIG_TIPS = [[0.4, -0.3, 30.5, -1], [14.4, -2.5, 22.5, 0], [8.9, 10.6, 26, 0], [-5, 13.7, 22.5, 1], [-13.7, 2.4, 26, 1], [-9.4, -11.2, 22.5, 2], [4.8, -13.1, 26, 2]];
+PUFF_BALLS = [[3.2, 0.0, 1.7, 2.6], [1.1, 3.3, 1.2, 2.0], [-2.5, 2.0, 1.6, 2.5], [-3.0, -2.1, 1.2, 2.0], [0.9, -3.4, 1.5, 2.4], [0.8, 0.7, 6.6, 2.7], [-1.8, -0.7, 5.3, 2.1]];
 module thin_sprig(len, bend) { flat_stem(len, bend); }
-// Children stand on `a`, turned to point along `v`.
-module toward(a, v) { translate(a) rotate([0, acos(v[2] / norm(v)), atan2(v[1], v[0])]) children(); }
-module sprig_top() {
+// A round twig from a to b; its tip narrows to lead into a puff.
+module twig(a, b, tip = false) {
+  v = b - a; l = norm(v);
+  translate(a) rotate([0, acos(v[2] / l), atan2(v[1], v[0])]) {
+    sphere(d = SPRIG_TWIG, $fn = 24);
+    cylinder(d = SPRIG_TWIG, h = l - (tip ? 0.5 : 0), $fn = 24);
+    if (tip) translate([0, 0, l - 0.5]) cylinder(d1 = SPRIG_TWIG, d2 = SPRIG_TWIG - 0.7, h = 0.5, $fn = 24);
+  }
+}
+// Printed upright: the collar's socket has a 45-degree roof, so nothing needs support.
+module sprig_branch() {
   w = FLAT_W + 0.4; t = FLAT_T + 0.4;
   difference() {
     union() {
@@ -363,18 +370,23 @@ module sprig_top() {
     translate([0, 0, SPRIG_SOCKET]) linear_extrude(height = w / 2, scale = 0) square([w, t], center = true);
   }
   translate([0, 0, SPRIG_COLLAR_H]) {
-    for (f = SPRIG_FORKS) {
-      toward([0, 0, 0], f) cylinder(d = SPRIG_TRUNK, h = norm(f), $fn = 16);
-      translate(f) sphere(d = SPRIG_TRUNK, $fn = 16);
+    for (f = SPRIG_FORKS) twig([0, 0, 0], f);
+    for (p = SPRIG_TIPS) twig(p[3] < 0 ? [0, 0, 0] : SPRIG_FORKS[p[3]], [p[0], p[1], p[2]], true);
+  }
+}
+// Printed on its flat underside. Three crush ribs, half the height of the stem joints' RIB, grip the twig.
+module sprig_puff() {
+  difference() {
+    above_bed() {
+      cylinder(d = 5, h = SPRIG_SEAT + 2.5, $fn = 32);
+      for (b = PUFF_BALLS) translate([b[0], b[1], b[2]]) sphere(r = b[3], $fn = 40);
     }
-    for (b = SPRIG_BALLS) let(f = SPRIG_FORKS[b[4]], v = [b[0], b[1], b[2]] - f, r = b[3], len = norm(v),
-                              a = max(18, min(50, SPRIG_UNDER - acos(v[2] / len))), neck = len - r * sin(a), cone = (r * cos(a) - SPRIG_TWIG / 2) / tan(a))
-      toward(f, v) {
-        cylinder(d1 = SPRIG_TRUNK, d2 = SPRIG_TWIG, h = 1.5, $fn = 16);
-        cylinder(d = SPRIG_TWIG, h = len, $fn = 16);
-        translate([0, 0, neck - cone]) cylinder(r1 = SPRIG_TWIG / 2, r2 = r * cos(a), h = cone, $fn = 32);
-        translate([0, 0, len]) sphere(r = r, $fn = 32);
-      }
+    difference() {
+      translate([0, 0, -0.01]) cylinder(d = SPRIG_HOLE, h = SPRIG_SEAT + 0.01, $fn = 32);
+      for (i = [0 : 2]) rotate(60 + i * 120) translate([SPRIG_HOLE / 2 - RIB / 2, -0.3, 0.7]) cube([1, 0.6, SPRIG_SEAT]);
+    }
+    translate([0, 0, SPRIG_SEAT - 0.01]) cylinder(d1 = SPRIG_HOLE, d2 = 0, h = SPRIG_HOLE / 2, $fn = 32);
+    translate([0, 0, -0.01]) cylinder(d1 = SPRIG_HOLE + 0.8, d2 = SPRIG_HOLE, h = 0.4, $fn = 32);
   }
 }
 
@@ -480,7 +492,8 @@ else if (part == "bend") bend();
 else if (part == "thin_lavender") rotate(45 + THIN_BEND / 2) thin_lavender(THIN_LEN, THIN_BEND);
 else if (part == "thin_sprig") rotate(45 + THIN_BEND / 2) thin_sprig(THIN_LEN, THIN_BEND);
 else if (part == "foot") foot();
-else if (part == "sprig_top") sprig_top();
+else if (part == "sprig_branch") sprig_branch();
+else if (part == "sprig_puff") sprig_puff();
 else if (part == "foliage") foliage();
 else if (part == "slim_foliage") foliage(FOLIAGE_HUB, true);
 else if (part == "bucket") bucket();

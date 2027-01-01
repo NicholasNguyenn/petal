@@ -2,21 +2,24 @@
 import { gardenMesh } from './garden-rose.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { readRequest, kit, builds, start, layout, arrange, design, collisions, bodyOf, headShapes, stemShapes, leafPoint, petalPoint, petalGrid, stemPieces, FILLER, HOLDER, SPECIES, EXAMPLE, SPRIG, SPRIG_FORKS, SPRIG_BALLS, sprigCone, sprigSwap } from './model.js';
+import { readRequest, kit, builds, start, layout, arrange, design, collisions, bodyOf, headShapes, stemShapes, leafPoint, petalPoint, petalGrid, stemPieces, FILLER, HOLDER, SPECIES, EXAMPLE, SPRIG, SPRIG_FORKS, SPRIG_TIPS, PUFF_BALLS } from './model.js';
 
-// The printed baby's breath (scad/parts.scad) uses the same numbers as the preview and collisions. Its balls keep apart,
-// nothing leans past what prints without support, and every ball starts above the one filament change.
+// The printed baby's breath (scad/parts.scad) uses the same numbers as the preview and collisions; its twigs print without
+// support, and its puffs keep apart once they are pressed on.
 const scadText = readFileSync(new URL('../scad/parts.scad', import.meta.url), 'utf8');
-for (const [name, value] of Object.entries({ TRUNK: SPRIG.trunk, TWIG: SPRIG.twig, UNDER: SPRIG.under, SWAP: SPRIG.swap, COLLAR: SPRIG.collar, COLLAR_H: SPRIG.collarH, SOCKET: SPRIG.socket, FORKS: SPRIG_FORKS, BALLS: SPRIG_BALLS }))
-  assert.deepEqual(JSON.parse(scadText.match(new RegExp(String.raw`^SPRIG_${name} = (.*);`, 'm'))[1]), value, `SPRIG_${name} matches scad/parts.scad`);
-assert.ok(SPRIG_FORKS.every(([x, y, z]) => Math.hypot(x, y) < z), 'no twig leans past 45 degrees');
-for (const [i, [x, y, z, r, n]] of SPRIG_BALLS.entries()) {
-  const f = SPRIG_FORKS[n], rise = z - f[2], length = Math.hypot(x - f[0], y - f[1], rise), a = sprigCone(rise, length);
-  assert.ok(Math.acos(rise / length) + a <= 62.1 * Math.PI / 180, 'a ball narrows steeply enough to print without support');
-  assert.ok(z - r * Math.sin(a) - (r * Math.cos(a) - SPRIG.twig / 2) / Math.tan(a) > SPRIG.swap, 'every ball is white all over');
-  for (const q of SPRIG_BALLS.slice(0, i)) assert.ok(Math.hypot(x - q[0], y - q[1], z - q[2]) > r + q[3] + 0.3, 'the balls keep apart');
+for (const [name, value] of Object.entries({ SPRIG_TWIG: SPRIG.twig, SPRIG_COLLAR: SPRIG.collar, SPRIG_COLLAR_H: SPRIG.collarH, SPRIG_SOCKET: SPRIG.socket, SPRIG_HOLE: SPRIG.hole, SPRIG_SEAT: SPRIG.seat, SPRIG_FORKS, SPRIG_TIPS, PUFF_BALLS }))
+  assert.deepEqual(JSON.parse(scadText.match(new RegExp(String.raw`^${name} = (.*);`, 'm'))[1]), value, `${name} matches scad/parts.scad`);
+const puffsAt = SPRIG_TIPS.map(([x, y, z, n]) => {
+  const d = [x, y, z].map((v, i) => v - (SPRIG_FORKS[n]?.[i] ?? 0)), long = Math.hypot(...d);
+  assert.ok(d[2] / long > Math.cos(45 * Math.PI / 180), 'no twig leans past 45 degrees');
+  assert.ok(long > SPRIG.seat + 2, 'a puff seats on a straight length of twig');
+  return [x, y, z].map((v, i) => v + d[i] / long * (SPRIG.mid - SPRIG.seat));
+});
+for (const [i, a] of puffsAt.entries()) for (const b of puffsAt.slice(0, i)) assert.ok(Math.hypot(...a.map((v, k) => v - b[k])) > 2 * SPRIG.puff - 0.1, 'puffs keep apart');
+for (const [x, y, z, r] of PUFF_BALLS) {
+  assert.ok(Math.hypot(x, y, z - SPRIG.mid) + r <= SPRIG.puff + 0.05, 'collision ball holds the puff');
+  assert.ok(z > SPRIG.seat - 1 || (r - z) / r < 0.45, 'the lowest balls are cut where they still print without support');
 }
-assert.ok(Math.abs(sprigSwap / 0.2 - Math.round(sprigSwap / 0.2)) < 1e-9, 'the filament changes between two 0.2 mm layers');
 import { overlap } from './geometry.js';
 
 const qty = (flowers) => Object.fromEntries(kit(flowers).rows.map((r) => [r.name + (r.detail ? ` (${r.detail})` : ''), r.qty]));
@@ -28,7 +31,7 @@ const read = (text, flowers = [], selected = null) => readRequest(text, flowers,
 // Blooms fill the rings from the middle out: top (smallest: the 45 mm daisy, listed before the tulip), focal
 // (largest: the 55 mm daisy), collar (the tulip).
 // Stems: the big daisy 5 segments, the small one 7, the tulip 2; stems of 4+ segments carry a second leaf ring.
-// Pieces: daisies 2 x (petal ring, center) + the tulip's cup + baby's breath (flat stem, ball spray) + foliage spray = 8; leaf rings 2 + 2 + 1 = 5; the stem
+// Pieces: daisies 2 x (petal ring, center) + the tulip's cup + baby's breath (flat stem, branch, 7 puffs) + foliage spray = 15; leaf rings 2 + 2 + 1 = 5; the stem
 // pieces below; insert and bucket 2.
 const demo = read('two daisies and one tulip');
 assert.ok(demo.ok, demo.message);
@@ -45,9 +48,10 @@ assert.deepEqual(demo.flowers.map((f) => stemPieces(demoArr.at.get(f.id).segment
 const demoStems = demo.flowers.reduce((s, f) => s + pieces(demoArr.at.get(f.id), true), 0) + demoArr.fillers.reduce((s, p) => s + pieces(p, false), 0);
 assert.deepEqual(demo.flowers.map((f) => demoArr.at.get(f.id).segments), [5, 7, 2]);
 assert.equal(qty(demo.flowers)['Leaf rings'], 5);
-assert.equal(kit(demo.flowers).total, 8 + 5 + demoStems + 2);
+assert.equal(kit(demo.flowers).total, 15 + 5 + demoStems + 2);
 assert.equal(Object.keys(qty(demo.flowers)).filter((k) => k.startsWith("Baby's breath stems, flat")).length, 1);
-assert.equal(qty(demo.flowers)["Baby's breath sprays (30 blossoms, white from 29.6 mm up)"], 1);
+assert.equal(qty(demo.flowers)["Baby's breath branches (7 twigs)"], 1);
+assert.equal(qty(demo.flowers)["Baby's breath puffs"], 7);
 assert.equal(qty(demo.flowers)['Stem feet'], 1);
 assert.equal(qty(demo.flowers)['Foliage sprays'], 1);
 assert.equal(qty(demo.flowers)['Bouquet insert (5 pegs)'], 1);
@@ -154,8 +158,8 @@ const exLeaves = ex.filter((f) => f.species !== 'lavender').reduce((s, f) => s +
 assert.ok(exArr.fillers.length >= 1 && exArr.fillers.length <= 10, 'up to round(0.8 x 13) = 10 fillers; any that would clip are left out');
 assert.equal(qty(ex)['Leaf rings'], exLeaves);
 const exStems = ex.reduce((s, f) => s + pieces(exAt.get(f.id), f.species !== 'lavender'), 0) + exArr.fillers.reduce((s, p) => s + pieces(p, false), 0);
-// Each baby's breath also has its ball spray.
-assert.equal(kit(ex).total, exHeads + exLeaves + exArr.fillers.length + exArr.fillers.filter((p) => p.kind === 'sprig').length + exStems + 2);
+// Each baby's breath also has a branch and its puffs.
+assert.equal(kit(ex).total, exHeads + exLeaves + exArr.fillers.length + (1 + SPRIG_TIPS.length) * exArr.fillers.filter((p) => p.kind === 'sprig').length + exStems + 2);
 assert.ok(stemPieces(8, 0, false).every((q) => q.units <= 4), 'no stem piece is longer than 120 mm');
 // Fillers sit among the blooms, not above them, and don't overlap a bloom by more than a few mm.
 const tallest = Math.max(...ex.map((f) => exAt.get(f.id).z + (f.species === 'lavender' ? 0 : 0.3 * f.mm)));

@@ -223,8 +223,8 @@ function init() {
       $('printer-source').append(a, ' · You can edit these to match your usable build volume.');
     } else $('printer-source').textContent = selected ? 'Use your printer’s usable X, Y and Z dimensions.' : 'Pick a model or enter your own dimensions.';
     $('slots-label').hidden = !s.automatic;
+    $('color-explanation').textContent = s.automatic ? 'For a printer with a feeder or toolchanger. Each plate can share your loaded colors.' : 'Each piece uses one color. Change spools between plates, then assemble.';
     const rows = selectedRows(), colors = palette(rows);
-    $('color-explanation').textContent = s.automatic ? 'For a printer with a feeder or toolchanger. Each plate can share your loaded colors.' : `Each piece uses one color. Change spools between plates, then assemble.${rows.some(r => r.piece === 'sprig_top') ? " Baby's breath changes from green to white part-way up: its plate gives the height for the pause." : ''}`;
     $('print-colors').replaceChildren();
     for (const c of colors) {
       const li = node('li'), swatch = node('span', undefined, 'swatch'); swatch.style.background = colorHex(c.color);

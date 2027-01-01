@@ -544,7 +544,7 @@ The wrap read as clay. Three faults, worst first, fixed in this order:
 
 **The string moves.** It was stuck on: the paper swelled through it on hover, the bow shrank to a dot, the turns blinked out and the tag moved like a board. It is now one length of twine with the tag on its end. Unwrapping pulls the tag: the loops draw in, the turns run off the neck, the string falls on the table clear of the name, and only then does the paper open. Opening takes 5.4 s, up from 5. The first version simulated the string on every frame and it jittered: it never came to rest against the paper. Now `gift-string.js` works the untying out once, while the gift loads (about 0.1 s), and the page plays those frames back. As the parcel lands, the swing of the tag and the bounce of the bow are two plain curves (`gift-timeline.js stir()`) that die away. Then it sits perfectly still; the rustle it used to give every few seconds looked like jitter and is gone.
 
-## 2026-12-31: Baby's breath is one printed spray, the same everywhere
+## 2026-12-31: Baby's breath is one printed spray, the same everywhere (replaced 2027-01-01)
 
 The user liked the white balls on the gift page, which could not be printed, and chose them over the Meshy sculpt.
 
@@ -559,12 +559,12 @@ The user liked the white balls on the gift page, which could not be printed, and
 - **While opening:** the paper is down before the flowers spread, and each flower grows to full height before it leans out, so it comes down over the edge and not through it.
 - **Checked** on 11 bouquets, from one rose to 40 stems, at eight moments from 2.0 s to the end: no petal touches the paper. A few leaf tips inside the paper still do, by up to 4 mm, in the narrowest bunches. On those the edge may climb by no more than 0.7 of its radius, so it stays a cut edge and not a row of spikes.
 
-## 2026-12-31: Fluffier baby's breath, green and white in one print
+## 2027-01-01: Baby's breath presses together like everything else
 
-The first spray read as matchsticks: thick white sticks, small balls. The user asked for more balls, mixed sizes and green sticks.
+Two one-piece sprays came first: all white (it read as matchsticks), then green below and white above with one filament change. The user turned the second down: every flower is built from parts that press together, "like legos", and that is the point of the kit. **Rule: one colour per printed part, and parts join by pressing. Don't merge parts to save assembly.**
 
-- **Shape:** 30 balls of 4 to 6.8 mm on ten twigs that each fork into three. Twigs are 1.9 mm, then 1.4 mm (they were 1.8 to 2.6 mm). 36 x 36 x 44 mm, 5.1 g. Positions are plain tables in `app/model.js` (`SPRIG_FORKS`, `SPRIG_BALLS`), copied in `scad/parts.scad`.
-- **Colour:** still one piece. All balls sit above 29.6 mm on the bed, so the filament changes once, from green to white, at that height. No glue, and no tiny parts to press on. Separate balls were rejected: 30 loose 5 mm parts per sprig.
-- **Plates:** a change at a height affects the whole plate, so sprays get their own. The plate guide's heading gives the height, and the parts list repeats it. STL files carry no colour: the pause is set in the slicer.
-- **Printing:** no floating islands at 0.2 mm, and no layer reaches more than 0.4 mm past the one below. **Not test printed.** The 1.4 mm twigs are the risk.
-- **Saved bouquets:** touching sprigs moved 3 to 45 mm; nothing touches now. No flower moved.
+- **Parts:** a green branch (collar, 7 twigs, 2.2 mm thick, 1.3 g) on the flat stem's tip, and 7 identical white puffs (10 mm, 0.45 g). Each puff is a clump of 7 balls, 4 to 5.4 mm wide, so a sprig has 49. Single balls were rejected: 49 loose 5 mm parts per sprig.
+- **Joint:** the twig pushes 5 mm into a 2.5 mm hole with three crush ribs, half the height of the stem joints' ribs, so the kit's joint setting tunes both. At the standard setting the ribs touch the twig along a 2.1 mm circle. Any puff fits any twig, at any rotation.
+- **Printing:** both stand upright without supports, and no floating islands at 0.2 mm. The branch's layers reach at most 0.2 mm past the last, the puff's 0.6 mm. **Not test printed:** the small joint's grip is the thing to check.
+- **Same everywhere:** builder, print kit, assembly guide and gift (`SPRIG`, `SPRIG_FORKS`, `SPRIG_TIPS`, `PUFF_BALLS` in `app/model.js`; `sprig_branch()` and `sprig_puff()` in `scad/parts.scad`).
+- **Saved bouquets:** only touching sprigs moved; no flower did. The 12-rose crown now holds one sprig, not two: the second no longer fits above the rim.

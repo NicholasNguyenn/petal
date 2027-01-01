@@ -227,12 +227,26 @@ def test_slim_connector_fit():
     assert overlap[180] < 1.5 and overlap[0] > overlap[180] + 2, overlap
 
 
-def test_sprig_top():
-    """The ball spray is one closed piece that stands on its collar, and its socket is open below for the stem's tip."""
+def test_sprig_fit():
+    """Baby's breath: both pieces print as one body on the bed, and a puff pressed onto a twig touches only its crush ribs."""
     import serve
-    stl, st, warnings = serve.build_piece({"piece": "sprig_top"})
-    assert st["closed"] and st["bodies"] == 1 and st["min"][2] == 0 and not warnings, (st, warnings)
-    assert 35 < st["max"][2] < 50 and st["volume_mm3"] * 1.24e-3 < 6, st
+    for piece in ("sprig_branch", "sprig_puff"):
+        _, st, warnings = serve.build_piece({"piece": piece})
+        assert st["closed"] and st["bodies"] == 1 and st["min"][2] == 0 and not warnings, (piece, st, warnings)
+    overlap = {}
+    with tempfile.TemporaryDirectory() as d:
+        for rib in (0.1, 0.4, 0.5):
+            scad = Path(d) / f"puff{rib}.scad"
+            scad.write_text(f"include <{(b.SCAD / 'parts.scad').as_posix()}>\n"
+                            "intersection() { sprig_puff(); twig([0, 0, -6], [0, 0, SPRIG_SEAT], true); }\n")
+            try:
+                b.run_openscad(scad, Path(d) / f"puff{rib}.stl", {"part": "none", "RIB": rib}, strict=False)
+                overlap[rib] = b.mesh_stats(b.load_stl(Path(d) / f"puff{rib}.stl"))["volume_mm3"]
+            except b.BuildError as e:
+                if "top level object is empty" not in str(e):
+                    raise
+                overlap[rib] = 0
+    assert overlap[0.1] == 0 and 0 < overlap[0.4] < overlap[0.5] < 1, overlap
 
 
 def test_keyed_joint():

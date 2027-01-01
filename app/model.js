@@ -421,29 +421,28 @@ export function lavenderFlorets(length){
   return buds;
 }
 
-// Baby's breath: a fluffy spray of little white balls on thin green twigs, printed upright as one piece whose collar pushes
-// onto the flat stem's tip. Each twig leaves the collar's top, `root` above the stem's tip, and forks into three. Every
-// ball sits above `swap`, so the print starts green and changes to white once, at that height.
-// A ball narrows into its twig, which carries its underside: with the twig's own lean it never leans past `under` degrees,
-// so it prints without support. Sizes in mm, from the root; the gift page shows the same piece (garden.js sprigGeo).
-// Mirrored in scad/parts.scad (app/model.test.mjs checks).
-export const SPRIG = { trunk: 1.9, twig: 1.4, under: 62, swap: 20.1, collar: 8.4, collarH: 9.5, socket: 6 };
+// Baby's breath, built like the rest from parts that press together: a green branch whose collar pushes onto the flat stem's tip,
+// and a white puff pressed onto each of its twigs. Every puff is the same print, a clump of balls of mixed sizes with a
+// ribbed hole in its flat underside. Sizes in mm. Mirrored in scad/parts.scad (app/model.test.mjs checks).
+export const SPRIG = { twig: 2.2, collar: 8.4, collarH: 9.5, socket: 6, hole: 2.5, seat: 5, puff: 6.35, mid: 3.2 };  // a ball of radius `puff`, `mid` above its underside, holds a puff
 SPRIG.root = SPRIG.collarH - SPRIG.socket;
-// Where each twig forks [x, y, z], and the balls [x, y, z, radius, its fork].
-export const SPRIG_FORKS = [[1, -0.3, 16.3], [1, 4.6, 16.5], [-2.3, -2.7, 16], [-6.4, 2.5, 15.6], [-6.4, -4.1, 15.5], [-0.7, -8.1, 15.8], [5.4, -4.8, 15.3], [6.9, 0.4, 15.5], [6, 5.5, 15], [-2.8, 7.4, 14.8]];
-export const SPRIG_BALLS = [[1.7, -0.2, 28.9, 2.4, 0], [-2.8, 2.4, 31, 2.4, 0], [-1.1, -5.3, 31.3, 3.4, 2], [4.3, 5.3, 30.4, 3.4, 1], [-6.5, -1.1, 27.9, 2.4, 2], [6.3, -3.6, 27.5, 2.9, 0], [-2, 7.8, 27.5, 3.4, 1], [-4.5, -8.1, 26.7, 2.4, 2], [10.3, 2.3, 30.1, 2.9, 7], [-8.2, 4.1, 28.2, 2, 3], [4.6, -9.7, 29.9, 3.4, 6], [3, 11.5, 30.3, 2.4, 1], [-9.5, -5.4, 28, 2, 4], [11.8, -2.3, 26.2, 2.4, 7], [-7.9, 10.6, 25.6, 2.9, 9], [-1.6, -12.1, 30.4, 2, 5], [9.7, 8, 26.3, 2, 8], [-13.2, 1.1, 27.9, 3.4, 3], [9.9, -9.6, 25.6, 2.9, 6], [-0.6, 13.7, 25.7, 2.4, 9], [-9.6, -10.9, 26.9, 2.9, 4], [14.6, 1.9, 26.9, 2, 7], [-12.7, 8.2, 27.8, 2.4, 3], [3.1, -15.6, 26.9, 2.9, 5], [7.6, 13.5, 26.4, 3.4, 8], [-15.2, -5.4, 28.3, 2.9, 4], [14.7, -6.6, 26.5, 2.4, 6], [-6.3, 15.1, 28, 2, 9], [-5.5, -15.7, 27.3, 2.9, 5], [14.9, 7.8, 27.6, 2.4, 8]];
-// How steeply a ball narrows into its twig, in radians from the twig's line, for a twig rising `rise` over `length`.
-export const sprigCone = (rise, length) => rad(Math.max(18, Math.min(50, SPRIG.under - Math.acos(rise / length) * 180 / Math.PI)));
-// The spray's joints on a placed stem, whose tip is `tip` and points `up`.
+// From the collar's top: where the branch forks [x, y, z], and its twigs' tips [x, y, z, their fork, or -1 for the root].
+export const SPRIG_FORKS = [[5.8, 2.1, 12.5], [-4.7, 4, 12.5], [-1.1, -6.1, 12.5]];
+export const SPRIG_TIPS = [[0.4, -0.3, 30.5, -1], [14.4, -2.5, 22.5, 0], [8.9, 10.6, 26, 0], [-5, 13.7, 22.5, 1], [-13.7, 2.4, 26, 1], [-9.4, -11.2, 22.5, 2], [4.8, -13.1, 26, 2]];
+// A puff's balls [x, y, z, radius] from the middle of its underside, which cuts the lowest ones flat.
+export const PUFF_BALLS = [[3.2, 0.0, 1.7, 2.6], [1.1, 3.3, 1.2, 2.0], [-2.5, 2.0, 1.6, 2.5], [-3.0, -2.1, 1.2, 2.0], [0.9, -3.4, 1.5, 2.4], [0.8, 0.7, 6.6, 2.7], [-1.8, -0.7, 5.3, 2.1]];
+// The spray's joints on a placed stem, whose tip is `tip` and points `up`: forks, twig tips, and each puff's seat, axis and middle.
 function sprigAt(tip, up, side) {
   const across = cross(up, side), root = add(tip, mul(up, SPRIG.root)), place = ([x, y, z]) => add(root, add(mul(up, z), add(mul(side, x), mul(across, y))));
-  return { root, forks: SPRIG_FORKS.map(place), balls: SPRIG_BALLS.map(place) };
+  const forks = SPRIG_FORKS.map(place), tips = SPRIG_TIPS.map(place);
+  return { root, forks, tips, puffs: tips.map((t, i) => { const d = sub(t, forks[SPRIG_TIPS[i][3]] || root); return add(t, mul(d, (SPRIG.mid - SPRIG.seat) / Math.hypot(...d))); }) };
 }
-// The height on the print bed where its filament changes from green to white.
-export const sprigSwap = +(SPRIG.collarH + SPRIG.swap).toFixed(1);
-// A baby's breath's spray as a kit row (add(key, row, qty)) and a build step; shared by both modes.
-export const sprigTop = (add) => add('sprig_top', { part: 'sprig_top', name: "Baby's breath sprays", detail: `${SPRIG_BALLS.length} blossoms, white from ${sprigSwap} mm up`, color: 'green', geometry: { piece: 'sprig_top' } }, 1);
-export const SPRIG_STEPS = ['spray onto the stem tip'];
+// A baby's breath's own pieces as kit rows (add(key, row, qty)) and build steps; shared by both modes.
+export const sprigTop = (add) => {
+  add('sprig_branch', { part: 'sprig_branch', name: "Baby's breath branches", detail: `${SPRIG_TIPS.length} twigs`, color: 'green', geometry: { piece: 'sprig_branch' } }, 1);
+  add('sprig_puff', { part: 'sprig_puff', name: "Baby's breath puffs", detail: '', color: 'white', geometry: { piece: 'sprig_puff' } }, SPRIG_TIPS.length);
+};
+export const SPRIG_STEPS = ['branch onto the stem tip', `${SPRIG_TIPS.length} puffs onto the twigs`];
 const vec = (o) => [o.x, o.y, o.z];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
@@ -762,10 +761,10 @@ export function stemShapes(p, leaves, kind, withLeaves = true) {
         shapes.push(capsule(sub(center,mul(axis,half)),add(center,mul(axis,half)),Math.hypot(bud.rx,LAVENDER.thick/2)));
       }
     } else {
-      const up = along(p.len), { root, forks, balls } = sprigAt(at(p.len), up, inPlane(p.len));
+      const up = along(p.len), { root, forks, tips, puffs } = sprigAt(at(p.len), up, inPlane(p.len));
       shapes.push(capsule(add(at(p.len), mul(up, 3 - SPRIG.socket)), root, SPRIG.collar / 2));
-      for (const fork of forks) shapes.push(capsule(root, fork, SPRIG.trunk / 2));
-      balls.forEach((end, i) => shapes.push(capsule(forks[SPRIG_BALLS[i][4]], end, SPRIG.twig / 2), orb(end, SPRIG_BALLS[i][3])));
+      for (const fork of forks) shapes.push(capsule(root, fork, SPRIG.twig / 2));
+      tips.forEach((t, i) => shapes.push(capsule(forks[SPRIG_TIPS[i][3]] || root, t, SPRIG.twig / 2), orb(puffs[i], SPRIG.puff)));
     }
     return { shapes, end: at(p.len) };
   }
@@ -802,10 +801,10 @@ function onTop(p, local) {
   return local.map((s) => capsule(T(s.a), T(s.b), s.r));
 }
 
-// The spray's white balls: the part of it that covers a gap in the crown.
+// The spray's white puffs: the part of it that covers a gap in the crown.
 export function sprigFlorets(p) {
   const up=vec(p.head),b=rad(p.bend||0),side=sub(mul(vec(p.out),Math.cos(b)),mul(vec(p.dir),Math.sin(b)));
-  return sprigAt(vec(p),up,side).balls.map((c,i)=>orb(c,SPRIG_BALLS[i][3]));
+  return sprigAt(vec(p),up,side).puffs.map(c=>orb(c,SPRIG.puff));
 }
 
 // A foliage spray's hub and leaves in its head frame (garden.js buildFiller draws the same).

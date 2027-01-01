@@ -49,11 +49,11 @@ function leafShape() {
   }
   g.computeVertexNormals(); return g;
 }
-// The same baby's breath spray the print kit makes, in its two colours.
+// The same baby's breath the print kit makes: a green branch with its white puffs on.
 function sprayShape() {
-  const { green, white } = sprigGeo(), leaf = new THREE.Color('#6b8f58');
-  return mergeGeometries([[green, leaf.r, leaf.g, leaf.b], [white, .97, .97, .97]].map(([from, ...tint]) => {
-    const g = from.clone(); g.deleteAttribute('uv');
+  const { branch, puff, seats } = sprigGeo(), leaf = new THREE.Color('#6b8f58');
+  return mergeGeometries([[branch.clone(), leaf.r, leaf.g, leaf.b], ...seats.map(seat => [puff.clone().applyMatrix4(seat), .97, .97, .97])].map(([g, ...tint]) => {
+    g.deleteAttribute('uv');
     return g.setAttribute('color', new THREE.BufferAttribute(Float32Array.from({ length: g.attributes.position.count * 3 }, (_, i) => tint[i % 3]), 3));
   }));
 }
