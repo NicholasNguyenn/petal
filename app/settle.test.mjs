@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { start, readRequest, pinkRoses, VASE, HOLDER, SLIM, bodyOf, headShapes, design, stemShapes, leafPoint, connectorOffset, connectorPoint, LAYER, vaseFor, slimPieces } from './model.js';
-import { segDist } from './geometry.js';
+import { segDist, overlap } from './geometry.js';
 import { domeMetrics, crownCoverage } from './silhouette.js';
-import { settle, rememberLoose, looseKit, innerRadius, vaseContact, crown, domeNormal, WARM_STEPS, ballast } from './settle.js';
+import { settle, rememberLoose, looseKit, innerRadius, vaseContact, crown, domeNormal, WARM_STEPS, ballast, moreSprigs, withSprigs, bouquetSize } from './settle.js';
+import { readyMade } from './ready-made.js';
 
 for (const request of ['one tulip', 'two daisies and one tulip', 'three roses and two dahlias', '12 lavender', undefined]) {
   const flowers = start(request), before = JSON.stringify(flowers), result = settle(flowers);
@@ -101,6 +102,28 @@ assert.equal(roseKit.builds.filter((b) => b.steps.some((s) => s.startsWith('leaf
 for (let length=150;length<=270;length+=3) { const ps=slimPieces(length); assert.equal(ps.reduce((a,b) => a+b),length); assert.ok(ps.every((n) => n>=30 && n<=120)); }
 assert.deepEqual(roseKit.rows.find((r) => r.part==='vase').geometry,{piece:'vase',...rosePose.vase});
 
+// Baby's breath amounts. More adds sprigs that touch nothing, on straight stems of at most 300 mm, and moves nothing;
+// None only leaves the sprigs out. A crown with no room gets none.
+for (const [id, least] of [['pink-crown', 3], ['garden-mix', 3], ['lilac-meadow', 4], ['red-dozen', 0]]) {
+  const { flowers, layout } = readyMade(id), before = JSON.stringify([...layout.at, layout.fillers]), more = moreSprigs(flowers, layout);
+  assert.ok(more.length >= least, `${id}: ${more.length} extra sprigs`);
+  assert.equal(JSON.stringify([...layout.at, layout.fillers]), before, 'nothing that was there moves');
+  assert.deepEqual(moreSprigs(flowers, layout), more, 'the same bouquet gets the same sprigs');
+  const full = withSprigs({ ...layout, more }, 'more'), bodies = [...flowers.map((f) => bodyOf(f, full.at.get(f.id))), ...full.fillers.map((p) => bodyOf(p, p))], first = bodies.length - more.length, rim = layout.vase.profile.at(-1)[1];
+  more.forEach((p, k) => {
+    assert.ok(p.len <= 300 && p.bend === 0 && p.thin && p.z > rim, 'a straight printable stem that clears the rim');
+    assert.ok(!vaseContact(bodies[first + k], layout.vase), 'clear of the vase');
+    for (let j = 0; j < first + k; j++) assert.equal(overlap(bodies[first + k], bodies[j]) > 1e-9, false, `${id}: sprig ${k} touches ${bodies[j].label}`);
+  });
+  const none = withSprigs(layout, 'none'), count = (l) => looseKit(flowers, l).rows.filter((r) => r.part === 'sprig_puff').reduce((n, r) => n + r.qty, 0);
+  assert.equal(none.at, layout.at); assert.deepEqual(none.fillers, layout.fillers.filter((p) => p.kind === 'foliage')); assert.equal(withSprigs(layout, 'some'), layout);
+  assert.deepEqual([count(none), count(full) - count(layout)], [0, 7 * more.length], 'the kit follows the amount');
+  const a = bouquetSize(flowers, layout), lift = (p) => ({ ...p, x: p.x + 40, z: p.z + 50, socket: { ...p.socket, x: p.socket.x + 40, z: p.socket.z + 50 } });
+  assert.ok(a.tall_mm > rim + 60 && a.tall_mm < 500 && a.wide_mm > 150 && a.wide_mm < 400, `${id} is ${a.tall_mm} x ${a.wide_mm} mm`);
+  assert.deepEqual(bouquetSize(flowers, { ...layout, at: new Map([...layout.at].map(([k, p]) => [k, lift(p)])), fillers: layout.fillers.map(lift) }), { ...a, tall_mm: a.tall_mm + 50 }, 'size is measured from the table, and sideways moves change nothing');
+  console.log(`ok ${id}: ${more.length} extra sprigs, ${a.tall_mm} x ${a.wide_mm} mm`);
+}
+assert.equal(bouquetSize([], { at: new Map(), fillers: [] }), null);
 // Warm start: an edit settles from the layout on screen. A removal keeps the other flowers where they were,
 // clean and in a quarter of the passes; an add ends as clean as a full settle (warm, or by falling back to one);
 // and an edit that changes the bowl settles from scratch.

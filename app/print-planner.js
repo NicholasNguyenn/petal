@@ -1,5 +1,6 @@
 // A conservative plate guide from measured STL bounds, not a slicer or G-code generator.
 export const PRINTERS = [
+  { id: 'none', name: 'I don’t have a printer', size: [220, 220, 250] },  // a common bed size
   { id: 'a1', name: 'Bambu Lab A1', size: [256, 256, 256], source: 'https://cdn1.bambulab.com/documentation/quick-start-a75adcb1d5d5e/Quick%20Start%20Guide%20for%20A1.pdf' },
   { id: 'mini', name: 'Bambu Lab A1 mini', size: [180, 180, 180], source: 'https://cdn1.bambulab.com/documentation/quick-start-f507128172bdf/Quick%20start%20guide%20-%20A1%20mini-EN.pdf' },
   { id: 'mk4s', name: 'Original Prusa MK4S', size: [250, 210, 220], source: 'https://www.prusa3d.com/product/original-prusa-mk4s-3d-printer/' },
@@ -39,7 +40,8 @@ function insert(plate, part, slots) {
 }
 
 function newPlate(kind, width, depth, automatic) {
-  const plate = { kind, colors: [], parts: [], free: [{ x: EDGE, y: EDGE, w: width - 2 * EDGE, h: depth - 2 * EDGE }] };
+  // Each part carries half a gap on every side, and the plate's edge doesn't need one.
+  const plate = { kind, colors: [], parts: [], free: [{ x: EDGE - GAP / 2, y: EDGE - GAP / 2, w: width - 2 * EDGE + GAP, h: depth - 2 * EDGE + GAP }] };
   // Leave a provisional tower zone on automatic plates; the slicer determines its actual size.
   if (automatic && kind === 'parts') {
     plate.tower = { x: width - EDGE - 40, y: EDGE, w: 40, h: 70 };
@@ -58,10 +60,26 @@ export function palette(rows) {
   return [...colors.values()].map(c => ({ ...c, uses: [...c.uses] }));
 }
 
+// The fit test prints in a color the kit already uses.
+const testColor = rows => rows.some(r => r.color === 'green') ? 'green' : rows.find(r => r.color !== 'any')?.color || 'green';
+
+// What the kit takes, from serve.py's weight for each part. Hours are a range because printers differ: sliced in Bambu
+// Studio, plates of Petal parts came to GRAMS_PER_HOUR[0] on a fast printer and [1] at an older one's speeds.
+export const GRAMS_PER_HOUR = [20, 8];
+export function estimate(rows, perKg = 20) {
+  if (!rows.length || !rows.every(r => r.grams > 0)) return null;
+  const spare = testColor(rows), colors = {};
+  for (const r of rows) { const c = r.color === 'any' ? spare : r.color; colors[c] = (colors[c] || 0) + r.grams * r.qty; }
+  const grams = Object.values(colors).reduce((a, b) => a + b, 0);
+  return { grams, colors, low: grams / GRAMS_PER_HOUR[0], high: grams / GRAMS_PER_HOUR[1], perKg, cost: grams * perKg / 1000 };
+}
+// An estimate reads as one: whole numbers to 20, then steps of 5, then 10.
+export const rough = n => { const step = n < 20 ? 1 : n < 200 ? 5 : 10; return Math.max(1, Math.round(n / step) * step); };
+
 export function planPlates(rows, { width, depth, height, automatic = false, slots = 4 }) {
   if (![width, depth, height].every(n => Number.isFinite(n) && n >= 80 && n <= 1000)) throw new Error('Enter printer dimensions between 80 and 1,000 mm.');
   if (automatic && (!Number.isInteger(slots) || slots < 2 || slots > 16)) throw new Error('Choose between 2 and 16 automatic color slots.');
-  const plates = [], blocked = [], calibrationColor = rows.some(r => r.color === 'green') ? 'green' : rows.find(r => r.color !== 'any')?.color || 'green';
+  const plates = [], blocked = [], calibrationColor = testColor(rows);
   const parts = rows.flatMap(row => {
     if (!Number.isInteger(row.qty) || row.qty < 1 || row.qty > 1000 || !Array.isArray(row.size_mm) || row.size_mm.length !== 3 || !row.size_mm.every(n => Number.isFinite(n) && n > 0)) throw new Error('A measured part has invalid dimensions or quantity.');
     return Array.from({ length: row.qty }, (_, i) => ({ ...row, color: row.color === 'any' ? calibrationColor : row.color, copy: i + 1 }));

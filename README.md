@@ -22,7 +22,7 @@ Three.js and the built gift runtime are included, so normal use needs no Node in
 
 ## Make and keep a bouquet
 
-- Try “two daisies and one tulip”, “add a rose”, “make the daisies peach”, or “wider petals”. Select a bloom or its card dot to edit just that flower. The supported-request menu explains the bounds: rose, daisy, tulip, dahlia, lavender; up to 40 flowers; 40–110 mm blooms.
+- Try “two daisies and one tulip”, “add a rose”, “make the daisies peach”, or “wider petals”. Select a bloom or its card dot to edit just that flower. The supported-request menu explains the bounds: rose, daisy, tulip, dahlia, ranunculus, anemone, cosmos, lavender; up to 40 flowers; 40–110 mm blooms.
 - Follow Flowers → Colors → Arrangement, with one active section and a live preview. Click bunches rendered from the actual 3D flowers to pick one stem at a time. The whole stem lifts from the bucket and flies into its solved bouquet position. Counters and number fields support precise quantities. Choose a palette or colors by flower type, then choose In a vase or Loose bouquet. Natural/Rounded crown stays under Bouquet shape. Rose sets are optional shortcuts in Flowers. Back and the completed-step summaries let you revise earlier choices.
 - More tools contains Save bouquet, Open bouquet and New mixed bouquet. Fine tune a flower keeps the optional request editor and individual bloom selection. Undo restores the previous design, including its arrangement mode.
 - Edits autosave on this device. Save bouquet downloads a versioned JSON design that Open bouquet can restore on another device. Empty designs and invalid files have explicit handling. No design or message is uploaded.
@@ -32,7 +32,7 @@ Three.js and the built gift runtime are included, so normal use needs no Node in
 
 Choose Digital delivery, add optional names/message and choose kraft, cream or newspaper. The recipient gets a wrapped bouquet on a table and unwraps it. Preview card opens the animated receiving experience; its back arrow returns to the editor. Blank messages leave the flowers centered.
 
-**Download gift file** produces `petal-gift.html`: a standalone card containing its renderer, styles and bouquet. Recipients open the attachment in a browser; it needs no running Petal server, account or network request. Some mail/messaging apps restrict HTML attachments or only show a preview; the recipient should open the file in a full browser. Reduced motion, keyboard opening, replay and Save image are supported.
+**Save video** is the easiest way to send a card: a portrait MP4 of the unwrapping, made on your device, that chat apps accept. **Download gift file** is for email. It produces `petal-gift.html`: a standalone card containing its renderer, styles and bouquet. Recipients open the attachment in a browser; it needs no running Petal server, account or network request. Some mail/messaging apps restrict HTML attachments or only show a preview; the recipient should open the file in a full browser. Reduced motion, keyboard opening, replay and Save image are supported.
 
 Copy local preview link is deliberately labeled on localhost: it only works on this computer. If the contents of `app/` are publicly hosted, ordinary gift links work for recipients too; their data is in the URL fragment. Petal does not send messages itself. Static hosting supports the editor and gifts; checked STL export still requires the Python/OpenSCAD service.
 
@@ -40,7 +40,7 @@ Copy local preview link is deliberately labeled on localhost: it only works on t
 
 Choose a printer or enter usable build dimensions, single-spool or automatic color printing, and the available color slots. Petal measures real checked mesh bounds before estimating plates. It separates the joint test and spiral-vase setup, reserves spacing and optional tower space, and blocks oversized parts. A loose bouquet can omit the vase if you use your own.
 
-Get checked STL files downloads a ZIP of unique STLs, `manifest.json`, `parts-list.md` with assembly instructions, and the numeric `print-plan.json`. Save plate guide downloads a readable HTML guide with layouts and quantities; use your browser’s Print command for paper/PDF. The guide is a planning estimate, not sliced files or G-code. Use your slicer for final packing, print time, material weight and printer-specific instructions.
+Download print kit downloads a ZIP of unique STLs, `manifest.json`, `parts-list.md` with assembly instructions, and the numeric `print-plan.json`. Save plate guide downloads a readable HTML guide with layouts and quantities; use your browser’s Print command for paper/PDF. The guide is a planning estimate, not sliced files or G-code. Use your slicer for final packing, print time, material weight and printer-specific instructions.
 
 **Test-print the coupon and a few joints first.** Closed meshes and bed checks do not prove physical fit, friction or vase stability. Test your material and printer; add suitable ballast to a loose-stem vase. Filament brand/color links are examples, not promises of an exact color match.
 

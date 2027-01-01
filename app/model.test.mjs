@@ -218,6 +218,29 @@ for (const [text, pattern] of [
   assert.equal(r.ok, false, text);
   assert.match(r.message, pattern, text);
 }
+// Everyday requests: [text, flowers or ready-made pick, colors, occasion].
+for (const [text, want, colors, occasion] of [
+  ['a dozen red roses', 12, 'red'], ['Half a dozen pink tulips, please', 6, 'pink'], ['a dozen red, pink and white roses for my wife', 12, 'red pink white', 'love'],
+  ['yellow and white flowers', 12, 'yellow white'], ['something purple for my girlfriend', 12, 'purple', 'love'], ['pastel spring bouquet', 12, 'blush lavender cream peach'],
+  ['ranunculus and anemones in white', 12, 'white'], ['a small bunch of pink roses', 5, 'pink'], ['a single rose', 1, 'red'],
+  ['a small bouquet', 'bud-vase'], ["flowers for my mum's birthday", 'garden-mix', , 'birthday'], ['happy birthday', 'garden-mix', , 'birthday'], ['get well soon flowers', 'sunny-day', , 'get-well'],
+  ['valentine\u2019s day', 'red-dozen', , 'love'], ['something for a friend', 'lilac-meadow', , 'just-because'],
+]) {
+  const r = read(text, demo.flowers);
+  assert.ok(r.ok && r.fresh, `${text}: ${r.message}`);
+  assert.equal(r.pick || r.flowers.length, want, text);
+  if (colors) assert.equal([...new Set(r.flowers.map((f) => f.color))].join(' '), colors, text);
+  assert.equal(r.occasion, occasion, text);
+}
+const mixed = start(EXAMPLE), fewer = read('make it smaller', mixed), more = read('make it bigger', mixed);
+assert.equal(fewer.flowers.length, 9);
+assert.equal(new Set(fewer.flowers.map((f) => f.species)).size, 5, 'a smaller bouquet keeps its mix');
+assert.equal(more.flowers.length, 17);
+assert.equal(new Set(more.flowers.map((f) => f.id)).size, 17);
+assert.deepEqual(read('make it smaller', mixed, mixed[0].id).flowers.map((f) => f.mm), mixed.map((f, i) => (i ? f.mm : f.mm - 10)), 'with a flower selected, only its bloom');
+assert.deepEqual(new Set(read('make the roses red and white', mixed).flowers.slice(0, 3).map((f) => f.color)), new Set(['red', 'white']));
+for (const [text, pattern] of [['a bouquet of sunflowers', /design for sunflowers/], ['blue flowers', /"blue" isn't an available color/], ['a cozy bouquet', /didn't understand "cozy"/], ['flowers', /a little more/], ['red flowers but no roses', /didn't understand/]])
+  assert.match(read(text, demo.flowers).message, pattern, text);
 assert.match(read('make the daisy 500 mm', [demo.flowers[0]]).message, /outside the 40 to 110 mm/);
 assert.match(read('make the daisy 39 mm', [demo.flowers[0]]).message, /outside/);
 assert.ok(read('make the daisy 110 mm', [demo.flowers[0]]).ok);

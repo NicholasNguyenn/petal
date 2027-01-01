@@ -4,12 +4,13 @@ import json
 import unittest
 import zipfile
 from unittest.mock import patch
+import numpy as np
 import serve
 
 class ExportTests(unittest.TestCase):
     def setUp(self):
         self.order = {'mode': 'loose', 'rows': [{'name': 'Rose head', 'color': 'pink', 'detail': 'open', 'qty': 3, 'geometry': {'piece': 'head'}}]}
-        self.mesh = patch.object(serve, 'build_piece', return_value=(b'STL', {'min': [-10, -10, 0], 'max': [10, 10, 30], 'overhang_mm2': 0}, []))
+        self.mesh = patch.object(serve, 'build_piece', return_value=(b'STL', {'min': [-10, -10, 0], 'max': [10, 10, 30], 'overhang_mm2': 0, 'volume_mm3': 9000, 'grams': 4.25}, []))
         self.mesh.start(); self.addCleanup(self.mesh.stop)
 
     def test_fit_test_is_opt_in(self):
@@ -52,6 +53,24 @@ class ExportTests(unittest.TestCase):
             self.assertIn('Arrange the assembled flowers by hand.',notes)
             self.assertNotIn('wrapping paper',notes)
             self.assertNotIn('Add dry ballast',notes)
+
+    def test_weights_and_brief(self):
+        # A solid cube keeps a 1 mm skin and 15% infill; a thin part is all skin; a vase is one line of wall on a solid floor.
+        cube = np.array([[[0, 0, 0], [20, 0, 0], [0, 20, 0]]] * 12, float)  # 12 triangles of 200 mm2, as a 20 mm cube has
+        self.assertAlmostEqual(serve.part_grams({'piece': 'head'}, cube, 8000), .00124 * (.15 * 8000 + .85 * 2400))
+        self.assertAlmostEqual(serve.part_grams({'piece': 'leaf'}, cube, 1000), 1.24)
+        vase = {'piece': 'vase', 'profile': [[10, 0], [10, 100]], 'wall': .9, 'floor': 4}
+        self.assertAlmostEqual(serve.part_grams(vase, cube, 400 * np.pi + 5400), .00124 * (400 * np.pi + 2700))
+        row = serve.measure_order(self.order)['rows'][0]
+        self.assertEqual((row['grams'], row['volume_mm3']), (4.25, 9000))
+        plan = {'estimate': {'low': 1, 'high': 2, 'cost': .255, 'perKg': 20}}
+        with zipfile.ZipFile(io.BytesIO(serve.build_zip({**self.order, 'print_plan': plan, 'brief': '<!doctype html>Brief'}))) as archive:
+            self.assertEqual(archive.read('print-brief.html'), b'<!doctype html>Brief')
+            notes = archive.read('parts-list.md').decode()
+            self.assertIn('About 13 g of PLA: pink 13 g.', notes)
+            self.assertIn('Roughly 1 to 2 hours', notes)
+        for bad in [{'brief': 5}, {'brief': 'x' * 100001}, {'print_plan': {'estimate': {'low': 'soon'}}}]:
+            with self.assertRaises(serve.Rejected): serve.build_zip({**self.order, **bad})
 
     def test_old_export_still_works(self):
         with zipfile.ZipFile(io.BytesIO(serve.build_zip(self.order))) as archive:

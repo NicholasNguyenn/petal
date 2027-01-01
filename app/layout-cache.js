@@ -7,7 +7,7 @@ const read = (storage) => { try { const v = JSON.parse(storage.getItem(KEY)); re
 
 export function loadLayout(storage, key) {
   const hit = read(storage).find((e) => Array.isArray(e) && e[0] === key)?.[1];
-  const ok = hit && Array.isArray(hit.at) && hit.at.every((p) => Array.isArray(p) && p.length === 2 && p[1] && typeof p[1] === 'object') && Array.isArray(hit.fillers);
+  const ok = hit && Array.isArray(hit.at) && hit.at.every((p) => Array.isArray(p) && p.length === 2 && p[1] && typeof p[1] === 'object') && Array.isArray(hit.fillers) && (hit.more === undefined || Array.isArray(hit.more));
   return ok ? { ...hit, at: new Map(hit.at) } : null;
 }
 

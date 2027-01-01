@@ -1,5 +1,6 @@
 import { naturalRoses } from './model.js';
-import { decodeGift, normalizeGift } from './gift-data.js';
+import { decodeGift, encodeGift, normalizeGift } from './gift-data.js';
+import { fitLines } from './gift-note.js';
 const $ = id => document.getElementById(id);
 let controller = null, gift = null, ready = false, phase = 'loading', queuedSkip = false, focusOnArrival = false;
 const portable=window.PETAL_GIFT;
@@ -70,26 +71,12 @@ $('open-card').addEventListener('focus', () => controller?.peek($('open-card').m
 $('open-card').addEventListener('blur', () => controller?.peek(false));
 if (new URLSearchParams(location.search).has('embed')) document.body.dataset.embed = 'true';
 // A downloaded gift file opens from disk, where links back to Petal lead nowhere: the tag stays as a signature.
-if (portable) { document.getElementById('made-with').textContent = 'Made with Petal, a bouquet builder for cards and 3D prints.'; document.getElementById('make-back')?.remove(); document.querySelector('.petal-tag')?.removeAttribute('href'); }
+if (portable) { document.getElementById('made-with').textContent = 'Made with Petal, a bouquet builder for cards and 3D prints.'; document.getElementById('make-back')?.remove(); document.getElementById('make-this')?.remove(); document.querySelector('.petal-tag')?.removeAttribute('href'); }
 // With reduced motion the card opens straight to the bouquet and note, as the Skip control does.
 if (matchMedia('(prefers-reduced-motion: reduce)').matches) queuedSkip = true;
 $('skip').addEventListener('click', () => { if (controller && ready) controller.open(true); else queuedSkip = true; });
 $('replay').addEventListener('click', e => { $('keep-status').textContent = ''; focusOnArrival = e.detail === 0; controller?.replay(); });
 
-function wrapLines(ctx, value, maxWidth) {
-  const lines = []; let line = '';
-  for (const paragraph of value.split('\n')) {
-    for (const word of paragraph.split(/\s+/)) {
-      if (ctx.measureText(word).width > maxWidth) {
-        if (line) { lines.push(line); line = ''; }
-        for (const char of word) { if (ctx.measureText(line + char).width > maxWidth) { lines.push(line); line = char; } else line += char; }
-      } else if (ctx.measureText(line ? line + ' ' + word : word).width > maxWidth) { lines.push(line); line = word; }
-      else line = line ? line + ' ' + word : word;
-    }
-    lines.push(line); line = '';
-  }
-  return lines;
-}
 $('keep').addEventListener('click', async () => {
   if (!controller || phase !== 'open') return;
   $('keep').disabled = true;
@@ -102,9 +89,7 @@ $('keep').addEventListener('click', async () => {
     const scale = Math.max(1080 / image.width, photo / image.height), sw = 1080 / scale, sh = photo / scale;
     c.drawImage(image, (image.width - sw) / 2, (image.height - sh) / 2, sw, sh, 0, 0, 1080, photo);
     c.textAlign = 'center'; c.fillStyle = '#17211d';
-    let font = 38, lines;
-    do { c.font = `500 ${font}px Figtree, sans-serif`; lines = wrapLines(c, gift.message, 860); if (lines.length * font * 1.42 <= 260) break; font -= 2; } while (font > 18);
-    const step = font * 1.42, top = photo + 90 + Math.max(0, (260 - lines.length * step) / 2);
+    const { lines, step } = fitLines(c, gift.message, { width: 860, height: 260, from: 38, to: 18 }), top = photo + 90 + Math.max(0, (260 - lines.length * step) / 2);
     lines.forEach((line, i) => c.fillText(line, 540, top + i * step));
     c.font = '400 44px "Permanent Marker", cursive'; c.fillText(gift.from, 540, 1500, 900);
     c.font = '600 18px Figtree, sans-serif'; c.fillStyle = '#5b675f'; c.fillText('Petal', 540, 1564);
@@ -119,6 +104,8 @@ async function init() {
   try {
     gift = portable?.packet ? await decodeGift(portable.packet) : location.hash ? await decodeGift(location.hash) : normalizeGift({ v: 1, flowers: naturalRoses(), loose: true, rounded: true, to: '', from: '', message: '' });
   } catch (error) { fallback(error, true); return; }
+  // The same flowers in the builder. The link carries no names and no note.
+  if (!portable) encodeGift({ ...gift, to: '', from: '', message: '' }).then(packet => { $('make-this').href = `./?design=1#${packet}`; $('make-this').hidden = false; }, () => {});
   document.body.dataset.hasNote = String(Boolean(gift.message.trim() || gift.from));
   $('gift-note').textContent = gift.message;
   $('gift-signature').textContent = gift.from;

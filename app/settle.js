@@ -1,6 +1,6 @@
 // Deterministic position-based prototype. Rigid stems slide on the floor and pivot until the vase
 // and other stems support them. This predicts contact, not friction or the strength of real prints.
-import { seedPegs, bodyOf, design, pieceGeometry, SPECIES, HOLDER, VASE, vaseFor, domeRadius, headWide, SLIM, slimPieces, connectorOffset, sprigTop, SPRIG_STEPS, LAYER, stemShapes, headShapes, FORMS, stemFrame, kinkLength, stemPlan } from './model.js';
+import { seedPegs, bodyOf, sprigFlorets, design, pieceGeometry, SPECIES, HOLDER, VASE, vaseFor, domeRadius, headWide, SLIM, slimPieces, connectorOffset, sprigTop, SPRIG_STEPS, LAYER, stemShapes, headShapes, FORMS, stemFrame, kinkLength, stemPlan } from './model.js';
 import { add, sub, mul, closestPoints, segDist, segParams } from './geometry.js';
 
 const rad = (a) => a * Math.PI / 180;
@@ -109,8 +109,11 @@ function runs(F, size) {
   return out;
 }
 function build(s) {
-  const p = placement(s), B = bodyOf(s.item, p);
-  B.vase = s.vase || VASE;
+  const p = placement(s);
+  return { p, B: bounds(bodyOf(s.item, p), s.vase) };
+}
+function bounds(B, vase) {
+  B.vase = vase || VASE;
   // Each shape gets a bounding ball and box in B.F, 10 numbers apiece: ball centre (0-2) and radius (3), box
   // corners (4-6, 7-9). Around a near-upright stem the box is a thin column where the ball is as wide as the
   // capsule is long, so neighbouring stems' boxes are clear far more often. Runs of 8 neighbouring shapes (along
@@ -125,7 +128,7 @@ function build(s) {
     F[o + 7] = Math.max(a[0], b[0]) + r; F[o + 8] = Math.max(a[1], b[1]) + r; F[o + 9] = Math.max(a[2], b[2]) + r;
   }
   B.F = F; B.G = runs(F, 8); B.U = runs(B.G, 4);
-  return { p, B };
+  return B;
 }
 
 // Deepest capsule contact. Balls and boxes nest (body, 32 shapes, 8 shapes, one shape), and a pair is skipped as soon
@@ -509,6 +512,27 @@ export function ballast(flowers, placed, tilt = 15) {
   return grams;
 }
 
+// A settled layout with the chosen amount of baby's breath: 'some' is the layout itself, 'none' leaves its sprigs out
+// (foliage stays) and 'more' adds the ones moreSprigs() found for it. Kept per layout, so the same choice is the same object.
+const amounts = new WeakMap();
+export function withSprigs(layout, filler) {
+  if (filler !== 'none' && !(filler === 'more' && layout.more?.length)) return layout;
+  const kept = amounts.get(layout) || amounts.set(layout, {}).get(layout);
+  return kept[filler] ||= filler === 'more' ? { ...layout, fillers: [...layout.fillers, ...layout.more], extra: layout.more.length }
+    : { ...layout, fillers: layout.fillers.filter((p) => p.kind !== 'sprig'), collisions: layout.collisions.filter((c) => !/^baby's breath/.test(c.a) && !/^baby's breath/.test(c.b)) };
+}
+// How big the finished bouquet is: from the table (or, tied without a vase, the lowest stem end) to the highest petal,
+// and the widest spread across the blooms, baby's breath included, seen from above.
+export function bouquetSize(flowers, placed) {
+  const heads = flowers.flatMap((f) => bodyOf(f, placed.at.get(f.id)).shapes.slice(-headShapes(f).length));
+  const petals = [...heads, ...placed.fillers.filter((p) => p.kind === 'sprig').flatMap(sprigFlorets)].flatMap(({ a, b, r }) => [[...a, r], [...b, r]]);
+  if (!petals.length) return null;
+  const foot = placed.handTied ? Math.min(...[...placed.at.values(), ...placed.fillers].map((p) => p.socket.z)) : 0;
+  const far = (c, s) => petals.reduce((n, p) => Math.max(n, p[0] * c + p[1] * s + p[3]), -Infinity);
+  const spans = Array.from({ length: 36 }, (_, k) => { const a = rad(k * 5); return far(Math.cos(a), Math.sin(a)) + far(-Math.cos(a), -Math.sin(a)); });
+  return { tall_mm: Math.round(petals.reduce((n, p) => Math.max(n, p[2] + p[3]), -Infinity) - foot), wide_mm: Math.round(Math.max(...spans)) };
+}
+
 const cache = new Map();
 export function looseArrangement(flowers) {
   const key = JSON.stringify(flowers);
@@ -589,6 +613,110 @@ function neckGaps(placed, z = 100, limit = 4) {
   }
   for (const c of cells.sort((a, b) => b.room - a.room)) if (gaps.length < limit && gaps.every((g) => Math.hypot(g.x - c.x, g.y - c.y) > 6)) gaps.push(c);
   return gaps;
+}
+
+// How far each point of a grid round the bouquet is from the nearest part, up to FAR mm: a quick, rough check for
+// the many paths moreSprigs tries. Past the grid everything is clear.
+const CELL = 3, FAR = 7;
+function roomAround(placed) {
+  const shapes = placed.flatMap((w) => w.B.shapes), lo = [0, 1, 2].map((k) => Math.min(...placed.map((w) => w.B.c[k] - w.B.r)) - FAR), n = [0, 1, 2].map((k) => Math.ceil((Math.max(...placed.map((w) => w.B.c[k] + w.B.r)) + FAR - lo[k]) / CELL) + 1);
+  const grid = new Float32Array(n[0] * n[1] * n[2]).fill(FAR);
+  for (const { a, b, r } of shapes) {
+    const d = sub(b, a), dd = d[0] * d[0] + d[1] * d[1] + d[2] * d[2] || 1, from = [0, 1, 2].map((k) => Math.max(0, Math.ceil((Math.min(a[k], b[k]) - r - FAR - lo[k]) / CELL))), to = [0, 1, 2].map((k) => Math.min(n[k] - 1, Math.floor((Math.max(a[k], b[k]) + r + FAR - lo[k]) / CELL)));
+    for (let k = from[2]; k <= to[2]; k++) for (let j = from[1]; j <= to[1]; j++) for (let i = from[0], o = (k * n[1] + j) * n[0] + i; i <= to[0]; i++, o++) {
+      const x = lo[0] + i * CELL - a[0], y = lo[1] + j * CELL - a[1], z = lo[2] + k * CELL - a[2], t = Math.max(0, Math.min(1, (x * d[0] + y * d[1] + z * d[2]) / dd));
+      const room = Math.sqrt((x - t * d[0]) ** 2 + (y - t * d[1]) ** 2 + (z - t * d[2]) ** 2) - r;
+      if (room < grid[o]) grid[o] = room;
+    }
+  }
+  return (x, y, z) => {
+    const i = Math.round((x - lo[0]) / CELL), j = Math.round((y - lo[1]) / CELL), k = Math.round((z - lo[2]) / CELL);
+    return i < 0 || j < 0 || k < 0 || i >= n[0] || j >= n[1] || k >= n[2] ? FAR : grid[(k * n[1] + j) * n[0] + i];
+  };
+}
+// The "More" amount of baby's breath: extra sprigs for a settled layout, whose flowers, sprays and sprigs all stay
+// exactly where they are. Straight paths from the vase floor through the mouth are tried at many lengths and turns;
+// the sprays whose puffs show best from around the bouquet, spread apart, are nudged clear, and only ones that touch
+// nothing at all are kept. Returns fewer, or none, when there is no room.
+export function moreSprigs(flowers, layout, most = Math.max(2, Math.min(8, Math.round(flowers.length / 3)))) {
+  if (!flowers.length) return [];
+  const vase = layout.vase, rimZ = vase.profile.at(-1)[1], LT = Math.min(rimZ - height, 30), base = { item: { kind: 'sprig' }, vase, index: 0, thin: true, angle: 0, r: 2.3 };
+  const heads = flowers.map((f) => layout.at.get(f.id)), sprigs = layout.fillers.filter((p) => p.kind === 'sprig');
+  const placed = [...flowers.map((f, i) => [f, heads[i]]), ...layout.fillers.map((p) => [p, p])].map(([f, p]) => ({ p, B: bounds(bodyOf(f, p), vase) }));
+  const room = roomAround(placed), SLACK = 1.2, free = (z, r, step) => {
+    const out = [];
+    for (let x = -r; x <= r; x += step) for (let y = -r; y <= r; y += step) if (Math.hypot(x, y) <= r && room(x, y, z) > 2.3 - SLACK) out.push([x, y]);
+    return out;
+  };
+  const foot = free(VASE.floor + 9, innerRadius(VASE.floor + 9, vase) - 3, 7), mouth = free(rimZ, innerRadius(rimZ, vase) - 3, 4), h = rimZ - VASE.floor;
+  const found = [], full = new Set(), steepest = Math.tan(rad(rimZ > VASE.profile.at(-1)[1] ? LOW.tallLean : LOW.lean));
+  for (const [x, y] of foot) for (const [u, v] of mouth) {
+    const sx = (u - x) / h, sy = (v - y) / h, along = Math.hypot(sx, sy, 1);
+    if (Math.hypot(sx, sy) > steepest) continue;
+    let z = VASE.floor + 9;
+    const top = 270 + LT;
+    while (z < VASE.floor + top / along && room(x + sx * (z - VASE.floor), y + sy * (z - VASE.floor), z) > 2.3 - SLACK) z += 4;
+    for (let length = Math.min(top, Math.floor((z - VASE.floor) * along / 10) * 10); length >= 120 + LT && VASE.floor + length / along > rimZ + 4; length -= 10) {
+      const dx = sx / along, dy = sy / along, dz = 1 / along, c = [x + dx * (length + 18), y + dy * (length + 18), VASE.floor + dz * (length + 18)];
+      const spot = c.map((v) => Math.round(v / 12)).join();
+      if (full.has(spot) || room(c[0], c[1], c[2]) < 4) continue;
+      for (let turn = 0; turn < 360; turn += 60) {
+        const s = { ...base, length, x, y, sx, sy, clock: [Math.cos(rad(turn)), Math.sin(rad(turn)), 0] }, p = placement(s), puffs = sprigFlorets(p);
+        if (puffs.some(({ a, r }) => room(a[0], a[1], a[2]) < r - SLACK)) continue;
+        full.add(spot);
+        found.push({ s, c, score: shows(puffs, room, heads) * beside(c, heads) });
+      }
+    }
+  }
+  const out = [], failed = [];
+  while (out.length < most && failed.length < 200) {
+    const taken = [...sprigs, ...out.map((o) => o.p)].map((p) => [p.x + p.dir.x * 18, p.y + p.dir.y * 18, p.z + p.dir.z * 18]);
+    let best = null, most = 0.08;
+    for (const q of found) {
+      if (q.score <= most) continue;
+      const apart = Math.min(80, ...taken.map((c) => Math.hypot(...sub(c, q.c)))), score = apart < 30 ? 0 : q.score * apart / 80;
+      if (score > most && !failed.some((c) => Math.hypot(...sub(c, q.c)) < 3)) { most = score; best = q; }
+    }
+    if (!best) break;
+    const fit = nudge(best.s, [...placed, ...out]);
+    if (fit && fit.p.z > rimZ) out.push(fit); else failed.push(best.c);
+  }
+  return out.map(({ p }, i) => ({ ...p, peg: flowers.length + layout.fillers.length + i }));
+}
+// A stem moved off whatever it touches while everything else stays put, or null if it can't be cleared completely.
+function nudge(start, placed) {
+  const s = { ...start };
+  for (let step = 0; step < 40; step++) {
+    const w = world(s);
+    if (!deepest(w, placed)) return w;
+    const wall = vaseContact(w.B);
+    if (wall) push(s, wall.pa, wall.n, wall.depth + 0.05);
+    for (const o of placed) { const c = contact(w.B, o.B); if (c) push(s, c.pa, c.n, c.depth + 0.05); }
+    contain(s);
+  }
+  return null;
+}
+// The share of a spray's puffs in plain sight from the front view (settle faces a bouquet's best side there) and around.
+// A puff over the face of a bloom turned to the viewer counts against it.
+function shows(puffs, room, heads) {
+  let seen = 0;
+  for (let k = 0; k < 8; k++) {
+    const az = rad(-84.7 + k * 45), vx = Math.cos(az) * 0.866, vy = Math.sin(az) * 0.866;
+    const faces = heads.filter((h) => h.head.x * vx + h.head.y * vy + h.head.z * 0.5 > 0.3).flatMap((h) => [12, 36].map((up) => [h.x + h.head.x * up, h.y + h.head.y * up, h.z + h.head.z * up]));
+    const hides = (a) => faces.some((f) => { const d = sub(a, f), deep = d[0] * vx + d[1] * vy + d[2] * 0.5; return deep > 0 && d[0] * d[0] + d[1] * d[1] + d[2] * d[2] - deep * deep < 400; });
+    for (const { a } of puffs) {
+      let t = 9, r = FAR;
+      while (t < 250 && (r = room(a[0] + vx * t, a[1] + vy * t, a[2] + 0.5 * t)) > 1) t += Math.max(3, r);
+      if (r > 1) seen += [4, 2, 1, 1, 1, 1, 1, 2][k] * (hides(a) ? -1 : 1);
+    }
+  }
+  return seen / 13 / puffs.length;
+}
+// Baby's breath belongs among the blooms: a spray far from every head, or well above or outside those around it, counts for less.
+function beside(c, heads) {
+  const near = heads.map((h) => [Math.hypot(h.x + h.head.x * 20 - c[0], h.y + h.head.y * 20 - c[1], h.z + h.head.z * 20 - c[2]), h.z, Math.hypot(h.x, h.y)]).sort((a, b) => a[0] - b[0]).slice(0, 3);
+  const mean = (k) => near.reduce((n, v) => n + v[k], 0) / near.length;
+  return Math.min(1, 45 / near[0][0]) ** 2 * Math.min(1, Math.exp((mean(1) + 20 - c[2]) / 20)) * Math.min(1, Math.exp((mean(2) + 15 - Math.hypot(c[0], c[1])) / 12));
 }
 
 // The clearance of segment A-B from every placed shape (the smallest gap, negative when it passes through one).

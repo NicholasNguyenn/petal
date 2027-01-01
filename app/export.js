@@ -1,11 +1,13 @@
-import {needsLooseKit} from './builder-state.js';
-import { createExportFlow } from './export-flow.js';
+import {needsLooseKit, sizeWords} from './builder-state.js';
+import { createExportFlow, ownWords } from './export-flow.js';
+import { OCCASIONS } from './occasions.js';
 import { createPlateViewer } from './plate-viewer.js';
-import { printGuide } from './print-guide.js';
+import { printGuide, printBrief, briefText, briefPage } from './print-guide.js';
+import { previewTag, tagPdf } from './gift-tag.js';
 import { downloadGift } from './portable-gift.js';
 import { COLORS, GLAZES } from './model.js';
-import { PRINTERS, palette, planPlates } from './print-planner.js';
-import { encodeGift } from './gift-data.js';
+import { PRINTERS, palette, planPlates, estimate, rough } from './print-planner.js';
+import { encodeGift, decodeGift } from './gift-data.js';
 import { GIFT_HOME } from './gift-home.js';
 import { normalizeWrap, wrapPreview } from './wraps.js';
 
@@ -16,7 +18,7 @@ const colorHex = color => COLORS[color] || GLAZES[color] || ({ green: '#245b3d',
 const saveFile = (content, type, filename) => {
   const url = URL.createObjectURL(new Blob([content], { type }));
   const a = node('a'); a.href = url; a.download = filename; document.body.append(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
 };
 
 function init() {
@@ -54,7 +56,8 @@ function init() {
     if(id==='joint-fit'){measured=null;measure();}
   });
   fitStatus();
-  const kitNote=()=>{const fit=$('include-fit-test').checked;document.querySelector('.kit-note').textContent=(vaseRow?`The kit holds STLs and a parts list for your slicer. ${fit?'Print the joint test first, and the vase alone':'Print the vase alone'} with spiral-vase settings.`:`${fit?'Print the joint test first. ':''}Assemble the stems bottom-up, then arrange the loose flowers by hand.`)+(fit?' Physical fit still needs a small test print.':' It has no joint fit test unless you add one under Your build plates.');};
+  const noPrinter=()=>$('printer').value==='none';
+  const kitNote=()=>{const fit=$('include-fit-test').checked;document.querySelector('.kit-note').textContent=noPrinter()?'One ZIP with every STL, a parts list and the brief. Send it to whoever is printing your bouquet.':(vaseRow?`The kit holds STLs and a parts list for your slicer. ${fit?'Print the joint test first, and the vase alone':'Print the vase alone'} with spiral-vase settings.`:`${fit?'Print the joint test first. ':''}Assemble the stems bottom-up, then arrange the loose flowers by hand.`)+(fit?' Physical fit still needs a small test print.':'');};
   $('include-fit-test').addEventListener('input',()=>{kitNote();measured=null;measure();update();});
   kitNote();
   $('download-calibration').addEventListener('click',async()=>{
@@ -68,7 +71,7 @@ function init() {
   });
   $('export-content').hidden = false;
   try { const back = new URL(bundle.returnUrl, location.href); if (back.origin === location.origin) $('back-bouquet').href = back.pathname + back.search; } catch { /* Keep the builder link. */ }
-  $('bouquet-caption').textContent = `${bundle.flowerCount} ${bundle.flowerCount === 1 ? 'flower' : 'flowers'}, arranged exactly as you left them, either way.`;
+  $('bouquet-caption').textContent = `${bundle.flowerCount} ${bundle.flowerCount === 1 ? 'flower' : 'flowers'}, ${bundle.size ? `${sizeWords(bundle.size)}, ` : ''}arranged exactly as you left them, either way.`;
   const selectedRows = () => (measured?.rows || order.rows.map(r => ({ ...r, piece: r.geometry.piece }))).filter(r => $('include-vase').checked || r.piece !== 'vase');
   $('include-vase-label').hidden = !order.rows.some(r => r.geometry.piece === 'vase');
 
@@ -108,18 +111,32 @@ function init() {
     for (const id of ['preview-to','preview-message','preview-from']) $(id).hidden = !$(id).textContent;
     $('preview-message').parentElement.hidden = !to && !message && !from;
   }
+  // Three messages for the occasion picked in the builder, or for any other one chosen here. They step aside once someone writes their own.
+  const occasion=$('idea-occasion'),chosen=()=>OCCASIONS.find(o=>o.id===occasion.value);
+  for(const {id,name} of OCCASIONS){const option=node('option',name);option.value=id;occasion.append(option);}
+  occasion.value='just-because';
+  {let id;try{id=localStorage.getItem('petal:occasion');}catch{/* Start with the general set. */}if(OCCASIONS.some(o=>o.id===id)){occasion.value=id;$('message-ideas').open=true;}}
+  function messageIdeas(){
+    const message=$('gift-message').value;$('message-ideas').hidden=ownWords(message,OCCASIONS);
+    $('idea-list').replaceChildren(...chosen().messages.map(text=>{
+      const b=node('button',text);b.type='button';b.setAttribute('aria-pressed',String(message.trim()===text));
+      b.addEventListener('click',()=>{if(ownWords($('gift-message').value,OCCASIONS))return;$('gift-message').value=text;$('gift-message').dispatchEvent(new Event('input',{bubbles:true}));for(const other of $('idea-list').children)if(other.textContent===text)other.focus();});
+      return b;
+    }));
+  }
+  occasion.addEventListener('input',messageIdeas);$('gift-message').addEventListener('input',messageIdeas);messageIdeas();
   let draftTimer;
   $('card-form').addEventListener('input',()=>{previewCard();clearTimeout(draftTimer);draftTimer=setTimeout(()=>rememberCard(),300);});previewCard();
   $('card-form').addEventListener('submit',e=>{e.preventDefault();rememberCard();flow.next();});
   async function giftLink() {
     const builder = read(sessionStorage, 'petal:builder');
     if (!Array.isArray(builder?.flowers) || !builder.flowers.length) throw new Error('Return to your bouquet and export it again to prepare its 3D surprise.');
-    const data = { v: 1, flowers: builder.flowers, loose: builder.loose, rounded: builder.rounded, to: $('gift-to').value, from: $('gift-from').value, message: $('gift-message').value, wrap: selectedWrap() };
+    const data = { v: 1, flowers: builder.flowers, loose: builder.loose, rounded: builder.rounded, filler: builder.filler, to: $('gift-to').value, from: $('gift-from').value, message: $('gift-message').value, wrap: selectedWrap() };
     const url = new URL('receive.html', GIFT_HOME || location.href); url.hash = await encodeGift(data);
     return url;
   }
   const localLinks = ['localhost', '127.0.0.1', '[::1]'].includes(new URL(GIFT_HOME || location.href).hostname);
-  if (localLinks) $('copy-gift-link').textContent = 'Copy local preview link';
+  if (localLinks) { $('copy-gift-link').textContent = 'Copy local preview link'; $('link-use').textContent = 'Opens on this computer only, so use it to check the card, not to send it.'; }
   // Phones and some desktops can hand the link straight to a messaging app.
   $('share-gift-link').hidden = localLinks || !navigator.share;
   $('share-gift-link').addEventListener('click', async () => {
@@ -150,9 +167,45 @@ function init() {
     try { const url = await giftLink(); rememberCard(); url.searchParams.set('preview', '1'); location.assign(url); }
     catch (error) { $('gift-status').textContent = error.message; $('preview-surprise').disabled = false; }
   });
+  // The video is made once for each version of the card, so saving it again is instant.
+  let video = null, making = null;
+  const forgetVideo = () => { video = null; $('share-video').hidden = true; if (!making && !$('save-video').hidden) $('video-status').textContent = ''; };
+  $('card-form').addEventListener('input', forgetVideo);
+  if (!window.VideoEncoder && !(window.MediaRecorder && HTMLCanvasElement.prototype.captureStream)) {
+    $('save-video').hidden = $('video-use').hidden = true; $('download-gift').className = 'button send';
+    $('video-status').textContent = 'This browser can’t make a video. Use the gift file below, or open Petal in an up-to-date Chrome, Edge or Safari.';
+  }
+  $('save-video').addEventListener('click', async () => {
+    const save = $('save-video'), status = $('video-status');
+    if (making) return;
+    making = new AbortController(); save.disabled = true; $('video-progress').value = 0;
+    try {
+      const packet = (await giftLink()).hash.slice(1); rememberCard();
+      let made = video;
+      if (made?.packet !== packet) {
+        save.textContent = 'Making your video…'; $('video-making').hidden = false; $('share-video').hidden = true; $('cancel-video').focus({ preventScroll: true });
+        status.textContent = 'This can take up to a minute. Keep this page open.';
+        const [{ makeGiftVideo }, gift] = await Promise.all([import('./gift-video.js'), decodeGift(packet)]);
+        made = { packet, file: await makeGiftVideo(gift, { signal: making.signal, onProgress: share => { $('video-progress').value = share; } }) };
+      }
+      saveFile(made.file, made.file.type, made.file.name);
+      status.textContent = made.file.type === 'video/mp4' ? `Saved as ${made.file.name}. Attach it to a message like any other video.` : `Saved as ${made.file.name}. Some chat apps don’t take this kind of video. For those, make it in Chrome, Edge or Safari.`;
+      // Changed while it was being made? Then only this copy is kept, and the next one starts fresh.
+      if ((await giftLink()).hash.slice(1) === packet) { video = made; $('share-video').hidden = !navigator.canShare?.({ files: [made.file] }); }
+    } catch (error) { status.textContent = error.name === 'AbortError' ? 'Stopped. No video was saved.' : `The video couldn’t be made. ${/[.!]$/.test(error.message) ? error.message : 'Try again.'} You can send the gift file instead.`; }
+    finally {
+      const focused = $('video-making').contains(document.activeElement);
+      making = null; save.disabled = false; save.textContent = 'Save video'; $('video-making').hidden = true; if (focused) save.focus({ preventScroll: true });
+    }
+  });
+  $('cancel-video').addEventListener('click', () => making?.abort());
+  $('share-video').addEventListener('click', async () => {
+    try { await navigator.share({ files: [video.file] }); $('video-status').textContent = 'Video shared.'; }
+    catch (error) { if (error.name !== 'AbortError') $('video-status').textContent = 'The video couldn’t be shared from here. Save it, then attach it to a message.'; }
+  });
   $('download-gift').addEventListener('click',async()=>{
     $('download-gift').disabled=true;$('gift-status').textContent='Preparing the card file…';
-    try{const url=await giftLink();rememberCard();await downloadGift(url.hash.slice(1));$('gift-status').textContent='Gift file downloaded. Send petal-gift.html as an attachment; it opens in a browser without Petal running.';}
+    try{const url=await giftLink();rememberCard();await downloadGift(url.hash.slice(1));$('gift-status').textContent='Gift file downloaded. Attach petal-gift.html to an email; it opens in a browser without Petal running.';}
     catch(error){$('gift-status').textContent=error.message;}finally{$('download-gift').disabled=false;}
   });
   $('copy-gift-link').addEventListener('click', async () => {
@@ -160,8 +213,8 @@ function init() {
       const url = await giftLink(); rememberCard();
       const local = localLinks;
       $('gift-link-label').hidden = false; $('gift-link').value = url.href;
-      try { await navigator.clipboard.writeText(url.href); $('gift-status').textContent = local ? 'Local preview link copied. To send this gift now, download the gift file instead.' : 'Gift link copied. Anyone with the link can open this card.'; }
-      catch { $('gift-link').focus(); $('gift-link').select(); $('gift-status').textContent = local ? 'This link works on this computer only. Download the gift file to send it to someone.' : 'Copy the selected link to share your card.'; }
+      try { await navigator.clipboard.writeText(url.href); $('gift-status').textContent = local ? 'Local preview link copied. To send this gift, save the video or the gift file.' : 'Gift link copied. Anyone with the link can open this card.'; }
+      catch { $('gift-link').focus(); $('gift-link').select(); $('gift-status').textContent = local ? 'This link works on this computer only. Save the video or the gift file to send it to someone.' : 'Copy the selected link to share your card.'; }
     } catch (error) { $('gift-status').textContent = error.message; }
   });
 
@@ -174,7 +227,13 @@ function init() {
     $('color-mode').value = settings.automatic ? 'automatic' : 'single';
     $('color-slots').value = settings.slots || 4;
     $('include-vase').checked = settings.includeVase !== false;
+    if (settings.id === 'none') { $('include-fit-test').checked = true; kitNote(); }
   }
+  const price = read(localStorage, 'petal:filament-price'), perKg = () => { const n = $('filament-price').valueAsNumber; return n >= 0 && n <= 1000 ? n : 20; };
+  if (Number.isFinite(price)) $('filament-price').value = price;
+  $('filament-price').value = perKg();
+  $('filament-price').addEventListener('input', () => { try { localStorage.setItem('petal:filament-price', JSON.stringify(perKg())); } catch { /* Optional preference storage. */ } updatePlan(); });
+  $('filament-price').addEventListener('change', () => { $('filament-price').value = perKg(); });
   function printerSettings() {
     return { width: Number($('bed-width').value), depth: Number($('bed-depth').value), height: Number($('bed-height').value), automatic: $('color-mode').value === 'automatic', slots: Number($('color-slots').value) };
   }
@@ -182,17 +241,23 @@ function init() {
     const s = printerSettings();
     try { localStorage.setItem('petal:printer', JSON.stringify({ id: $('printer').value, size: [s.width, s.depth, s.height], automatic: s.automatic, slots: s.slots, includeVase: $('include-vase').checked })); } catch { /* Optional preference storage. */ }
   }
+  let lastPrinter = $('printer').value;
   $('printer').addEventListener('change', () => {
+    // Whoever prints it for them should try the fit test first, so it comes ticked; going back to a printer of your own unticks it.
+    if (noPrinter() || lastPrinter === 'none') { $('include-fit-test').checked = noPrinter(); measured = null; }
+    if (noPrinter()) $('color-mode').value = 'single';
+    lastPrinter = $('printer').value; kitNote();
     const printer = PRINTERS.find(p => p.id === $('printer').value);
     if (printer) ['bed-width', 'bed-depth', 'bed-height'].forEach((id, i) => { $(id).value = printer.size[i]; });
     $('joint-tested').checked=false;$('neck-measured').value='';fitStatus();
-    update(); rememberPrinter();
+    update(); rememberPrinter(); measure();
   });
   for (const id of ['bed-width', 'bed-depth', 'bed-height', 'color-mode', 'color-slots', 'include-vase']) $(id).addEventListener('input', () => { $('joint-tested').checked=false;fitStatus();update();rememberPrinter(); });
 
   async function measure() {
     if (measured || measuring) return;
     $('retry-measure').hidden = true;
+    const kit = () => `${$('include-fit-test').checked} ${$('joint-fit').value}`, asked = kit();
     measuring=(async()=>{
       const health=await fetch('api/status',{signal:AbortSignal.timeout(10000)});
       if(health.ok){const status=await health.json();if(!status.print_available)throw new Error(status.message);}
@@ -206,7 +271,7 @@ function init() {
     } catch (error) {
       $('download-status').textContent = `Couldn’t measure the print parts: ${error.message}. Check that the local server is running, then try again.`;
       $('retry-measure').hidden = false;
-    } finally { measuring = null; update(); }
+    } finally { measuring = null; if (asked !== kit()) { measured = null; measure(); } else update(); }  // the printer choice can change the fit test mid-way
   }
   $('retry-measure').addEventListener('click', () => { $('download-status').textContent = ''; measure(); });
 
@@ -222,16 +287,19 @@ function init() {
       const a = node('a', 'Manufacturer’s dimensions'); a.href = selected.source; a.target = '_blank'; a.rel = 'noopener';
       $('printer-source').append(a, ' · You can edit these to match your usable build volume.');
     } else $('printer-source').textContent = selected ? 'Use your printer’s usable X, Y and Z dimensions.' : 'Pick a model or enter your own dimensions.';
-    $('slots-label').hidden = !s.automatic;
-    $('color-explanation').textContent = s.automatic ? 'For a printer with a feeder or toolchanger. Each plate can share your loaded colors.' : 'Each piece uses one color. Change spools between plates, then assemble.';
-    const rows = selectedRows(), colors = palette(rows);
+    $('slots-label').hidden = !s.automatic; $('no-printer-note').hidden = !noPrinter();
+    $('color-explanation').textContent = s.automatic ? 'For a printer with a feeder or toolchanger. Each plate can share your loaded colors.' : noPrinter() ? 'Each piece is a single color, so any printer can make them.' : 'Each piece uses one color. Change spools between plates, then assemble.';
+    const rows = selectedRows(), colors = palette(rows), weight = measured && estimate(rows, perKg());
     $('print-colors').replaceChildren();
     for (const c of colors) {
       const li = node('li'), swatch = node('span', undefined, 'swatch'); swatch.style.background = colorHex(c.color);
       const description = node('div'); description.append(node('strong', c.color), node('small', c.uses.join(' · ')));
+      if (weight) description.append(node('span', `about ${rough(weight.colors[c.color])} g`, 'grams'));
       li.append(swatch, description, node('span', `${c.qty} ${c.qty===1?'piece':'pieces'}`, 'qty')); $('print-colors').append(li);
     }
-    $('palette-caption').textContent = `${colors.length} filament colors in this bouquet.`;
+    $('palette-caption').textContent = `${colors.length} filament colors in this bouquet.${!weight ? '' : noPrinter() ? ' The weights are estimates, and they’re in the brief too.' : Math.max(...Object.values(weight.colors)) < 900 ? ' The weights are estimates; one 1 kg spool of each is plenty.' : ' The weights are estimates, so buy a little extra.'}`;
+    for (const n of document.querySelectorAll('.estimate')) n.hidden = !weight;
+    if (weight) { $('filament-total').textContent = `About ${rough(weight.grams)} g`; $('print-time').textContent = `${rough(weight.low)} to ${rough(weight.high)} hours`; $('filament-cost').textContent = `About $${weight.cost < 10 ? weight.cost.toFixed(2) : Math.round(weight.cost)}`; }
     $('color-count').textContent = colors.length;
     $('piece-count').textContent = rows.reduce((n, r) => n + r.qty, measured ? 0 : 2);
     $('plate-count').textContent = '—'; $('blocked').hidden = true; $('blocked').replaceChildren(); $('plan-assumptions').hidden = true;
@@ -244,16 +312,19 @@ function init() {
     }
     try { currentPlan = planPlates(rows, s); }
     catch (error) { $('plan-status').textContent = error.message;modelPlate();return; }
+    currentPlan.estimate = weight;
     $('plate-count').textContent = currentPlan.blocked.length ? `${currentPlan.plates.length}+` : currentPlan.plates.length;
-    $('plan-status').textContent = currentPlan.blocked.length ? 'This count covers the parts that fit. Resolve the items below before downloading this printer’s kit.' : `${currentPlan.plates.length} estimated plates${(apart => apart.length ? `, including a separate ${apart.join(' and ')}` : '')([rows.some(r => r.fit_test) && 'joint test', rows.some(r => r.piece === 'vase') && 'vase'].filter(Boolean))}. Confirm the layout in your slicer.`;
+    $('plan-status').textContent = currentPlan.blocked.length ? 'This count covers the parts that fit. Resolve the items below before downloading this printer’s kit.' : `${currentPlan.plates.length} estimated plates${(apart => apart.length ? `, including a separate ${apart.join(' and ')}` : '')([rows.some(r => r.fit_test) && 'joint test', rows.some(r => r.piece === 'vase') && 'vase'].filter(Boolean))}. ${noPrinter() ? 'Planned for a 220 × 220 mm bed, a common size.' : 'Confirm the layout in your slicer.'}`;
     $('plan-assumptions').hidden = false;
     if (currentPlan.blocked.length) {
       $('blocked').hidden = false; $('blocked').replaceChildren(node('strong', 'A few parts need more room.'));
       const problems = new Map(); for (const p of currentPlan.blocked) { if (!problems.has(p.file)) problems.set(p.file, { ...p, qty: 0 }); problems.get(p.file).qty++; }
       const list = node('ul'); for (const p of [...problems.values()].slice(0, 6)) list.append(node('li', `${p.name} × ${p.qty}: ${p.reason}`));
-      $('blocked').append(list, node('p', 'Try a larger build volume. If only the vase is too tall, untick “Print the vase too” and use one you already own. Keep the parts at their original scale so the joints fit.'));
+      $('blocked').append(list, node('p', `${noPrinter() ? 'This is more than a common printer can hold.' : 'Try a larger build volume.'} If only the vase is too tall, untick “Print the vase too” and use one you already own. Keep the parts at their original scale so the joints fit.`));
     }
     renderPlates(currentPlan);
+    $('print-brief').hidden = !noPrinter() || currentPlan.blocked.length > 0;
+    if (noPrinter()) $('brief-text').textContent = briefText(brief());
     $('download-kit').disabled = building || currentPlan.blocked.length > 0;
     $('download-plan').disabled = currentPlan.blocked.length > 0;
   }
@@ -263,8 +334,23 @@ function init() {
     if(!$('print-panel').hidden)getPlateViewer().show(plan,measured.rows,sample);
   }
   $('download-plan').addEventListener('click', () => { if (currentPlan && !currentPlan.blocked.length) saveFile(printGuide(currentPlan),'text/html','petal-plate-guide.html'); });
+  const brief = () => printBrief({ plan: currentPlan, rows: selectedRows(), flowers: bundle.flowerCount, size: bundle.size ? sizeWords(bundle.size) : '' });
+  $('save-brief').addEventListener('click', () => { if (currentPlan) saveFile(briefPage(brief()), 'text/html', 'petal-print-brief.html'); });
+  $('copy-brief').addEventListener('click', async () => {
+    if (!currentPlan) return;
+    try { await navigator.clipboard.writeText(briefText(brief())); $('download-status').textContent = 'Brief copied. Paste it into a message.'; }
+    catch { $('download-status').textContent = 'This browser didn’t allow copying. Save the brief instead.'; }
+  });
+  // The gift tag edits the digital card's own fields, so the card and the tag always say the same.
+  const tagFields = ['to', 'message', 'from'], tagWords = () => Object.fromEntries(tagFields.map(k => [k, $(`tag-${k}`).value]));
+  $('gift-tag').addEventListener('toggle', () => { if (!$('gift-tag').open) return; for (const k of tagFields) $(`tag-${k}`).value = $(`gift-${k}`).value; previewTag($('tag-preview'), tagWords()); });
+  for (const k of tagFields) $(`tag-${k}`).addEventListener('input', () => { $(`gift-${k}`).value = $(`tag-${k}`).value; $(`gift-${k}`).dispatchEvent(new Event('input', { bubbles: true })); previewTag($('tag-preview'), tagWords()); });
+  $('save-tag').addEventListener('click', async () => {
+    try { saveFile(await tagPdf(tagWords()), 'application/pdf', 'petal-gift-tag.pdf'); $('tag-status').textContent = 'Saved as petal-gift-tag.pdf. Print it at 100%.'; }
+    catch (error) { $('tag-status').textContent = error.message; }
+  });
   // The LEGO-style assembly guide: its 3D renders load only when asked for.
-  const assembly = node('button', 'Save assembly guide (PDF)', 'button outline'); assembly.type = 'button'; assembly.id = 'download-assembly'; $('download-plan').after(assembly);
+  const assembly = $('download-assembly');
   assembly.addEventListener('click', async () => {
     const status = $('download-status'); assembly.disabled = true; status.textContent = 'Preparing the assembly guide…';
     try {
@@ -281,10 +367,10 @@ function init() {
     building = true; update(); $('download-kit').disabled = true; $('download-status').textContent = 'Checking the meshes and preparing your kit…';
     const plan = currentPlan, rows = order.rows.filter(r => $('include-vase').checked || r.geometry.piece !== 'vase');
     try {
-      const response = await fetch('api/build', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...printOrder(), rows, print_plan: plan }),signal:AbortSignal.timeout(300000) });
+      const response = await fetch('api/build', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...printOrder(), rows, print_plan: plan, ...(noPrinter() ? { brief: briefPage(brief()) } : {}) }),signal:AbortSignal.timeout(300000) });
       if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || `The server answered ${response.status}.`);
       saveFile(await response.blob(), 'application/zip', 'petal-kit.zip');
-      $('download-status').textContent = 'Downloaded: checked STLs, parts list and plate guide. Open the STLs in your slicer to make the printer-specific print files.';
+      $('download-status').textContent = noPrinter() ? 'Downloaded: checked STLs, parts list and the brief. Send the ZIP to whoever is printing it.' : 'Downloaded: checked STLs, parts list and plate guide. Open the STLs in your slicer to make the printer-specific print files.';
     } catch (error) { $('download-status').textContent = `Couldn’t make the kit: ${error.message}`; }
     finally { building = false; update(); }
   });

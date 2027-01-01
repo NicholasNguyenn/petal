@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import {PRINT_STEPS,CARD_STEPS,printGate,resolveStep} from './export-flow.js';
+import {PRINT_STEPS,CARD_STEPS,printGate,resolveStep,ownWords} from './export-flow.js';
+import {OCCASIONS} from './occasions.js';
 const setup={id:'a1',width:256,depth:256,height:256,automatic:false,slots:4};
 const reach=(wanted,s)=>resolveStep(PRINT_STEPS,wanted,i=>printGate(i,s));
 assert.equal(reach('files',{...setup,id:''}),0,'a direct link cannot bypass printer selection');
@@ -11,5 +12,8 @@ assert.equal(printGate(1,{...setup,height:79}).field,'bed-height','invalid dimen
 assert.equal(reach('invented',setup),0,'unknown stage has a useful starting point');
 assert.equal(resolveStep(CARD_STEPS,'review'),2,'a card without a note is valid');
 assert.equal(printGate(2,{...setup,automatic:true,slots:2}),null);
+assert.equal(reach('files',{...setup,id:'none',width:220,depth:220,height:250}),3,'no printer is an answer, not a dead end');
 assert.equal(printGate(2,{...setup,automatic:true,slots:2.5}).field,'color-slots');
 console.log('Guided flow: safe deep links, returning setup, optional note and field validation pass.');
+const idea=OCCASIONS[0].messages[1];
+assert.deepEqual(['',' \n',idea,idea+' ',idea+' Love, Sam','Hi'].map(m=>ownWords(m,OCCASIONS)),[false,false,false,false,true,true],'an idea never replaces words someone wrote');

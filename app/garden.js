@@ -746,7 +746,7 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
     assembly = null; stage.dataset.assembling = 'false'; onAssembly(false);
   }
   function replayAssembly(arrivals=null) {
-    finishAssembly(); calmStems();
+    finishAssembly(); calmStems(); landStems();   // a stem still gliding would be put back where the replay found it
     if ((!loose && !arrivals) || motion.matches || !live.size) return;
     grow.clear(); bend.clear();
     const parts = [], stems = arrivals?[...live].filter(([id])=>arrivals.has(id)).map(([,g])=>g):[...live.values(), ...(fill?.children || [])];

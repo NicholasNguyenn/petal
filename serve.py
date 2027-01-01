@@ -225,6 +225,23 @@ def garden_stl(source, scale, rib):
     return bytes(80) + len(t).to_bytes(4, "little") + records.tobytes()
 
 
+# How a slicer would fill a part: two walls or the top and bottom layers make about a 1 mm skin, with 15% infill inside.
+# Bambu Studio's weights for 13 Petal parts, from a 0.4 g puff to a 75 mm rose, came within about 10% of this.
+PLA_G_MM3, SKIN_MM, INFILL, LINE_MM = 0.00124, 1, 0.15, 0.45
+
+
+def part_grams(geo, tris, volume):
+    """Estimated PLA in one printed part. Not a slicer: brims, purging and failed prints are extra."""
+    if geo.get("piece") == "vase":  # spiral-vase mode prints one line of plastic where the STL has its thicker wall
+        floor = math.pi * geo["profile"][0][0] ** 2 * geo["floor"]
+        return PLA_G_MM3 * (floor + (volume - floor) * LINE_MM / geo["wall"])
+    skin = np.linalg.norm(np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0]), axis=1).sum() / 2 * SKIN_MM
+    return PLA_G_MM3 * (INFILL * volume + (1 - INFILL) * min(volume, skin))
+
+
+CHECKED = {}  # STL file -> its mesh check, so the next measure or kit in this run only checks new parts
+
+
 def build_piece(geo):
     """Render one piece, cached by its source and inputs, and check the mesh. Returns (stl bytes, stats, warnings)."""
     d = defines(geo)
@@ -243,13 +260,18 @@ def build_piece(geo):
         else:
             b.run_openscad(PARTS_SCAD, tmp, d)
         tmp.replace(stl)
-    errors, warnings, st = b.validate_mesh(b.load_stl(stl), {}, NO_SOCKETS, PROFILE)
+    if stl in CHECKED:
+        return stl.read_bytes(), *CHECKED[stl]
+    tris = b.load_stl(stl)
+    errors, warnings, st = b.validate_mesh(tris, {}, NO_SOCKETS, PROFILE)
     if errors:
         raise Rejected("; ".join(errors))
     # Balls and leaning twigs read as overhang face by face; layer by layer each reaches at most 0.6 mm past the last.
     if d.get("mesh") in SCULPTED or geo.get("piece") in ("sprig_branch", "sprig_puff"):
         warnings = [w for w in warnings if "overhang" not in w]
     st["mesh"] = "api/mesh/" + stl.name
+    st["grams"] = round(float(part_grams(geo, tris, st["volume_mm3"])), 3)
+    CHECKED[stl] = st, warnings
     return stl.read_bytes(), st, warnings
 
 
@@ -260,20 +282,31 @@ def slug(text):
 NO_FIT_TEST = ["## Fit test", "This kit has no fit coupon or test peg. To check the keyed joints before printing everything, turn on the joint fit test when you download the kit, or print the small calibration kit.", ""]
 
 
+def filament_lines(m):
+    """What the kit takes, for the parts list. Hours and cost come from the page's plan (app/print-planner.js estimate)."""
+    colors, e = {}, m.get("estimate")
+    for r in m["rows"]:
+        colors[r["color"]] = colors.get(r["color"], 0) + r["grams"] * r["qty"]
+    each = ", ".join(f"{c if c != 'any' else 'any color, for the fit test'} {max(1, round(g))} g" for c, g in sorted(colors.items(), key=lambda x: -x[1]))
+    return ["", "## Filament and time, estimated", f"About {max(1, round(sum(colors.values())))} g of PLA: {each}.",
+            *([f"Roughly {e['low']:.0f} to {e['high']:.0f} hours of printing in all, and about ${e['cost']:.2f} of filament at ${e['perKg']:.2f} per kg."] if e else []),
+            "This comes from each part's volume and surface, not from a slicer: a 1 mm skin with 15% infill inside, and the vase as a single 0.45 mm wall. Brims, color-change waste and failed prints are extra. Your slicer has the real numbers."]
+
+
 def parts_list(m):
     out = ["# Petal print kit", "", f"Request: {m['request'] or '(none)'}", "",
            "Nothing in this kit has been printed. Each piece passed geometry checks (closed, one body, flat on the bed, fits the build volume); that doesn't prove it prints well or fits.", "",
            f"Joint calibration: hole {int(m.get('calibration', {}).get('rib', 0.4) * 10)}. Test with the actual printer, filament and profile before the full kit.", "",
-           "| File | Piece | Color | Qty | Size (mm) | Notes |", "|---|---|---|---|---|---|"]
+           "| File | Piece | Color | Qty | Size (mm) | Each (g) | Notes |", "|---|---|---|---|---|---|---|"]
     for r in m["rows"]:
         piece = f"{r['name']} ({r['detail']})" if r["detail"] else r["name"]
         size = " x ".join(map(str, r["size_mm"]))
-        out.append(f"| `{r['file']}` | {piece} | {r['color']} | {r['qty']} | {size} | {'; '.join(r['warnings']) or '-'} |")
+        out.append(f"| `{r['file']}` | {piece} | {r['color']} | {r['qty']} | {size} | {r['grams']:.1f} | {'; '.join(r['warnings']) or '-'} |")
     if m.get("mode") == "loose":
         ballast_note = (f"Pour about {m['ballast']} g of dry sand, gravel or coins into the vase: the flowers are heavier than it is, and by our estimate that much keeps it up when tipped 15 degrees."
                         if m.get("ballast") else "Add dry ballast to the wide vase base.")
         leaf_note = "Slide each listed leaf ring over its stem peg and clamp it with the next piece; its 2 mm thickness leaves 6 mm of peg engaged." if any("leaf ring" in step for build in m["builds"] for step in build["steps"]) else "No leaf rings are included."
-        out += ["", f"{sum(r['qty'] for r in m['rows'])} pieces in all.", "", "## Printing",
+        out += ["", f"{sum(r['qty'] for r in m['rows'])} pieces in all.", *filament_lines(m), "", "## Printing",
                 "Print the flower and stem pieces as exported, without supports. For the vase, use spiral-vase slicing, zero top layers, zero infill, and a 4 mm solid bottom. Match the single-wall width to your nozzle and check the sliced wall before printing.", "",
                 *(["## Fit test first", "Test the keyed joints with the coupon and test peg before printing all the stems. These joints join stem pieces and heads; there are no mounting pegs, insert or feet.", ""] if m.get("fit_test") else NO_FIT_TEST),
                 "## Putting it together", f"{ballast_note} Build each slim stem bottom-up in the order below, then set its solid bottom on the vase floor. The shafts are 4.8 mm wide. Follow each stem’s own rod lengths and bend positions; rounded crowns use different bottom lengths. Join extensions with their keys aligned. Place each outward stem bend with its key facing away from the bouquet centre. On a 70-degree head connector, the stem groove faces inward and the bloom faces outward. The connector turns the flower head, not the lower stem. Let the loose stems rest against the neck and each other; the preview is one possible resting arrangement. {leaf_note} White sprigs and smaller foliage sprays are added only where they fit.", "",
@@ -286,7 +319,7 @@ def parts_list(m):
                    .replace("Let the loose stems rest against the neck and each other; the preview is one possible resting arrangement.", "Adjust the stems gently at the tie; the preview is one possible gathered arrangement.")
                    .replace("Then try a few stems in the weighted vase to check leaning, sliding and tip resistance.", "Try a few assembled stems before completing the bouquet.") for line in out]
         return "\n".join(out) + "\n"
-    out += ["", f"{sum(r['qty'] for r in m['rows'])} pieces in all.", "",
+    out += ["", f"{sum(r['qty'] for r in m['rows'])} pieces in all.", *filament_lines(m), "",
             "## Printing", "Print every piece as exported, flat side down, with no supports.", "",
             *(["## Fit test first",
                "Push the test peg into each coupon hole. Holes 1 to 5 have crush ribs of 0.1 to 0.5 mm; the parts use hole " + str(round(m.get('calibration', {}).get('rib', 0.4) * 10)) + ". The peg should go in with firm thumb pressure, hold, and come back out. Its groove only fits one way: that's the key that keeps bent stems facing out.", ""] if m.get("fit_test") else NO_FIT_TEST),
@@ -365,7 +398,7 @@ def measure_order(order):
         measured.append({"file": part_filename(i, name, detail, color), "name": name,
                          "detail": detail, "color": color, "qty": whole(row, "qty", 1, 1000),
                          "piece": geo["piece"], "fit_test": i <= fit,
-                         "size_mm": np.subtract(st["max"], st["min"]).round(3).tolist(), "warnings": warnings,
+                         "size_mm": np.subtract(st["max"], st["min"]).round(3).tolist(), "volume_mm3": round(st["volume_mm3"], 1), "grams": st["grams"], "warnings": warnings,
                          "mesh": st.get("mesh")})
     return {"rows": measured}
 
@@ -428,7 +461,7 @@ def build_zip(order):
             file = part_filename(i, name, detail, color)  # variants (width, bend) stay apart
             z.writestr(file, data)
             m["rows"].append({"file": file, "name": name, "detail": detail, "color": color, "qty": whole(row, "qty", 1, 1000),
-                              "size_mm": np.subtract(st["max"], st["min"]).round(1).tolist(), "overhang_mm2": st["overhang_mm2"], "warnings": warnings})
+                              "size_mm": np.subtract(st["max"], st["min"]).round(1).tolist(), "grams": st["grams"], "overhang_mm2": st["overhang_mm2"], "warnings": warnings})
         if order.get("print_plan") is not None:
             if not isinstance(order["print_plan"], dict):
                 raise Rejected("print_plan must be an object")
@@ -436,6 +469,12 @@ def build_zip(order):
             if len(guide.encode()) > 200_000:
                 raise Rejected("print plan is too large")
             z.writestr("print-plan.json", guide)
+            if isinstance(order["print_plan"].get("estimate"), dict):
+                m["estimate"] = {k: num(order["print_plan"]["estimate"], k, 0, 1e6) for k in ("low", "high", "cost", "perKg")}
+        if order.get("brief") is not None:  # the page to hand to whoever prints it (app/print-guide.js briefPage)
+            if not isinstance(order["brief"], str) or len(order["brief"].encode()) > 100_000:
+                raise Rejected("brief must be a short page")
+            z.writestr("print-brief.html", order["brief"])
         if order.get("calibration_only"):
             z.writestr("calibration.md", calibration_guide(m["calibration"].get("rib", 0.4), any(r.get("geometry", {}).get("piece") == "vase_neck" for r in rows)))
         if any(r.get("geometry", {}).get("garden") for r in rows):

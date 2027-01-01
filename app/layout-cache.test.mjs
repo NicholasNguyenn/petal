@@ -8,6 +8,7 @@ saveLayout(s, 'a', result(1));
 const back = loadLayout(s, 'a');
 assert.ok(back.at instanceof Map && back.at.get(1).x === 1, 'round-trips the Map of positions');
 assert.equal(loadLayout(s, 'missing'), null);
+saveLayout(s, 'more', { ...result(2), more: [{ kind: 'sprig' }] }); assert.equal(loadLayout(s, 'more').more.length, 1, 'extra sprigs are kept with their layout');
 for (let i = 0; i < 8; i++) saveLayout(s, `k${i}`, result(i));
 assert.equal(loadLayout(s, 'k0'), null, 'keeps only the newest six');
 assert.ok(loadLayout(s, 'k7'));

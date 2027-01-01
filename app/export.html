@@ -29,12 +29,12 @@
         <ul class="routes">
           <li><button class="route" data-route="digital" type="button">
             <svg class="route-art" viewBox="0 0 64 48" aria-hidden="true"><rect x="14" y="4" width="34" height="25" fill="#ff7ba2" transform="rotate(-7 31 16)"/><rect x="6" y="16" width="52" height="29" rx="2" fill="#fff9ec"/><path d="M6.5 17 32 34.5 57.5 17M6.5 44.5 25 30m14 0 18.5 14.5"/><rect x="6" y="16" width="52" height="29" rx="2" fill="none"/></svg>
-            <span class="route-text"><span class="route-name">Digital card</span><span class="route-note">An animated card with your flowers and a message, sent as a file or a link.</span></span>
+            <span class="route-text"><span class="route-name">Digital card</span><span class="route-note">An animated card with your flowers and a message, sent as a video or a file.</span></span>
             <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
           </button></li>
           <li><button class="route" data-route="print" type="button">
             <svg class="route-art" viewBox="0 0 64 48" aria-hidden="true"><defs><path id="kit-petal" d="M0-1C-7-5-6.5-15.5 0-15.5 6.5-15.5 7-5 0-1Z"/></defs><g transform="translate(23 24)"><g class="outline"><use href="#kit-petal"/><use href="#kit-petal" transform="rotate(72)"/><use href="#kit-petal" transform="rotate(144)"/><use href="#kit-petal" transform="rotate(216)"/><use href="#kit-petal" transform="rotate(288)"/></g><g class="bare" fill="#ff7ba2"><use href="#kit-petal"/><use href="#kit-petal" transform="rotate(72)"/><use href="#kit-petal" transform="rotate(144)"/><use href="#kit-petal" transform="rotate(216)"/><use href="#kit-petal" transform="rotate(288)"/></g><circle r="4.4" fill="#ffd83d" stroke="#17211d" stroke-width="1.3"/><circle r="1.7" fill="#fff9ec" stroke="#17211d" stroke-width="1"/></g><rect x="47.5" y="9" width="7" height="33" rx="3.5" fill="#0f4a3b"/><rect x="49" y="4.5" width="4" height="6" rx="1" fill="#0f4a3b"/></svg>
-            <span class="route-text"><span class="route-name">3D print kit</span><span class="route-note">Checked STL files, filament colors and a plate guide for your printer.</span></span>
+            <span class="route-text"><span class="route-name">3D print kit</span><span class="route-note">Checked STL files, filament colors and a guide, for your printer or someone else’s.</span></span>
             <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
           </button></li>
         </ul>
@@ -50,6 +50,7 @@
         <h1 id="digital-title">Your digital card</h1>
         <label>For<input id="gift-to" maxlength="60" placeholder="Someone lovely" autocomplete="off"></label>
         <label>Your message<textarea id="gift-message" rows="5" maxlength="400" placeholder="A little something to brighten your day."></textarea></label>
+        <details id="message-ideas"><summary>Message ideas</summary><label>Occasion<select id="idea-occasion"></select></label><div id="idea-list"></div></details>
         <label>From<input id="gift-from" maxlength="60" placeholder="Your name" autocomplete="off"></label>
         <fieldset class="wrap-options"><legend>Wrapping</legend>
           <label class="wrap-choice"><input type="radio" name="gift-wrap" value="kraft" checked><span class="wrap-thumb" data-wrap-art="kraft"></span><span>Kraft</span></label>
@@ -57,19 +58,24 @@
           <label class="wrap-choice"><input type="radio" name="gift-wrap" value="newspaper"><span class="wrap-thumb" data-wrap-art="newspaper"></span><span>Newspaper</span></label>
         </fieldset>
         <div class="sheet-actions">
-          <div class="button-row"><button class="text-button" id="preview-surprise" type="button">Preview card</button><button class="button send" id="download-gift" type="button">Download gift file</button></div>
-          <div class="link-row"><button class="text-button" id="copy-gift-link" type="button">Copy gift link</button><button class="text-button" id="share-gift-link" type="button" hidden>Share gift link</button></div>
-          <label id="gift-link-label" hidden>Your card’s link<input id="gift-link" readonly></label>
+          <div class="ways" id="ways-to-send">
+            <div class="way"><button class="button send" id="save-video" type="button">Save video</button><p class="note" id="video-use">Best for chats, texts and social apps. They watch your bouquet unwrap and your note appear.</p>
+              <div id="video-making" hidden><progress id="video-progress" max="1" value="0" aria-label="Making your video"></progress><button class="text-button" id="cancel-video" type="button">Cancel</button></div>
+              <p class="note" id="video-status" role="status"></p><button class="button outline" id="share-video" type="button" hidden>Share video</button></div>
+            <div class="way"><button class="button outline" id="download-gift" type="button">Download gift file</button><p class="note">Best for email. They open it in a browser and unwrap it themselves, even offline. Most chat apps won’t show it.</p></div>
+            <div class="way"><button class="text-button" id="preview-surprise" type="button">Preview card</button><p class="note">Try the unwrapping yourself, as the gift file opens it.</p></div>
+            <div class="way"><div class="link-row"><button class="text-button" id="copy-gift-link" type="button">Copy gift link</button><button class="text-button" id="share-gift-link" type="button" hidden>Share gift link</button></div><p class="note" id="link-use">Anyone with the link can unwrap it in a browser.</p><label id="gift-link-label" hidden>Your card’s link<input id="gift-link" readonly></label></div>
+          </div>
           <p id="gift-status" role="status" class="note"></p>
         </div>
-        <p class="note fine">Send the downloaded HTML file as an attachment. It opens on its own in a browser, including offline. Gift links work for other people when this site is publicly hosted. Nothing is sent automatically.</p>
+        <p class="note fine">The video and the file are made on this device. Nothing is uploaded, and nothing is sent until you send it.</p>
       </form>
     </section>
 
     <section id="print-panel" class="view print-view" hidden aria-labelledby="print-title">
       <div class="view-stage">
         <div class="plate-paper"><div id="plates" aria-label="Estimated plate layouts"></div></div>
-        <details class="stage-note" id="plan-assumptions" hidden><summary>Layout details</summary><p>A planning estimate, not sliced print files. Measured part bounds, 5 mm plate edges and 6 mm gaps; parts can turn 90°. Automatic plates reserve a provisional 40 × 70 mm tower area. Adjust brims, tower size and placement in your slicer. Vase and fit-test plates stay separate. Print time and filament weight come after slicing.</p></details>
+        <details class="stage-note" id="plan-assumptions" hidden><summary>Layout details</summary><p>A planning estimate, not sliced print files. Measured part bounds, 5 mm plate edges and 6 mm gaps; parts can turn 90°. Automatic plates reserve a provisional 40 × 70 mm tower area. Adjust brims, tower size and placement in your slicer. Vase and fit-test plates stay separate.</p><p>Filament is counted as PLA with a 1 mm skin and 15% infill inside each part, and the vase as one 0.45 mm wall on its solid bottom. Print time assumes 8 to 20 g an hour. Small upright parts print slowly, and that range is what Petal’s parts came to in a slicer at an older printer’s speeds and a fast one’s. Brims, color-change waste, failed prints and the time to swap plates are extra.</p></details>
       </div>
       <div class="sheet">
         <button class="back-link" data-choose type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Share options</button>
@@ -80,12 +86,17 @@
         <dl class="facts">
           <div><dt>Build plates</dt><dd id="plate-count">—</dd></div>
           <div><dt>Filament colors</dt><dd id="color-count">—</dd></div>
+          <div class="estimate" hidden><dt>Filament</dt><dd id="filament-total"></dd></div>
+          <div class="estimate" hidden><dt>Print time</dt><dd id="print-time"></dd></div>
+          <div class="estimate" hidden><dt><label class="price">Filament cost at $<input id="filament-price" type="number" min="0" max="1000" step="any" value="20" inputmode="decimal" aria-label="Filament price in dollars per kilogram"> per kg</label></dt><dd id="filament-cost"></dd></div>
         </dl>
+        <p id="estimate-note" class="note estimate" hidden>These are estimates from the shapes of the parts. Your slicer has the real numbers. The $20 is only a starting guess, so put in what you pay.</p>
         <p id="plan-status" class="note" role="status">Choose your printer to see the plate estimate.</p>
         <div id="blocked" class="fit-warning" role="status" hidden></div>
 
         <section class="block" aria-labelledby="printer-heading"><h2 id="printer-heading">Printer</h2>
           <label>Which printer do you have?<select id="printer"><option value="">Choose your printer</option></select></label>
+          <p class="note" id="no-printer-note" hidden>You can still have this made. Ask a friend who prints, your public or school library, or a makerspace near you: many have a printer and someone to help, and some charge for the plastic. A print service can work from the same files. Petal plans for a common bed size and writes a one-page brief to hand over with them.</p>
           <details id="printer-dimensions"><summary>Adjust dimensions</summary><fieldset id="dimensions" disabled><legend>Build volume, in millimeters</legend><div class="dimensions"><label>Width · X<input id="bed-width" type="number" min="80" max="1000" value="256" step="1" required></label><label>Depth · Y<input id="bed-depth" type="number" min="80" max="1000" value="256" step="1" required></label><label>Height · Z<input id="bed-height" type="number" min="80" max="1000" value="256" step="1" required></label></div></fieldset></details>
           <p class="note" id="printer-source">Pick a model or enter your own dimensions.</p>
           <label>How do you print colors?<select id="color-mode"><option value="single">One color at a time</option><option value="automatic">Automatic multicolor</option></select></label>
@@ -111,7 +122,18 @@
 
         <p class="note kit-note">The kit holds STLs and a parts list for your slicer. Print the vase alone with spiral-vase settings. Physical fit still needs a small test print.</p>
         <div class="download-area">
-          <div class="button-row"><button id="download-kit" class="button send" type="button" disabled>Get checked STL files</button><button id="download-plan" class="button outline" type="button" disabled>Save plate guide</button></div>
+          <button id="download-kit" class="button send" type="button" disabled>Download print kit</button>
+          <div id="print-brief" class="extra" hidden><h3>The brief</h3><p class="note">One page for whoever prints it: what it is, what it needs and what to ask them. It’s in the ZIP too.</p><div class="link-row"><button id="copy-brief" class="text-button" type="button">Copy brief</button><button id="save-brief" class="text-button" type="button">Save brief</button></div><details><summary>Read it</summary><p id="brief-text"></p></details></div>
+          <div class="extra"><h3>Guides</h3><div class="link-row"><button id="download-plan" class="text-button" type="button" disabled>Save plate guide</button><button id="download-assembly" class="text-button" type="button">Save assembly guide (PDF)</button></div></div>
+          <details id="gift-tag" class="extra"><summary>Make a gift tag</summary>
+            <canvas id="tag-preview" role="img" aria-label="Your gift tag"></canvas>
+            <p class="note">The same words as your digital card. Leave them all empty for a tag to write on by hand.</p>
+            <label>For<input id="tag-to" maxlength="60" placeholder="Someone lovely" autocomplete="off"></label>
+            <label>Your message<textarea id="tag-message" rows="3" maxlength="400" placeholder="A little something to brighten your day."></textarea></label>
+            <label>From<input id="tag-from" maxlength="60" placeholder="Your name" autocomplete="off"></label>
+            <button id="save-tag" class="button outline" type="button">Save gift tag (PDF)</button>
+            <p id="tag-status" role="status" class="note"></p>
+          </details>
           <p id="download-status" role="status" class="note"></p><button id="retry-measure" class="text-button" type="button" hidden>Try measuring again</button>
         </div>
       </div>

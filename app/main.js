@@ -1,11 +1,13 @@
-import { createBuilderGuide } from './builder-guide.js';
+import { createBuilderGuide, supportsCrown, crownFlowers } from './builder-guide.js';
 import { readRequest, start, pinkRoses, naturalRoses, EXAMPLE, COLORS, SPECIES, LIMITS, STAGES, STAGE_NAME, vaseFor } from './model.js';
-import { looseArrangement, looseKit, rememberLoose } from './settle.js';
+import { looseArrangement, looseKit, rememberLoose, withSprigs, bouquetSize } from './settle.js';
 import { handTieArrangement } from './hand-tie.js';
 import { loadLayout, saveLayout } from './layout-cache.js';
 import { canRound, roundedArrangement, canStandTall, tallVase } from './dome.js';
 import { READY_MADE, readyMade, shapeOf, storedLayout } from './ready-made.js';
+import { OCCASIONS } from './occasions.js';
 
+import { decodeGift } from './gift-data.js';
 import { DRAFT_KEY, normalizeBuilder, encodeBuilder, decodeBuilder, normalizePresentation, presentationKit, styledVase } from './builder-state.js';
 
 // Explicit preset URLs start a new design; ordinary visits and reloads restore local work.
@@ -19,6 +21,24 @@ try {
     const raw=localStorage.getItem(DRAFT_KEY);if(raw)exportDraft=decodeBuilder(raw);
   }
 } catch { draftError='The saved bouquet could not be restored. You can open a saved bouquet file or start again.'; }
+// "Make this bouquet" on a gift opens its flowers here (?design=1#packet). The visitor's own bouquet is one Undo away, for as
+// long as this tab is open, and its saved draft is left alone until they change the one they were sent.
+let ownDraft=null, designNote='', untouchedDesign=false;
+const KEPT='petal:own-draft', alike=(a,b)=>!!a&&!!b&&encodeBuilder({...a,said:'',changes:[]})===encodeBuilder({...b,said:'',changes:[]});
+if(params.has('design')) {
+  const packet=location.hash;window.history.replaceState(null,'',location.pathname);
+  try {
+    const sent=await decodeGift(packet), design=normalizeBuilder({...sent,said:'a bouquet you were sent'});
+    if(exportDraft?.flowers.length&&!alike(exportDraft,design)) {
+      ownDraft=exportDraft;untouchedDesign=true;
+      try{sessionStorage.setItem(KEPT,encodeBuilder(ownDraft));}catch{/* Undo still works until the page is left. */}
+    }
+    exportDraft=design;draftError='';designNote=`Here’s the bouquet you were sent.${ownDraft?' Undo brings back your own.':' Change anything you like.'}`;
+  } catch { designNote='That bouquet link is incomplete, so it couldn’t be opened. Ask for the full link.'; }
+} else try {
+  const kept=sessionStorage.getItem(KEPT);if(kept)ownDraft=decodeBuilder(kept);
+  if(!exportDraft||alike(ownDraft,exportDraft)){ownDraft=null;sessionStorage.removeItem(KEPT);}
+} catch { /* Nothing was kept. */ }
 const loose = true;
 let presentation=normalizePresentation(params.get('presentation')||exportDraft?.presentation);
 // A first visit (nothing saved, no preset link) opens the 30-rose crown: a stored, pre-solved layout, so the
@@ -27,11 +47,12 @@ const firstRoses = !exportDraft && !params.has('roses');
 let rounded = exportDraft?.rounded ?? (loose && (params.has('dome') || firstRoses));
 let earlier = exportDraft?.earlier ?? new URLSearchParams(location.search).has('earlier');
 let vaseStyle = exportDraft?.vase || {};
+let filler = exportDraft?.filler || 'some';   // baby's breath: none, some or more
 // The arrangement with the chosen vase finish applied, so the preview and the printed vase row both show it.
 // The styled vase is reused while the arrangement and style are unchanged, so the 3D view doesn't rebuild it.
 const styledVases = new WeakMap();
 const arranged = f => {
-  const a = presentation==='bouquet' ? handTieArrangement(f,looseArrangement(f)) : looseArrangement(f), style = JSON.stringify(vaseStyle);
+  const base = withSprigs(looseArrangement(f), filler), a = presentation==='bouquet' ? handTieArrangement(f,base) : base, style = JSON.stringify(vaseStyle);
   let kept = styledVases.get(a);
   if (kept?.style !== style) { kept = { style, vase: styledVase(a.vase || vaseFor(f), vaseStyle) }; styledVases.set(a, kept); }
   return { ...a, vase: kept.vase };
@@ -64,7 +85,7 @@ let selected = null;
 let said = exportDraft?.said || (rosePreset ? `${roseCount} roses in three pinks, with buds and open blooms` : firstRoses ? '30 roses in three pinks' : EXAMPLE);
 let changes = exportDraft?.changes || [];
 let previousKit = new Map();
-const history = [];
+const history = ownDraft ? [{ ...ownDraft, vaseStyle: ownDraft.vase }] : [], ownState = history[0];
 let garden = null, builderGuide = null;
 const pendingPicks=new Map();
 
@@ -195,8 +216,7 @@ function select(id) {
   const f = flowers.find((x) => x.id === id);
   $('target').hidden = !f;
   $('target-name').textContent = f ? `Just this ${f.species}` : '';
-  $('say').placeholder = f ? 'Say the change' : 'Describe a bouquet or a change';
-  renderIdeas();
+  $('say').placeholder = f ? 'Say the change' : 'Try “a dozen red roses”';
   tagFlower(f);
   if (f && !matchMedia('(pointer: coarse)').matches) $('say').focus({ preventScroll: true });
 }
@@ -351,26 +371,12 @@ const replate = () => showPlate(flowers.find((x) => x.id === selected) || null);
 wideStage.addEventListener('change', replate);
 addEventListener('resize', () => { if ((stage.dataset.plate === 'true') !== wideStage.matches && selected !== null) replate(); });
 
-const IDEA_SETS = (f) => (f
-  // For a selected flower: [short label, the request it sends] (the tag already says which flower).
-  ? [['Wider petals', 'wider petals on this flower'], [`Make it ${f.color === 'peach' ? 'yellow' : 'peach'}`, `make this flower ${f.color === 'peach' ? 'yellow' : 'peach'}`], ['Make it bigger', 'make this flower bigger'], ['Remove it', 'remove this flower']]
-  : flowers.length
-    ? [`wider petals on the left ${flowers.find((x) => x.species !== 'lavender')?.species || 'flower'}`, 'add a tulip', `make the ${SPECIES[flowers[0].species].plural} peach`, 'two daisies and one tulip']
-    : ['two daisies and one tulip', EXAMPLE]);
-
-function renderIdeas() {
-  const f = flowers.find((x) => x.id === selected);
-  const box = $('ideas');
-  box.replaceChildren();
-  for (const idea of IDEA_SETS(f).slice(0, f ? 4 : 3)) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'idea';
-    const [label, request] = Array.isArray(idea) ? idea : [idea, idea];
-    b.textContent = label; if (label !== request) b.title = request;
-    b.addEventListener('click', () => { $('say').value = request; submit(); });
-    box.append(b);
-  }
+// Tap an example under "What can I type?" to send it.
+for (const idea of ['a dozen red roses', 'pastel spring bouquet', 'flowers for a birthday', 'add two tulips', 'make the roses peach', 'make it smaller']) {
+  const b = makeEl('button', 'idea', idea);
+  b.type = 'button';
+  b.addEventListener('click', () => { $('say').value = idea; submit(); });
+  $('ideas').append(b);
 }
 
 function reply(message, kind = '') {
@@ -401,9 +407,9 @@ function stageNote(text) {
 }
 
 function apply(next, message, text, fresh, mode={}) {
-  const refit = next.length !== flowers.length;
-  history.push({ flowers, said, changes, loose, rounded, earlier, presentation, vaseStyle });
-  presentation=normalizePresentation(mode.presentation??presentation);vaseStyle=mode.vase??vaseStyle;rounded=mode.rounded??rounded;earlier=mode.earlier??earlier;
+  const refit = fresh || next.length !== flowers.length;
+  history.push({ flowers, said, changes, loose, rounded, earlier, presentation, vaseStyle, filler });
+  presentation=normalizePresentation(mode.presentation??presentation);vaseStyle=mode.vase??vaseStyle;filler=mode.filler??filler;rounded=mode.rounded??rounded;earlier=mode.earlier??earlier;
   stageNote('');
   flowers = next;
   if (fresh) { said = text; changes = []; } else changes = [...changes, text];
@@ -440,7 +446,9 @@ function draw({ refit = false, flag = true } = {}) {
   url.searchParams.set('loose','');
   if(presentation==='bouquet')url.searchParams.set('presentation','bouquet');else url.searchParams.delete('presentation');
   url.searchParams.delete('roses');url.searchParams.set('resume','draft');
-  try{localStorage.setItem(DRAFT_KEY,encodeBuilder({flowers,said,changes,loose,rounded,earlier,presentation,vase:vaseStyle}));$('save-state').textContent='Saved on this device';}
+  if(history.length>1)untouchedDesign=false;
+  if(untouchedDesign)$('save-state').textContent='Your own bouquet stays saved until you change this one.';
+  else try{localStorage.setItem(DRAFT_KEY,encodeBuilder({flowers,said,changes,loose,rounded,earlier,presentation,vase:vaseStyle,filler}));$('save-state').textContent='Saved on this device';}
   catch{$('save-state').textContent='Storage unavailable · use Save bouquet';}
   window.history.replaceState(null,'',url);
   renderCards();builderGuide?.refresh();
@@ -460,10 +468,12 @@ function draw({ refit = false, flag = true } = {}) {
   if(!previewCache.has(previewKey)&&deviceStore){const saved=loadLayout(deviceStore,previewKey);if(saved)previewCache.set(previewKey,saved);}
   // A shipped layout for these flower shapes (the ready-mades, and the rose sets in the short vase) skips the settle.
   if(!previewCache.has(previewKey)&&!rounded){const shipped=storedLayout(flowers);if(shipped)previewCache.set(previewKey,shipped);}
-  if(previewCache.has(previewKey)){rememberLoose(flowers,previewCache.get(previewKey));shownLayout=rounded&&canRound(flowers)?null:previewCache.get(previewKey);return ready();}
+  // "More" baby's breath is fitted to the settled bouquet once, in the worker, and kept with its layout.
+  const solved=previewCache.get(previewKey),more=filler==='more'&&flowers.length>0;
+  if(solved&&(!more||solved.more)){rememberLoose(flowers,previewCache.get(previewKey));shownLayout=rounded&&canRound(flowers)?null:previewCache.get(previewKey);return ready();}
   $('download').disabled = true;
   $('clash').textContent=loose?'Settling the loose stems…':'Arranging the stems…';
-  stage.setAttribute('aria-busy','true');bloom(0, 'seed');
+  stage.setAttribute('aria-busy','true');bloom(solved?.9:0, solved?'fill':'seed');
   const failed=message=>{if(version!==drawVersion)return;for(const ticket of pendingPicks.values())ticket?.cancel();pendingPicks.clear();clearTimeout(settleTimer);settlingWorker?.terminate();settlingWorker=null;bloom(null);stage.setAttribute('aria-busy','false');$('clash').textContent=message;reply(message,'no');$('retry-preview').hidden=false;};
   settleTimer=setTimeout(()=>failed('This arrangement is taking too long. Try fewer flowers or retry the preview.'),flowers.length>20?120000:60000);
   try{settlingWorker=idleWorker||new Worker(new URL('./settle-worker.js',import.meta.url),{type:'module'});idleWorker=null;}
@@ -479,7 +489,7 @@ function draw({ refit = false, flag = true } = {}) {
     rememberLoose(flowers,data.result);shownLayout=rounded&&canRound(flowers)?null:data.result;ready();
   };
   settlingWorker.onerror=()=>failed('The preview could not load. Retry it or choose a smaller bouquet.');
-  settlingWorker.postMessage({ flowers, rounded, previous: rounded && canRound(flowers) ? null : shownLayout });
+  settlingWorker.postMessage({ flowers, rounded, previous: rounded && canRound(flowers) ? null : shownLayout, layout: solved, more });
 }
 
 $('earlier-crown').addEventListener('click',()=>{
@@ -496,40 +506,49 @@ for(const [id,count] of [['pink-roses',12],['full-roses',18],['wide-roses',24],[
 // stand in until then). Bump THUMBS when flowers are drawn differently.
 const THUMBS = 'petal:ready-thumbs:v6';   // v6: fuller 30-rose crown and garden mix
 const thumbs = (() => { try { return JSON.parse(deviceStore?.getItem(THUMBS)) || {}; } catch { return {}; } })();
-const showThumb = (b, url) => { const img = document.createElement('img'); img.alt = ''; img.src = url; b.querySelector('.ready-thumb').replaceChildren(img); };
+const showThumb = (id, url) => document.querySelectorAll(`[data-id="${id}"] .ready-thumb`).forEach((slot) => { const img = document.createElement('img'); img.alt = ''; img.src = url; slot.replaceChildren(img); });
 function renderThumbs() {
   const b = [...$('ready-made').children].find((x) => thumbs[x.dataset.id]?.shape !== x.dataset.shape && !x.dataset.tried);
   if (!b || !garden) return;
   b.dataset.tried = 'true';
   const { flowers: sample, layout: solved } = readyMade(b.dataset.id);
   if (solved) {
-    thumbs[b.dataset.id] = { shape: b.dataset.shape, url: garden.previewBouquet(sample, solved) }; showThumb(b, thumbs[b.dataset.id].url);
+    thumbs[b.dataset.id] = { shape: b.dataset.shape, url: garden.previewBouquet(sample, solved) }; showThumb(b.dataset.id, thumbs[b.dataset.id].url);
     try { deviceStore?.setItem(THUMBS, JSON.stringify(thumbs)); } catch { /* storage full or blocked: render again next visit */ }
   }
   (window.requestIdleCallback || ((f) => setTimeout(f, 200)))(renderThumbs);
 }
-for (const pick of READY_MADE) {
-  const b = document.createElement('button'), thumb = document.createElement('span'), dots = document.createElement('span'), sample = pick.make();
-  b.type = 'button'; b.dataset.id = pick.id; b.dataset.shape = shapeOf(sample); b.dataset.rounded = String(!!pick.rounded);
-  thumb.className = 'ready-thumb'; dots.className = 'ready-dots'; thumb.append(dots);
-  for (const c of [...new Set(sample.map((f) => f.color))].slice(0, 4)) { const d = document.createElement('span'); d.style.background = COLORS[c]; dots.append(d); }
-  const name = document.createElement('strong'), note = document.createElement('small');
-  name.textContent = pick.name; note.textContent = pick.note; b.append(thumb, name, note);
-  if (thumbs[pick.id]?.shape === b.dataset.shape) showThumb(b, thumbs[pick.id].url);
-  b.addEventListener('click', () => {
-    const { flowers: next, layout: solved } = readyMade(pick.id);
-    selected = null;
-    const key = layoutKey(next, !!pick.rounded);
-    if (solved) previewCache.set(key, solved);
-    // Mixed ones also go in the device cache, so a reload reopens them without settling (crowns pose in ms).
-    if (solved && !pick.rounded && deviceStore) saveLayout(deviceStore, key, solved);
-    apply(next, `${pick.name}: ${pick.note.toLowerCase()}.`, `${pick.name} (${pick.note.toLowerCase()})`, true, { rounded: !!pick.rounded, earlier: false, presentation: 'vase', vase: {} });
-    $('ready-tools').open = false;
-    // Its layout was cached above, so the bouquet is already drawn: build it piece by piece (skipped for reduced motion).
-    garden?.replayAssembly();
-  });
-  $('ready-made').append(b);
+function openReadyMade(pick) {
+  const { flowers: next, layout: solved } = readyMade(pick.id);
+  selected = null;
+  const key = layoutKey(next, !!pick.rounded);
+  if (solved) previewCache.set(key, solved);
+  // Mixed ones also go in the device cache, so a reload reopens them without settling (crowns pose in ms).
+  if (solved && !pick.rounded && deviceStore) saveLayout(deviceStore, key, solved);
+  apply(next, `${pick.name}: ${pick.note.toLowerCase()}, about ${pick.pieces} printed pieces.`, `${pick.name} (${pick.note.toLowerCase()})`, true, { rounded: !!pick.rounded, earlier: false, presentation: 'vase', vase: {}, filler: 'some' });
+  $('ready-tools').open = false;
+  // Its layout was cached above, so the bouquet is already drawn: build it piece by piece (skipped for reduced motion).
+  garden?.replayAssembly();
 }
+function readyButton(pick, box, open, ...text) {
+  const b = makeEl('button'), thumb = makeEl('span', 'ready-thumb'), dots = makeEl('span', 'ready-dots'), sample = pick.make();
+  b.type = 'button'; b.dataset.id = pick.id; b.dataset.shape = shapeOf(sample); b.dataset.rounded = String(!!pick.rounded);
+  for (const c of [...new Set(sample.map((f) => f.color))].slice(0, 4)) { const d = makeEl('span'); d.style.background = COLORS[c]; dots.append(d); }
+  thumb.append(dots); b.append(thumb, ...text); b.addEventListener('click', open); box.append(b);
+  return b;
+}
+for (const pick of READY_MADE) readyButton(pick, $('ready-made'), () => openReadyMade(pick), makeEl('strong', '', pick.name), makeEl('small', '', pick.note), makeEl('small', '', `about ${pick.pieces} pieces`));
+// The occasion picked or typed is remembered, so the card page can offer fitting messages.
+function chooseOccasion(id) {
+  try { if (id) deviceStore?.setItem('petal:occasion', id); else deviceStore?.removeItem('petal:occasion'); } catch { /* storage blocked: the card page offers no ideas */ }
+  for (const b of $('occasions').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.occasion === id));
+}
+for (const { id, name, pick } of OCCASIONS) {
+  const ready = READY_MADE.find((r) => r.id === pick);
+  readyButton(ready, $('occasions'), () => { openReadyMade(ready); chooseOccasion(id); }, makeEl('span', '', name)).dataset.occasion = id;
+}
+if (exportDraft) chooseOccasion(deviceStore?.getItem('petal:occasion'));
+for (const [id, { url, shape }] of Object.entries(thumbs)) if ($('ready-made').querySelector(`[data-id="${id}"]`)?.dataset.shape === shape) showThumb(id, url);
 
 let busy = false;
 function submit() {
@@ -544,9 +563,15 @@ function submit() {
     const result = readRequest(text, flowers, selected);
     busy = false;
     $('send').disabled = false;
-    $('send').textContent = 'Change it';
+    $('send').textContent = 'Make it';
     if (result.ok) {
-      apply(result.flowers, result.message, text, result.fresh);
+      if (result.occasion) chooseOccasion(result.occasion);
+      if (result.pick) openReadyMade(READY_MADE.find((r) => r.id === result.pick));
+      else if (result.fresh) {
+        // A new bouquet starts in the short vase; a plain rose set of 12, 18, 24 or 30 as its solved crown.
+        const next = supportsCrown(result.flowers) && !result.sized ? crownFlowers(result.flowers) : result.flowers;
+        apply(next, result.message, text, true, { rounded: canRound(next), earlier: false });
+      } else apply(result.flowers, result.message, text, false);
       input.value = '';
     } else {
       reply(result.message, 'no');
@@ -611,9 +636,10 @@ $('undo').addEventListener('click', () => {
   stageNote('');
   const last = history.pop();
   if (!last) return;
+  if (last === ownState) { untouchedDesign = false; try { sessionStorage.removeItem(KEPT); } catch { /* It was never kept. */ } }
   flowers = last.flowers;
   said = last.said;
-  changes = last.changes;presentation=normalizePresentation(last.presentation);vaseStyle=last.vaseStyle||{};rounded=last.rounded;earlier=last.earlier;
+  changes = last.changes;presentation=normalizePresentation(last.presentation);vaseStyle=last.vaseStyle||{};filler=last.filler||'some';rounded=last.rounded;earlier=last.earlier;
   if (!flowers.some((f) => f.id === selected)) selected = null;
   $('undo').disabled = history.length === 0;
   draw({ refit: true });
@@ -621,7 +647,7 @@ $('undo').addEventListener('click', () => {
 });
 $('retry-preview').addEventListener('click',()=>{$('reply').hidden=true;draw({refit:true,flag:false});});
 $('save-bouquet').addEventListener('click',()=>{
-  const url=URL.createObjectURL(new Blob([encodeBuilder({flowers,said,changes,loose,rounded,earlier,presentation,vase:vaseStyle})],{type:'application/json'}));
+  const url=URL.createObjectURL(new Blob([encodeBuilder({flowers,said,changes,loose,rounded,earlier,presentation,vase:vaseStyle,filler})],{type:'application/json'}));
   const a=document.createElement('a');a.href=url;a.download='petal-bouquet.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 });
 $('open-bouquet').addEventListener('click',()=>$('bouquet-file').click());
@@ -649,15 +675,16 @@ $('bouquet-file').addEventListener('change',async e=>{
     const data=decodeBuilder(await file.text());apply(data.flowers,'Bouquet opened.',data.said,true,data);changes=data.changes;draw({flag:false});$('bouquet-tools').open=false;
   }catch(error){reply(error.name==='NotReadableError'?'The file could not be read. Select it again from a folder this browser can access.':error.message,'no');}finally{e.target.value='';}
 });
-$('start-over').addEventListener('click',()=>{apply(start(),'Started a new mixed bouquet.',EXAMPLE,true,{presentation:'vase',rounded:false,earlier:false});$('bouquet-tools').open=false;});
+$('start-over').addEventListener('click',()=>{chooseOccasion(null);apply(start(),'Started a new mixed bouquet.',EXAMPLE,true,{presentation:'vase',rounded:false,earlier:false,filler:'some'});$('bouquet-tools').open=false;});
 // Export uses the same checked kit, with a return draft to preserve custom edits.
 $('download').addEventListener('click', () => {
   try {
     const returnUrl = new URL(location.href); returnUrl.searchParams.set('resume', 'export');
-    sessionStorage.setItem('petal:builder', JSON.stringify({ flowers, said, changes, loose, rounded, earlier, presentation, vase: vaseStyle }));
+    sessionStorage.setItem('petal:builder', JSON.stringify({ flowers, said, changes, loose, rounded, earlier, presentation, vase: vaseStyle, filler }));
     const bundle = { order: { request: [said, ...changes].join(', then '), mode: 'loose', rows: kit(flowers).rows, builds: builds(flowers), collisions: collisions(flowers) }, flowerCount: flowers.length, returnUrl: returnUrl.pathname + returnUrl.search };
     const placed=arranged(flowers);
     bundle.poses={at:[...placed.at],fillers:placed.fillers||[],vase:placed.vase,handTied:placed.handTied};
+    bundle.size=bouquetSize(flowers,placed);
     try { bundle.preview = garden?.snapshot(); } catch { /* Export still works if a snapshot is unavailable. */ }
     try { sessionStorage.setItem('petal:export', JSON.stringify(bundle)); }
     catch { delete bundle.preview; sessionStorage.setItem('petal:export', JSON.stringify(bundle)); }
@@ -697,7 +724,7 @@ for (let i = 0; i < 24; i++) {
 }
 $('burst-shape').setAttribute('d', `M${burst.join('L')}Z`);
 
-builderGuide=createBuilderGuide({snapshot:()=>({flowers,loose,rounded,earlier,presentation,vaseStyle,baseVase:designedVase()}),restored:!!exportDraft,onPick:(added,button)=>added.forEach(f=>pendingPicks.set(f.id,garden?.pickFlower(f,button)||null)),commit:(next,caption,mode)=>{selected=null;apply(next,caption,caption,false,mode);}});
+builderGuide=createBuilderGuide({snapshot:()=>({flowers,loose,rounded,earlier,presentation,vaseStyle,filler,baseVase:designedVase(),get fitted(){if(!layoutReady||!flowers.length)return null;const a=arranged(flowers);return {sprigs:a.fillers.filter(p=>p.kind==='sprig').length,extra:a.fillers.length-looseArrangement(flowers).fillers.length,size:bouquetSize(flowers,a)};}}),restored:!!exportDraft,onPick:(added,button)=>added.forEach(f=>pendingPicks.set(f.id,garden?.pickFlower(f,button)||null)),commit:(next,caption,mode)=>{selected=null;apply(next,caption,caption,false,mode);}});
 // Drag a bunch from its bucket onto the stage to add one, as a click on the bucket does. Mouse and pen only:
 // on touch the buckets scroll the sheet, and a tap still adds.
 {
@@ -733,9 +760,10 @@ builderGuide=createBuilderGuide({snapshot:()=>({flowers,loose,rounded,earlier,pr
   };
   document.addEventListener('pointerup', drop); document.addEventListener('pointercancel', drop);
 }
-renderIdeas();
 draw({ flag: false });
 if(draftError)reply(draftError,'no');
+if(designNote)reply(designNote,designNote.startsWith('That')?'no':'');
+$('undo').disabled=!history.length;
 
 import('./garden.js').then(({ createGarden, createPlate }) => {
   makePlate = createPlate;

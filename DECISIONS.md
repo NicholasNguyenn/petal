@@ -568,3 +568,18 @@ Two one-piece sprays came first: all white (it read as matchsticks), then green 
 - **Printing:** both stand upright without supports, and no floating islands at 0.2 mm. The branch's layers reach at most 0.2 mm past the last, the puff's 0.6 mm. **Not test printed:** the small joint's grip is the thing to check.
 - **Same everywhere:** builder, print kit, assembly guide and gift (`SPRIG`, `SPRIG_FORKS`, `SPRIG_TIPS`, `PUFF_BALLS` in `app/model.js`; `sprig_branch()` and `sprig_puff()` in `scad/parts.scad`).
 - **Saved bouquets:** only touching sprigs moved; no flower did. The 12-rose crown now holds one sprig, not two: the second no longer fits above the rim.
+
+## 2027-01-01: Start from the person, and finish with something they can receive
+
+A review of Petal against its purpose (someone gives flowers, someone else ends up with something beautiful) found ten gaps. What was decided for each:
+
+- **Cards are sent as a video.** Gift links only open on this computer and chat apps block HTML files, so the main way to send a card is a 1080 x 1920 video of the unwrapping (`gift-video.js`). It is drawn frame by frame with WebCodecs and written by our own small MP4 writer (`mp4.js`), because recording the live page lost 2 to 4 seconds. MediaRecorder stays as a 720 x 1280 fallback. The gift file is for email.
+- **Occasions come first.** Step 1 offers six occasions (`occasions.js`). Each opens a ready-made bouquet and gives the card page three message ideas.
+- **Typed requests** read counts, several colors, moods, sizes, occasions and people with built-in rules, still without AI. With no flower selected, "make it smaller" removes a third of the flowers; "smaller blooms" resizes them.
+- **Print cost is estimated** from the measured parts: a 1 mm skin with 15% infill, a single-wall vase, and 8 to 20 g an hour. Slicing 14 parts in Bambu Studio agreed within about 10% on weight. The price per kg is the person's own.
+- **No printer** is a choice on the printer step. It plans for a 220 mm bed, adds the fit test and writes a one-page brief for whoever prints it.
+- **Small first prints:** Single rose (about 7 pieces) and Bud vase (about 15). The single rose is posed by hand, because the solver cuts a lone stem down to the vase lip.
+- **Real size** counts baby's breath as blooms.
+- **Baby's breath** is None, Some or More. More never moves a flower and keeps only sprigs with no predicted contact, so a full bouquet may have no room. The gift page ties its own bunch, so its sprig count can differ from the vase's.
+- **Make this bouquet** on a hosted gift opens the same flowers in the builder, without the names or the note. Undo brings back the visitor's own bouquet.
+- **A gift tag** (PDF, 130 x 72 mm) carries the card's words with a printed bouquet.

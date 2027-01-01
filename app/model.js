@@ -1,5 +1,6 @@
 // Bouquet state, the scripted request reader, printable designs and kit counting. No DOM, so it can be tested alone.
 import { gardenRose, gardenCapsules, meshDims } from './garden-shape.js';
+import { OCCASIONS } from './occasions.js';
 import { add, sub, mul, capsule, ball as orb, body, overlap, closestPoints } from './geometry.js';
 // ponytail: a small phrase reader stands in for the AI until model access exists; replace readRequest.
 
@@ -22,6 +23,9 @@ export const SPECIES = {
 
 export const LIMITS = { flowers: 40, minMm: 40, maxMm: 110, minWidth: 0.75, maxWidth: 1.5 };
 export const EXAMPLE = 'three roses, four daisies, two tulips, one dahlia and three lavender';
+// Flowers that look right in any color, for requests that name only colors. Quiet white has this mix too, so it opens
+// with a stored layout (ready-made.js).
+export const MIX = 'five roses, four ranunculus and three tulips';
 
 const WORDS = { a: 1, an: 1, zero: 0, no: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, dozen: 12 };
 const NUMBER = `\\d+|${Object.keys(WORDS).join('|')}`;
@@ -857,8 +861,8 @@ function pick(text, flowers, selectedId) {
     const f = flowers.find((x) => x.id === selectedId);
     return f ? [f] : fail('Select a flower first: click a bloom or a dot on its card.');
   }
-  const named = SPECIES_WORDS.find(([w]) => new RegExp(`\\b${w}\\b`).test(text));
-  const pool = named ? flowers.filter((f) => f.species === named[1]) : flowers;
+  const all = SPECIES_WORDS.filter(([w]) => words(w).test(text)), named = all[0];
+  const pool = named ? flowers.filter((f) => all.some(([, species]) => species === f.species)) : flowers;
   if (named && !pool.length) return fail(`There aren't any ${SPECIES[named[1]].plural} in the bouquet yet. Try adding one.`);
   const side = (/\bleft\b/.test(text) && 'left') || (/\bright\b/.test(text) && 'right');
   if (side) {
@@ -874,21 +878,103 @@ function pick(text, flowers, selectedId) {
   return chosen ? [chosen] : flowers;
 }
 
+// The colors, sizes, moods and occasions below are tables; readRequest turns a request into items { species (none: a
+// mix), colors, count (none: a share of the bouquet), size } and builds those.
+const ALIASES = { lilac: 'lavender', violet: 'purple', ivory: 'cream', orange: 'coral', gold: 'yellow', golden: 'yellow', scarlet: 'red', crimson: 'red', magenta: 'berry', fuchsia: 'berry' };
+const UNMADE = /^(blue|navy|teal|turquoise|green|black|gr[ae]y|brown|silver)$/;
+// A mood stands for colors, and a season for flowers too. The first that names colors wins, so "pastel spring" is pastel.
+const MOODS = [
+  { words: 'pastels?|soft|gentle|delicate|easter', colors: ['blush', 'lavender', 'cream', 'peach'] },
+  { words: 'bright|colou?rful|vibrant|cheer(?:ful|y)|happy|congrat\\w*|graduation', colors: ['yellow', 'coral', 'pink'] },
+  { words: 'elegant|classic|simple|wedding|bridal', colors: ['white', 'cream', 'blush'] },
+  { words: 'warm|sunset', colors: ['coral', 'peach', 'yellow'] },
+  { words: 'spring(?:time)?', colors: ['pink', 'yellow', 'white'], mix: 'five tulips, four daisies and three ranunculus' },
+  { words: 'summer(?:y|time)?', colors: ['yellow', 'coral', 'white'], mix: 'five daisies, four cosmos and three dahlias' },
+  { words: 'autumn|fall', colors: ['coral', 'peach', 'red'], mix: 'five ranunculus, four roses and three dahlias' },
+  { words: 'winter(?:y)?|christmas', colors: ['white', 'red', 'cream'], mix: 'seven roses and five anemones' },
+];
+// How many flowers a bouquet has when the request gives no number, and the ready-made one for just "a small bouquet".
+const BOUQUETS = { small: { words: 'small|little|tiny|mini', count: 5, pick: 'bud-vase' }, usual: { count: 12 }, big: { words: 'big|large|huge|lush|full', count: 18, pick: 'pink-crown' } };
+const words = (w) => new RegExp(`\\b(?:${w})\\b`);
+const COLLECTIVE = words('bouquet|bunch|arrangement|posy|mix|vase|something|anything');
+const SKIP = words('bouquet|bunch|arrangement|posy|mix|vase|something|anything|flowers?|blooms?|stems?|some|few|several|lots?|more|extra|the|my|our|of|in|all|i|me|mixed|assorted|nice|pretty|beautiful|lovely|fresh|colou?rs?|colou?red|shades?');
+const SHADE = [...Object.keys(COLORS), ...MOODS.map((m) => m.words)].join('|');
+const shades = (text) => text.split('/').flatMap((w) => (COLORS[w] ? w : MOODS.find((m) => words(m.words).test(w)).colors));
+const HELP = 'Try "a dozen red roses", "yellow and white flowers", "something for a birthday" or "make the roses peach".';
+const list = (names) => names.join(', ').replace(/, ([^,]*)$/, ' and $1');
+
+// One way of saying things, so the rules below need only know one: "lilac" is lavender, "half a dozen" is 6, and
+// "red, pink and white" is red/pink/white.
+const tidy = (raw) => raw.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\u2018\u2019]/g, "'").replace(/([a-z])-(?=[a-z])/g, '$1 ').trim().replace(/[.!?]+$/, '')
+  .replace(/^(?:(?:hi|hello|please|can you|could you|(?:can|could) (?:i|we) have|(?:i|we)(?:'d| would) (?:like|love)|(?:i|we) (?:want|need)|(?:make|give|show|build) me|create|build)[\s,]+)+/, '')
+  .replace(/^make (?=something\b|(?:a|an|some)\b.*\b(?:bouquet|bunch|arrangement)\b)/, '').replace(/[\s,]+please$/, '')
+  .replace(new RegExp(words(Object.keys(ALIASES).join('|')), 'g'), (w) => ALIASES[w])
+  .replace(/\b(?:half a|a half|half) dozen\b/g, '6').replace(new RegExp(`\\b(${NUMBER}) dozen\\b`, 'g'), (_, n) => 12 * numberOf(n))
+  .replace(/\ba (?:couple|pair)(?: of)?\b/g, '2').replace(/\ba single\b/g, '1')
+  .replace(new RegExp(`\\b(${Object.keys(COLORS).join('|')})(?:\\s*,\\s*and|\\s*[,&]|\\s+and|\\s+or)\\s+(?=(?:${Object.keys(COLORS).join('|')})\\b)`, 'g'), '$1/');
+const numberOf = (w) => (/\d/.test(w) ? parseInt(w, 10) : WORDS[w]);
+
+// The occasion a request names, else the one that suits who it is for: whichever it says first.
+const occasionIn = (text) => ['words', 'who'].map((key) => OCCASIONS.filter((o) => o[key] && words(o[key]).test(text))
+  .sort((a, b) => text.search(words(a[key])) - text.search(words(b[key])))[0]).find(Boolean);
+
 function readItems(text) {
   const items = [];
-  for (const raw of text.split(/,|\band\b|&|\+/)) {
+  for (const raw of text.split(/[,;:&+]|\b(?:and|with|plus)\b/)) {
     const chunk = raw.trim();
     if (!chunk) continue;
-    const m = chunk.match(new RegExp(`^(${NUMBER})\\s+(?:([a-z]+)\\s+)?([a-z]+)$`));
-    if (!m) return /^-\s*\d/.test(chunk) ? fail('A flower count has to be 1 or more.') : null;
-    const count = /\d/.test(m[1]) ? parseInt(m[1], 10) : WORDS[m[1]];
-    const species = speciesOf(m[3]);
-    if (!species) return fail(`Petal doesn't have a design for ${m[3]} yet. It can make roses, dahlias, tulips, daisies, ranunculus, anemones, cosmos and lavender.`);
-    if (m[2] && !COLORS[m[2]]) return fail(`"${m[2]}" isn't an available color. Try ${Object.keys(COLORS).slice(0, 5).join(', ')} or another from the list.`);
-    if (count < 1) return fail(`A bouquet can't have zero ${SPECIES[species].plural}. Use a count of 1 or more.`);
-    items.push({ species, color: m[2], count });
+    if (/^-\s*\d/.test(chunk)) return fail('A flower count has to be 1 or more.');
+    const said = chunk.split(/\s+/), numbers = [], unknown = [], item = { colors: [] };
+    for (const [i, w] of said.entries()) {
+      const size = Object.keys(BOUQUETS).find((k) => BOUQUETS[k].words && words(BOUQUETS[k].words).test(w));
+      if (new RegExp(`^(?:${NUMBER})$`).test(w)) numbers.push(w);
+      else if (w.includes('/') || (COLORS[w] && !(speciesOf(w) && i === said.length - 1))) item.colors.push(...w.split('/'));
+      else if (speciesOf(w)) { item.species = speciesOf(w); item.plural = w !== item.species; }
+      else if (size) item.size = size;
+      else if (!SKIP.test(w)) unknown.push(w);
+    }
+    const bunch = COLLECTIVE.test(chunk), number = numbers.find((w) => !/^(a|an)$/.test(w) && !(bunch && w === 'one')) || (bunch || item.plural ? undefined : numbers[0]);
+    if (number) item.count = numberOf(number);
+    const last = said.at(-1), known = numbers.length || item.colors.length, shade = unknown.find((w) => UNMADE.test(w)) || (item.species && unknown.at(-1) === said.at(-2) && unknown.at(-1));
+    if (shade) return fail(`"${shade}" isn't an available color. Try ${Object.keys(COLORS).slice(0, 5).join(', ')} or another from the list.`);
+    if (unknown.length && !item.species && known && last === unknown.at(-1)) return fail(`Petal doesn't have a design for ${last} yet. It can make roses, dahlias, tulips, daisies, ranunculus, anemones, cosmos and lavender.`);
+    if (unknown.length) return fail(`Petal didn't understand "${unknown.join(' ')}". ${HELP}`);
+    if (item.count < 1) return fail(`A bouquet can't have zero ${item.species ? SPECIES[item.species].plural : 'flowers'}. Use a count of 1 or more.`);
+    // "A small bunch of roses" is a small bouquet; "small roses" are small blooms.
+    if (item.size && (bunch || !item.species)) { items.bouquet = item.size; delete item.size; }
+    if (item.species || item.colors.length || item.count) items.push(item);
   }
-  return items.length ? items : null;
+  return items;
+}
+
+// The flowers for the items. Ones without a number share what is left of a usual bouquet; colors take turns.
+function flowersFor(items, { total, least, colors = [], mix = MIX, held = [] }) {
+  const open = items.filter((i) => !i.count), left = total - items.reduce((n, i) => n + (i.count || 0), 0);
+  open.forEach((item, k) => { item.count = Math.max(least, Math.floor((left + open.length - 1 - k) / open.length)); });
+  return items.flatMap(({ species, colors: own, count, size }) => {
+    const tint = own.length ? own : colors, kinds = species ? [species] : readItems(mix).flatMap((i) => Array(i.count).fill(i.species)), seen = {};
+    return Array.from({ length: count }, (_, k) => {
+      const kind = kinds[Math.floor((k + 0.5) * kinds.length / count)];
+      seen[kind] ??= held.filter((f) => f.species === kind).length;
+      const f = flower(kind, tint[k % tint.length], seen[kind]++);
+      return size && f.mm ? { ...f, mm: clampMm(f.mm + (size === 'small' ? -10 : 10)) } : f;
+    });
+  });
+}
+const clampMm = (mm) => Math.min(LIMITS.maxMm, Math.max(LIMITS.minMm, mm));
+
+// "Make it smaller": a third fewer flowers, taken from the kind there is most of, so the mix stays. Bigger adds a
+// third, spread over the kinds and colors already there.
+function resizeBouquet(flowers, grow) {
+  const n = flowers.length, step = Math.min(Math.max(1, Math.round(n / 3)), grow ? LIMITS.flowers - n : n - 1);
+  if (step < 1) return fail(grow ? `This bouquet already has ${n ? `${n} flowers, the most Petal arranges` : 'no flowers to add to. Try "a dozen red roses"'}.` : 'This is as small as a bouquet gets. To change the blooms, say "smaller blooms".');
+  let next = [...flowers];
+  const tally = (key) => next.filter((f) => f.species === key).length;
+  for (let k = 0; k < step; k++) {
+    if (grow) { const like = flowers[Math.floor((k + 0.5) * n / step)]; next.push(flower(like.species, like.color, tally(like.species))); }
+    else { const most = next.reduce((a, b) => (tally(b.species) > tally(a.species) ? b : a)).species, at = next.findLastIndex((f) => f.species === most); next = next.filter((_, i) => i !== at); }
+  }
+  return { ok: true, flowers: next, message: `${grow ? 'Added' : 'Took out'} ${step} ${step === 1 ? 'flower' : 'flowers'}, so there ${next.length === 1 ? 'is' : 'are'} ${next.length} now. For the blooms themselves, say "${grow ? 'bigger' : 'smaller'} blooms".` };
 }
 
 function withLimit(flowers, message, fresh) {
@@ -898,11 +984,13 @@ function withLimit(flowers, message, fresh) {
 
 const describe = (items) => items.map((i) => `${i.count} ${label(i.species, i.count)}`).join(', ');
 
-// Returns { ok: true, flowers, message } or { ok: false, message }. Never mutates its input.
+// Returns { ok: true, flowers, message }, { ok: true, pick, message } for a ready-made bouquet to open (ready-made.js reads
+// this file, so its id comes back instead), or { ok: false, message }. `occasion` is set when the request names one.
+// Never mutates its input.
 export function readRequest(raw, flowers, selectedId = null) {
   // Restored export drafts can contain IDs allocated in an earlier page load.
   nextId = Math.max(nextId, 1 + Math.max(0, ...flowers.map(f => f.id)));
-  const text = raw.toLowerCase().trim().replace(/[.!?]+$/, '').replace(/^(please\s+|can you\s+|i want\s+|make me\s+|give me\s+)+/, '');
+  const text = tidy(raw);
   if (!text) return fail('Type what you\'d like, such as "two daisies and one tulip".');
   if (/^(start over|clear|reset|empty( the)? (bucket|bouquet))$/.test(text)) return { ok: true, fresh: true, flowers: [], message: 'Emptied the bucket.' };
   const copy = flowers.map((f) => ({ ...f }));
@@ -926,18 +1014,23 @@ export function readRequest(raw, flowers, selectedId = null) {
   }
 
   const mm = text.match(/(-?\d+)\s*(mm|millimet)/);
+  // With no flower, side or blooms named, size means the whole bouquet.
+  const resize = text.match(/\b(bigger|larger|fuller|more flowers|smaller|fewer flowers|less flowers)\b|^make (?:it|the bouquet) (big|large|small)$/);
+  if (resize && !mm && !SPECIES_WORDS.some(([w]) => words(w).test(text)) && !/\b(left|right|selected|blooms?|heads?|(?<!more |fewer |less )flowers?)\b/.test(text) && (selectedId === null || /\b(bouquet|arrangement|bunch|more|fewer|less)\b/.test(text)))
+    return resizeBouquet(copy, !/small|fewer|less/.test(resize[0]));
   const sized = /\b(bigger|larger|smaller)\b/.test(text);
   if (mm || sized) {
     const got = pick(text, flowers, selectedId);
     if (got.ok === false) return got;
     const targets = got.filter((f) => f.species !== 'lavender');
     if (!targets.length) return fail('Lavender has no bloom size to change. Pick a different flower.');
-    for (const f of targets) {
-      const next = mm ? parseInt(mm[1], 10) : f.mm + (/smaller/.test(text) ? -10 : 10);
+    const step = (f) => f.mm + (/smaller/.test(text) ? -10 : 10), room = targets.filter((f) => clampMm(step(f)) === step(f));
+    for (const f of !mm && room.length ? room : targets) {
+      const next = mm ? parseInt(mm[1], 10) : step(f);
       if (next < LIMITS.minMm || next > LIMITS.maxMm) return fail(`${next} mm is outside the ${LIMITS.minMm} to ${LIMITS.maxMm} mm range for a bloom. Try a size in that range.`);
       find(f).mm = next;
     }
-    return { ok: true, flowers: copy, message: `Resized ${targets.length === 1 ? `one ${targets[0].species}` : `${targets.length} flowers`}.` };
+    return { ok: true, flowers: copy, message: `Resized ${targets.length === 1 ? `one ${targets[0].species}` : `${mm ? targets.length : room.length} flowers`}.` };
   }
 
   const removing = text.match(/^(remove|take out|take away|without|no)\s+(.+)$/);
@@ -949,24 +1042,40 @@ export function readRequest(raw, flowers, selectedId = null) {
     return { ok: true, flowers: copy.filter((f) => !gone.has(f.id)), message: `Removed ${gone.size} ${gone.size === 1 ? 'flower' : 'flowers'}.` };
   }
 
-  const recolor = text.match(/^(?:make|turn|change|color)\s+(.+?)\s+(?:to\s+|into\s+)?([a-z]+)$/);
+  const recolor = text.match(new RegExp(`^(?:make|turn|change|color)\\s+(.+?)\\s+(?:to\\s+|into\\s+|more\\s+)?((?:${SHADE})(?:/(?:${SHADE}))*)$`));
+  const unmade = !recolor && text.match(/^(?:make|turn|change|color)\s+(?:.+?)\s+(?:to\s+|into\s+)?([a-z]+)$/);
+  if (unmade) return fail(`"${unmade[1]}" isn't an available color. Choose from ${Object.keys(COLORS).join(', ')}.`);
   if (recolor) {
-    if (!COLORS[recolor[2]]) return fail(`"${recolor[2]}" isn't an available color. Choose from ${Object.keys(COLORS).join(', ')}.`);
+    const colors = shades(recolor[2]);
     const got = pick(recolor[1], flowers, selectedId);
     if (got.ok === false) return got;
-    got.forEach((f) => { find(f).color = recolor[2]; });
-    return { ok: true, flowers: copy, message: `Changed ${got.length === 1 ? `one ${got[0].species}` : `${got.length} flowers`} to ${recolor[2]}.` };
+    got.forEach((f, i) => { find(f).color = colors[i % colors.length]; });
+    return { ok: true, flowers: copy, message: `Changed ${got.length === 1 ? `one ${got[0].species}` : `${got.length} flowers`} to ${list(colors)}.` };
   }
 
-  const adding = text.match(/^(?:add|plus|also)\s+(.+)$/);
-  const items = readItems(adding ? adding[1] : text);
-  if (items && items.ok === false) return items;
-  if (items) {
-    const fresh = items.flatMap((i) => Array.from({ length: Math.min(i.count, LIMITS.flowers + 1) }, (_, k) => flower(i.species, i.color, k + (adding ? copy.filter((f) => f.species === i.species).length : 0))));
-    if (items.some((i) => i.count > LIMITS.flowers)) return fail(`That's too many, and this demo can arrange up to ${LIMITS.flowers} flowers. Try fewer.`);
-    return withLimit(adding ? [...copy, ...fresh] : fresh, `${adding ? 'Added' : 'Arranged'} ${describe(items)}.`, !adding);
+  // A new bouquet, or flowers added to this one. Occasion and mood words are read first and taken out, then who it is
+  // for, and what is left has to be flowers, colors and numbers.
+  if (/\b(no|not|without|except|don't)\b/.test(text)) return fail(`Petal didn't understand that. ${HELP}`);
+  const adding = text.match(/^(?:add|plus|also|more)\s+(.+)$/), occasion = occasionIn(text);
+  const without = (t, list) => list.reduce((u, w) => (w ? u.replace(new RegExp(words(w), 'g'), ' ') : u), t);
+  const rest = without(adding ? adding[1] : text, OCCASIONS.flatMap((o) => [o.words, o.who])), moods = MOODS.filter((m) => words(m.words).test(rest));
+  const plain = without(rest, moods.map((m) => m.words)).replace(/'s\b/g, ' ').replace(/'/g, '')
+    .replace(/\b(?:for|to|because|from|on)\b([^,;:]*)/g, (_, tail) => (SPECIES_WORDS.some(([w]) => words(w).test(tail)) ? tail : ' ')).trim();
+  // "Roses and tulips in white": a color at the end is for all of them.
+  const all = plain.match(new RegExp(`^(.+) in ((?:${Object.keys(COLORS).join('|')})(?:/[a-z/]+)?)$`));
+  const items = readItems(all ? all[1] : plain);
+  if (items.ok === false) return items;
+  const size = BOUQUETS[items.bouquet || 'usual'], note = occasion && { occasion: occasion.id };
+  if (!items.length && !adding && !moods.length && !all) {
+    const ready = size.pick || occasion?.pick;
+    return ready ? { ok: true, fresh: true, pick: ready, ...note } : fail(`Petal needs a little more to go on. ${HELP}`);
   }
-  return fail('This demo didn\'t understand that. Try "add a tulip", "wider petals on the left daisy", or "make the roses peach".');
+  if (!items.length) items.push({ colors: [] });
+  if (items.some((i) => i.count > LIMITS.flowers)) return fail(`That's too many, and this demo can arrange up to ${LIMITS.flowers} flowers. Try fewer.`);
+  const fresh = flowersFor(items, { total: adding ? 3 : size.count, least: adding || size === BOUQUETS.small ? 1 : 3, colors: all ? all[2].split('/') : moods[0]?.colors, mix: moods.find((m) => m.mix)?.mix, held: adding ? copy : [] });
+  const tally = [...new Set(fresh.map((f) => f.species))].map((species) => ({ species, count: fresh.filter((f) => f.species === species).length }));
+  const tint = items.length === 1 && !items[0].species || moods.length ? ` in ${list([...new Set(fresh.map((f) => f.color))])}` : '';
+  return { ...(items.some((i) => i.size) && { sized: true }), ...withLimit(adding ? [...copy, ...fresh] : fresh, `${adding ? 'Added' : 'Arranged'} ${describe(tally)}${tint}.`, !adding), ...note };
 }
 
 // ---- printable designs ----

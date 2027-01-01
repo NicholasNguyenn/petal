@@ -13,6 +13,8 @@ export function printGate(index,s){
 export function resolveStep(names,wanted,gate=()=>null){
   const target=Math.max(0,names.indexOf(wanted));for(let i=1;i<=target;i++)if(gate(i))return i-1;return target;
 }
+// A tapped message idea may fill an empty message or take the place of another idea, never words someone wrote.
+export const ownWords=(message,occasions)=>Boolean(message.trim())&&!occasions.some(o=>o.messages.includes(message.trim()));
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 const read=(storage,key)=>{try{return JSON.parse(storage.getItem(key));}catch{return null;}};
 export function createExportFlow({order,onRoute,getPlan,isBusy,saveCard}){
@@ -29,6 +31,7 @@ export function createExportFlow({order,onRoute,getPlan,isBusy,saveCard}){
   const section=(id,title,nodes=[])=>{const s=el('section',undefined,'flow-step');s.dataset.flowStep=id;const h=el('h2',title);h.tabIndex=-1;s.append(h,...nodes);return s;};
   const label=id=>$(id).closest('label');
   const printer=$('printer-heading').closest('section'),colors=$('colors-heading').closest('section'),calibration=$('fit-heading').closest('section');
+  const noPrinter=()=>$('printer').value==='none',fitExtras=[...calibration.querySelectorAll('p.note:not(#calibration-status)'),label('test-filament'),label('joint-tested'),$('vase-calibration')],hasVase=!$('vase-calibration').hidden;
   printer.dataset.flowStep='printer';colors.dataset.flowStep='colors';calibration.dataset.flowStep='files';
   for(const s of [printer,colors,calibration]){s.classList.add('flow-step');s.querySelector('h2').tabIndex=-1;}
   const colorControls=[label('color-mode'),$('slots-label'),$('color-explanation')];
@@ -37,27 +40,25 @@ export function createExportFlow({order,onRoute,getPlan,isBusy,saveCard}){
   $('printer-dimensions').append($('printer-source'));
   $('gift-message').rows=3;
   const savedSetup=el('button','Use my saved setup · review plates','text-button');savedSetup.type='button';savedSetup.id='reuse-setup';printer.append(savedSetup);
-  const review=section('plates','Your build plates',[printSheet.querySelector('.facts'),$('plan-status'),$('blocked'),$('include-vase-label'),$('include-fit-label')]);
+  const review=section('plates','Your build plates',[printSheet.querySelector('.facts'),$('estimate-note'),$('plan-status'),$('blocked'),$('include-vase-label'),$('include-fit-label')]);
   const result=el('details',undefined,'fit-results'),resultSummary=el('summary','Already printed the test? Enter results');result.append(resultSummary);
   const calTitle=calibration.querySelector('h2'),calButton=$('download-calibration'),calStatus=$('calibration-status');
   for(const n of [...calibration.children])if(![calTitle,calButton,calStatus].includes(n))result.append(n);
-  calTitle.textContent='Start with a small test';
   const calIntro=el('p','Print a few small parts before the whole bouquet. You can leave and return here with your results.','note');
   const full=el('button','Continue without a fit test','text-button');full.type='button';full.id='prepare-full-kit';
   const files=el('div',undefined,'ready-files'),testBack=el('button','Back to the fit test','text-button');testBack.type='button';
   const fullState=el('p',undefined,'note');fullState.id='full-kit-fit';
   const downloadArea=printSheet.querySelector('.download-area'),kitNote=printSheet.querySelector('.kit-note');
   const serverStatus=el('div',undefined,'flow-server-status');serverStatus.append($('download-status'),$('retry-measure'));
-  files.append(testBack,fullState,kitNote,downloadArea);
+  files.append(kitNote,fullState,downloadArea,testBack);
   calibration.append(calTitle,calIntro,calButton,result,calStatus,full,files);
-  const note=section('note','Your note · optional',[label('gift-to'),label('gift-message'),label('gift-from')]);
+  const note=section('note','Your note · optional',[label('gift-to'),label('gift-message'),$('message-ideas'),label('gift-from')]);
   const wrapping=section('wrapping','Choose the paper',[form.querySelector('.wrap-options')]);
   const cardReview=section('review','Your card is ready'),cardSummary=el('p',undefined,'note');cardSummary.id='card-summary';
-  const shareOptions=el('details',undefined,'share-options');shareOptions.append(el('summary','More sharing options'),$('copy-gift-link'),$('gift-link-label'),form.querySelector('.fine'));
-  cardReview.append(cardSummary,$('preview-surprise'),$('download-gift'),shareOptions);
+  cardReview.append(cardSummary,$('ways-to-send'),form.querySelector('.fine'));
   const oldActions=form.querySelector('.sheet-actions'),giftStatus=$('gift-status');form.append(giftStatus);oldActions.remove();
   const groups={print:[printer,colors,review,calibration],digital:[note,wrapping,cardReview]},roots={print, digital:card},sheets={print:printSheet,digital:form},names={print:PRINT_STEPS,digital:CARD_STEPS};
-  const labels={print:['Printer','Colors','Plates','Files'],digital:['Note','Wrapping','Preview']};
+  const labels={print:['Printer','Colors','Plates','Files'],digital:['Note','Wrapping','Send']};
   const controls={};
   for(const r of ['print','digital']){
     const nav=el('nav',undefined,'flow-progress');nav.setAttribute('aria-label',r==='print'?'Print preparation steps':'Card steps');
@@ -79,25 +80,29 @@ export function createExportFlow({order,onRoute,getPlan,isBusy,saveCard}){
   }
   function summary(r,i){
     if(r==='digital')return i===0?($('gift-to').value.trim()?`For ${$('gift-to').value.trim()}`:[$('gift-message').value.trim(),$('gift-from').value.trim()].some(Boolean)?'Your note':'Without a note'):`${document.querySelector('input[name="gift-wrap"]:checked')?.parentElement.textContent.trim()||'Kraft'} paper`;
-    if(i===0)return $('printer').selectedOptions[0]?.textContent||'Printer';if(i===1)return `${$('color-count').textContent} colors · ${settings().automatic?'automatic':'single spool'}`;return getPlan()?`${getPlan().plates.length} plates`:'Your plates';
+    if(i===0)return noPrinter()?'No printer':$('printer').selectedOptions[0]?.textContent||'Printer';if(i===1)return `${$('color-count').textContent} colors${noPrinter()?'':` · ${settings().automatic?'automatic':'single spool'}`}`;return getPlan()?`${getPlan().plates.length} plates`:'Your plates';
   }
   function refresh(){
-    $('printer-dimensions').hidden=!$('printer').value;
-    if(lastPrinter!==$('printer').value){$('printer-dimensions').open=$('printer').value==='custom';lastPrinter=$('printer').value;}
+    // Without a printer there are no dimensions, color modes or fit measurements to ask about: the files go to someone else.
+    const none=noPrinter(),ready=none||state.print.kit;
+    $('printer-dimensions').hidden=!$('printer').value||none;label('color-mode').hidden=none;
+    if(lastPrinter!==$('printer').value){$('printer-dimensions').open=$('printer').value==='custom';lastPrinter=$('printer').value;
+      resultSummary.textContent=none?'Did another hole fit better?':'Already printed the test? Enter results';for(const n of fitExtras)n.hidden=none||(n.id==='vase-calibration'&&!hasVase);if(none)files.after(result);else calButton.after(result);}
     savedSetup.hidden=!hadSavedSetup||!!printGate(2,settings());
     const hasNote=[$('gift-to'),$('gift-message'),$('gift-from')].some(n=>n.value.trim());
-    cardSummary.textContent=`${hasNote?'Your note is saved on this device.':'A bouquet without a note.'} ${summary('digital',1)}. Open the preview, or download the gift file to send as an attachment.`;
+    cardSummary.textContent=`${hasNote?'Your note is saved on this device.':'A bouquet without a note.'}`;
     for(const r of ['print','digital']){
       const index=state[r].index,c=controls[r];roots[r].dataset.step=names[r][index];
       groups[r].forEach((g,i)=>g.hidden=i!==index);
       c.buttons.forEach((b,i)=>{b.disabled=isBusy()||i>state[r].furthest||!!gate(r,i);if(i===index)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');});
       c.summaries.replaceChildren();for(let i=0;i<index;i++){const b=el('button',summary(r,i),'choice-summary');b.type='button';b.setAttribute('aria-label',`Edit ${labels[r][i]}: ${summary(r,i)}`);b.disabled=isBusy();b.onclick=()=>go(i);c.summaries.append(b);}
       c.back.hidden=index===0;c.back.disabled=isBusy();c.next.hidden=index===names[r].length-1;
-      c.next.textContent=r==='print'?['Choose colors','Review plates','Test & get files'][index]:[hasNote?'Choose wrapping':'Continue without a note','Review card'][index];
+      c.next.textContent=r==='print'?['Choose colors','Review plates',none?'Get the files':'Test & get files'][index]:[hasNote?'Choose wrapping':'Continue without a note','Review card'][index];
       c.next.disabled=isBusy()||(r==='print'&&index===2&&(!getPlan()||!!getPlan().blocked.length));
       if(r==='print'&&index===2&&!getPlan())c.next.textContent='Preparing plates…';
     }
-    print.dataset.files=String(!!state.print.kit);files.hidden=!state.print.kit;calIntro.hidden=calButton.hidden=result.hidden=full.hidden=!!state.print.kit;
+    print.dataset.files=String(ready);files.hidden=!ready;calIntro.hidden=calButton.hidden=calStatus.hidden=full.hidden=ready;result.hidden=ready&&!none;testBack.hidden=fullState.hidden=none;
+    calTitle.textContent=none?'Files for whoever prints it':ready?'Your print files':'Start with a small test';
     calButton.className=$('joint-tested').checked?'button outline':'button send';full.className=$('joint-tested').checked?'button send':'text-button';full.textContent=$('joint-tested').checked?'Get the full kit':'Continue without a fit test';
     fullState.textContent=$('joint-tested').checked?'Hand-fit recorded. Confirm these layouts in your slicer.':$('include-fit-test').checked?'Physical fit is untested. Print the included joint test before the rest of the kit.':'Physical fit is untested. Add the joint fit test under Your build plates to print it first.';
   }

@@ -33,3 +33,7 @@ export function stir(t) {
   const ring = (s, fast, calm) => s > 0 && s < 4 ? Math.sin(s * fast) * Math.exp(-s * calm) * smooth(s / .12) * smooth(4 - s) : 0;
   return { sway: .16 * ring(t - .15, 7.5, 1.9), bob: -.8 * ring(t - 1.28, 17, 4.5) };
 }
+// The saved video: it starts with the parcel nearly on the table, LANDING seconds into its arrival, unwraps it UNWRAP_AT seconds
+// in, and lasts long enough to read the note once the bouquet is open.
+export const LANDING = .9, UNWRAP_AT = 1.4;
+export const videoLength = letters => Math.max(8, Math.min(22, 6.5 + letters / 22));

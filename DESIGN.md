@@ -168,7 +168,7 @@ Motion is physical and small. Cards settle with a short swing, numbers roll in p
 A market palette: deep awning green for the ground, three card-stock colours over it, and green-black ink for text.
 
 ### Primary
-- **Awning Green** (awning): The page field and the Change it send button. It is the stall itself. Every other colour sits on it or is printed on paper placed over it.
+- **Awning Green** (awning): The page field and the Make it send button. It is the stall itself. Every other colour sits on it or is printed on paper placed over it.
 - **Deep Awning** (awning-deep): The header band and the stage behind the 3D stall, one step darker than the field so the awning has a shadow side.
 
 ### Secondary
@@ -278,7 +278,7 @@ The awning ends in a row of round scallops (36px stripes with 18px half-circles)
 Buttons are plain and sturdy, and always at least 44px tall (40px for the header button on mobile).
 - **Shape:** Rounded rectangle (8px).
 - **Primary (Download):** Marigold with ink text, weight 700, 18px side padding. It lightens to #ffe56e on hover. When disabled it turns muted green (#5b8173) with a not-allowed cursor.
-- **Send (Change it):** Awning green with cream text, weight 700, 20px side padding, sitting inside the request bar. It turns #17694f on hover. While a reply is coming it turns soft ink with a wait cursor.
+- **Send (Make it):** Awning green with cream text, weight 700, 20px side padding, sitting inside the request bar. It turns #17694f on hover. While a reply is coming it turns soft ink with a wait cursor.
 - **Undo:** A cream button with an ink hairline outline, sticky at the bottom of the sheet so it covers rows scrolling underneath. On hover it fills ink with cream text. When disabled the outline becomes paper-edge and the text muted.
 - **Focus:** A 3px marigold outline at 2px offset. On paper surfaces (the sheet and the request bar) the outline is awning green instead.
 

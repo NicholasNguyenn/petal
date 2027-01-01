@@ -2,7 +2,7 @@ import {stallFlower} from './flower-stall.js';
 import {COLORS,SPECIES,LIMITS,GLAZES,readRequest,pinkRoses} from './model.js';
 import {canRound,canStandTall} from './dome.js';
 import {VASE_SHAPES,designedShape,shapeVase} from './vase-shapes.js';
-import {styledVase} from './builder-state.js';
+import {styledVase,sizeWords} from './builder-state.js';
 // A changed count rolls to its new number: up when it grew, down when it shrank. Reduced motion just swaps it.
 const roll=(node,up)=>{if(!node.animate||matchMedia('(prefers-reduced-motion: reduce)').matches)return;node.animate([{transform:`translateY(${up?'':'-'}55%)`,opacity:0},{transform:'none',opacity:1}],{duration:220,easing:'cubic-bezier(.16,1,.3,1)'});};
 export const BUILDER_STEPS=['flowers','colors','arrangement'];
@@ -47,9 +47,10 @@ export function createBuilderGuide({snapshot,commit,onPick=()=>{},restored=false
   const labels=['Flowers','Colors','Arrangement'],titles=['Choose your flowers','Choose your colors','Arrange your bouquet'];
   // Numbered steps; any of them can be opened once there are flowers (only an empty bouquet locks Colors and Arrangement).
   const navButtons=labels.map((text,i)=>{const b=el('button');b.type='button';b.append(el('span',String(i+1),'step-n'),el('span',text));b.onclick=()=>go(i);nav.append(b);return b;});
-  const summaries=el('div',undefined,'builder-summaries'),total=el('p',undefined,'builder-total');
+  const summaries=el('div',undefined,'builder-summaries'),total=el('p',undefined,'builder-total'),heading=el('div',undefined,'builder-heading');
   const groups=BUILDER_STEPS.map(name=>{const s=el('section',undefined,'builder-step');s.dataset.builderStep=name;return s;});
-  const counts=el('div',undefined,'flower-choices'),inputs=new Map(),controls=new Map();groups[0].append(total,counts);
+  const counts=el('div',undefined,'flower-choices'),inputs=new Map(),controls=new Map(),reply=$('reply'); // Found before its parent leaves the document.
+  groups[0].append($('occasions'),document.querySelector('.ask'),counts);
   const error=el('p',undefined,'builder-error');error.setAttribute('role','alert');
   const change=(next,caption,mode={})=>{if(next===snapshot().flowers&&!Object.keys(mode).length)return;commit(next,caption,mode);};
   for(const species of ['rose','daisy','tulip','dahlia','ranunculus','anemone','cosmos','lavender']){
@@ -75,6 +76,11 @@ export function createBuilderGuide({snapshot,commit,onPick=()=>{},restored=false
   const arrangements=[['vase','In a vase','Loose stems gathered in a vase.'],['bouquet','Loose bouquet','Gathered flowers without a vase.']],arrangementButtons=new Map();
   for(const [id,name,description]of arrangements){const b=el('button',undefined,'arrangement-choice');b.type='button';b.append(el('strong',name),el('span',description));
     b.onclick=()=>change(snapshot().flowers,name,{presentation:id});groups[2].append(b);arrangementButtons.set(id,b);}
+  // The finished bouquet's real size, kept up to date with every change.
+  const size=el('p',undefined,'bouquet-size');size.id='bouquet-size';groups[2].prepend(size);
+  // Baby's breath: none, what settles by itself, or as much more as fits without touching anything.
+  const fillers=el('div',undefined,'vase-sides filler-choices'),fillerButtons=new Map(),fillerNote=el('p',undefined,'builder-note');fillers.setAttribute('role','group');fillers.setAttribute('aria-label',"Baby's breath");fillerNote.setAttribute('role','status');
+  for(const [id,name]of [['none','None'],['some','Some'],['more','More']]){const b=el('button',name);b.type='button';b.dataset.filler=id;b.onclick=()=>{if(snapshot().filler!==id)change(snapshot().flowers,`${id==='none'?'No':name} baby’s breath`,{filler:id});};fillers.append(b);fillerButtons.set(id,b);}
   // The vase (only while the flowers stand in a vase): a body shape, a glaze, and ribbed or smooth sides.
   const vaseBox=el('section',undefined,'vase-choices'),vaseShapes=el('div',undefined,'vase-sides vase-shapes'),vaseShapeButtons=new Map(),glazes=el('div',undefined,'builder-swatches vase-glazes'),sides=el('div',undefined,'vase-sides'),glazeButtons=new Map(),sideButtons=new Map();
   vaseBox.setAttribute('aria-label','Vase');
@@ -89,6 +95,7 @@ export function createBuilderGuide({snapshot,commit,onPick=()=>{},restored=false
   for(const [rounded,name]of [[true,'Tall'],[false,'Short']]){const b=el('button',name);b.type='button';b.onclick=()=>toCrown(rounded,`${name} vase`);heights.append(b);heightButtons.set(rounded,b);}
   // Each row is labelled with its current value (Shape · Baluster), like the flower tag's Color, Size, Petals and Bloom.
   const row=(name,controls,...notes)=>{const value=el('span',undefined,'vase-value'),label=el('p',undefined,'vase-label');label.append(el('span',name),value);const r=el('div',undefined,'vase-row');r.append(label,controls,...notes);return {r,value};};
+  const fillerRow=row('Baby’s breath',fillers,fillerNote);groups[2].append(fillerRow.r);
   const heightRow=row('Height',heights,heightNote),shapeRow=row('Shape',vaseShapes,el('p','Height and neck follow the flowers.','builder-note')),glazeRow=row('Glaze',glazes),sidesRow=row('Sides',sides);
   vaseBox.append(el('h3','Vase'),heightRow.r,shapeRow.r,glazeRow.r,sidesRow.r);groups[2].append(vaseBox);
   // A shape button shows that shape's outline, drawn from the vase it would make ([radius, height] points, bottom up).
@@ -105,12 +112,12 @@ export function createBuilderGuide({snapshot,commit,onPick=()=>{},restored=false
   // Every step ends the same way, pinned to the sheet's foot: Back, a small Undo, then Next (or Share or print).
   const undo=$('undo');undo.className='builder-undo';undo.title='Undo last change';undo.setAttribute('aria-label','Undo last change');
   undo.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>';
-  footer.append(back,undo,next,share);
-  const reply=$('reply'); // Capture status before its parent moves out of the document.
-  const fine=el('details',undefined,'builder-fine');fine.id='builder-fine';fine.append(el('summary','Fine tune a flower'),$('palette'),document.querySelector('.ask'));
+  // What the last change did, or why it didn't, shows here too, so it is in view whatever part of the sheet is.
+  footer.append(error,reply,back,undo,next,share);
+  const fine=el('details',undefined,'builder-fine');fine.id='builder-fine';fine.append(el('summary','Fine tune a flower'),$('palette'));
   const oldHeading=$('bouquet-tools').querySelectorAll('h2');oldHeading.forEach(h=>h.remove());$('bouquet-tools').querySelector('summary').textContent='Tools';
   const technical=sheet.querySelector('.kit-details'),retry=$('retry-preview'),said=$('said');fine.append(said);
-  sheet.replaceChildren(nav,summaries,title,...groups,error,reply,retry,fine,technical,footer);
+  heading.append(title,total);sheet.replaceChildren(nav,summaries,heading,...groups,retry,fine,technical,footer);
   const remember=()=>{try{localStorage.setItem(storageKey,JSON.stringify({step:BUILDER_STEPS[step],furthest,palette:chosenPalette}));}catch{}};
   function refresh(){
     const s=snapshot(),f=s.flowers,signature=JSON.stringify(f.map(x=>[x.id,x.species,x.color]));
@@ -118,7 +125,7 @@ export function createBuilderGuide({snapshot,commit,onPick=()=>{},restored=false
     document.body.dataset.builderStep=BUILDER_STEPS[step];title.textContent=titles[step];title.tabIndex=-1;groups.forEach((g,i)=>g.hidden=i!==step);
     navButtons.forEach((b,i)=>{b.disabled=i>0&&!f.length;if(i===step)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');});
     for(const [species,input]of inputs){const count=f.filter(x=>x.species===species).length;if(document.activeElement!==input&&input.value!==String(count)){const up=count>Number(input.value);input.value=count;if(input.dataset.shown)roll(input,up);}input.dataset.shown='1';input.max=40-(f.length-count);controls.get(species).minus.disabled=count===0;controls.get(species).plus.disabled=f.length>=40;controls.get(species).pick.disabled=f.length>=40;input.closest('.flower-choice').classList.toggle('chosen',count>0);}
-    total.textContent=`${f.length} ${f.length===1?'flower':'flowers'} · up to 40`;
+    total.hidden=step>0;total.textContent=`${f.length} of 40`;total.setAttribute('aria-label',`${f.length} ${f.length===1?'flower':'flowers'} of up to 40`);
     if(signature!==lastSignature){
       const previous=scope.value;scope.replaceChildren();for(const id of ['all',...new Set(f.map(x=>x.species))]){const o=el('option',id==='all'?'All flowers':cap(SPECIES[id].plural));o.value=id;scope.append(o);}if([...scope.options].some(o=>o.value===previous))scope.value=previous;
       if(chosenPalette&&f.some((x,i)=>x.color!==applyPalette(f,chosenPalette)[i].color))chosenPalette='';lastSignature=signature;
@@ -136,6 +143,14 @@ export function createBuilderGuide({snapshot,commit,onPick=()=>{},restored=false
     for(const [name,b]of glazeButtons)b.setAttribute('aria-pressed',String(glaze===name));for(const [r,b]of sideButtons)b.setAttribute('aria-pressed',String(ribbed===r));
     for(const [id,b]of shapeButtons){b.setAttribute('aria-pressed',String((s.rounded?'rounded':'natural')===id));b.disabled=id==='rounded'&&!supportsCrown(f);}
     crownHint.textContent=supportsCrown(f)?'':'Rounded crowns use rose sets of 12, 18, 24 or 30.';
+    const fitted=s.fitted,filler=s.filler||'some';
+    for(const [id,b]of fillerButtons)b.setAttribute('aria-pressed',String(filler===id));
+    // While a change settles, the last size and count stay up.
+    if(fitted||!f.length){
+      const words=sizeWords(fitted?.size),n=fitted?.sprigs||0;size.hidden=!words;size.textContent=words?`${cap(words)}.`:'';
+      fillerRow.value.textContent=n?`${n} ${n===1?'sprig':'sprigs'}`:'';
+      fillerNote.textContent=!f.length||filler==='none'?'':filler==='more'&&!fitted.extra?'There is no room for more here: another sprig would touch something.':filler==='some'&&!n?'No sprigs found a place by themselves. More looks harder for room.':'';fillerNote.hidden=!fillerNote.textContent;
+    }
     shape.hidden=(s.presentation||'vase')==='vase';
     for(const [r,b]of heightButtons){b.setAttribute('aria-pressed',String(!!s.rounded===r));b.disabled=r&&!canStandTall(f);}
     heightNote.textContent=s.rounded?(supportsCrown(f)?'A 245 mm vase; the roses form a rounded crown.':'A 245 mm vase; the stems settle into a dome above it.'):supportsCrown(f)?'A 105 mm bottle; the stems gather naturally. Tall makes a rounded crown.':'A 105 mm bottle; the stems gather naturally.';

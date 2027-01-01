@@ -7,7 +7,7 @@ import { buildHead, sprigGeo, oakTexture } from './garden.js';
 import { COLORS } from './model.js';
 import { posy, gaps, mixed, tuck, brim } from './posy.js';
 import { shorten } from './gift-data.js';
-import { arrival, unwrap, bloom, petalFall, stir, smooth, ARRIVAL, OPENING } from './gift-timeline.js';
+import { arrival, unwrap, bloom, petalFall, stir, smooth, ARRIVAL, OPENING, LANDING, UNWRAP_AT } from './gift-timeline.js';
 
 // The paper tag on the parcel's ribbon, lettered with the same marker as Petal's own tag.
 function giftTag(name) {
@@ -150,6 +150,13 @@ export function createGiftScene(stage, gift, { control, onPhase, onReady, onNote
     if (t >= OPENING || (odd = !odd)) renderer.shadowMap.needsUpdate = true;   // shadows are redrawn only while something is posed, every other frame
     return u;
   }
+  // The parcel `t` seconds after it began to come down.
+  function setDown(t) {
+    const a = arrival(t); parcel.position.y = TABLE + a.y; parcel.rotation.set(0, -a.turn, 0); parcel.scale.set(1 + a.press * .5, 1 - a.press, 1 + a.press * .5); ({ sway, bob } = stir(t));
+  }
+  // The open bouquet, stirred by a light breeze `t` seconds after it opened.
+  const breathe = t => arrange(() => ({ scale: 1, spread: 1 }), .011 * smooth(t / 1.8), t);
+  const ground = () => { contact.material.opacity = 1 - smooth((parcel.position.y - TABLE) / 60); };
   function open(skip = false) {
     if (!ready) { if (skip) queuedSkip = true; return; }
     if (phase === 'opening' || phase === 'open') { if (skip) finishOpen(); return; }
@@ -191,7 +198,7 @@ export function createGiftScene(stage, gift, { control, onPhase, onReady, onNote
       const stem = new THREE.Mesh(new THREE.TubeGeometry(curve, 14, 2.3, 7), green); stem.matrixAutoUpdate = false; stem.receiveShadow = true; stem.frustumCulled = false; model.add(stem); hold(stem, null, p);
     }
     // Greenery fills what the heads leave open, and a frill of it shows under the rim; small sprays lighten the top.
-    const open = gaps(bunch, heads.map(h => h.r), Math.round(6 + flowers.length * .8)), sprays = Math.min(7, Math.round(flowers.length / 4));
+    const open = gaps(bunch, heads.map(h => h.r), Math.round(6 + flowers.length * .8)), sprays = gift.filler === 'none' ? 0 : gift.filler === 'more' ? Math.max(2, Math.min(14, Math.round(flowers.length / 2))) : Math.min(7, Math.round(flowers.length / 4));
     batch(leafShape(), green, open.map((p, i) => ({ p, home: new THREE.Matrix4().compose(vec([p.x, p.y, p.z]).addScaledVector(vec(p.dir), -46), spun(p.dir, p.turn + Math.sin(i * 7) * .8), one.clone().multiplyScalar(56 + 8 * Math.sin(i * 3))) })));
     if (sprays) batch(sprayShape(), petal, open.filter(p => p.reach < .9).slice(0, sprays).map((p, i) => ({ p, home: new THREE.Matrix4().compose(vec([p.x, p.y, p.z]).addScaledVector(vec(p.dir), -26), spun(p.dir, i), one) })));
     const crown = Math.max(...places.map((p, i) => p.z + p.dir[2] * heads[i].h)), across = 2 * Math.max(...places.map((p, i) => Math.hypot(p.x, p.y) + heads[i].r));
@@ -267,7 +274,7 @@ export function createGiftScene(stage, gift, { control, onPhase, onReady, onNote
     hover += ((phase === 'waiting' && !motion.matches ? invitationHover ? 1 : approach * .6 + (cardHover ? .4 : 0) : 0) - hover) * ease(5);
     tiltX += ((motion.matches ? 0 : aimX) - tiltX) * ease(4); tiltY += ((motion.matches ? 0 : aimY) - tiltY) * ease(4);
     if (phase === 'arrival') {
-      const a = arrival(elapsed); parcel.position.y = TABLE + a.y; parcel.rotation.set(0, -a.turn, 0); parcel.scale.set(1 + a.press * .5, 1 - a.press, 1 + a.press * .5); ({ sway, bob } = stir(elapsed)); pose(0);
+      setDown(elapsed); pose(0);
       if (elapsed >= ARRIVAL) setPhase('waiting');
     }
     if (phase === 'waiting') {
@@ -277,7 +284,7 @@ export function createGiftScene(stage, gift, { control, onPhase, onReady, onNote
       const s = motion.matches ? { sway: 0, bob: 0 } : stir(elapsed); sway = s.sway - parcel.rotation.z; bob = s.bob - .45 * hover; pose(0);
     }
     const t = opened === null ? -1 : (now - opened) / 1000;
-    if (phase === 'open' && !motion.matches) arrange(() => ({ scale: 1, spread: 1 }), .011 * smooth((t - OPENING) / 1.8), t - OPENING);
+    if (phase === 'open' && !motion.matches) breathe(t - OPENING);
     if (phase === 'opening') {
       const settle = ease(6); parcel.rotation.x *= 1 - settle; parcel.rotation.y *= 1 - settle; parcel.rotation.z *= 1 - settle;
       const u = pose(t); currentFrame = u.camera; cameraFrame(u.camera);
@@ -286,12 +293,20 @@ export function createGiftScene(stage, gift, { control, onPhase, onReady, onNote
     }
     // Tipping it would push one side of the foot into the table, so it rises by as much.
     if (phase === 'waiting' || phase === 'opening') parcel.position.y = TABLE + foot * (Math.abs(parcel.rotation.x) + Math.abs(parcel.rotation.z));
-    contact.material.opacity = 1 - smooth((parcel.position.y - TABLE) / 60);
+    ground();
     positionControl();
     if (phase === 'open') controls.update(dt);
     renderer.render(scene, camera);
   });
   return { open, replay, attachBouquet, finishOpen, peek: active => { invitationHover = active; }, stop: () => { renderer.setAnimationLoop(null); controls.enabled = false; controls.dispose(); control.hidden = true; window.removeEventListener('pointermove', onPointerMove); window.removeEventListener('pointerout', onPointerLeave); },
+    // One moment of the saved video (gift-timeline.js), `s` seconds in, with the open bouquet raised by `rise`. Call stop() first: nothing here reads a clock.
+    film: (s, ratio, rise) => {
+      if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
+      const t = Math.max(0, s - UNWRAP_AT); setDown(LANDING + s); const u = pose(Math.min(t, OPENING), !s); if (t > OPENING) breathe(t - OPENING);
+      cameraFrame(u.camera); camera.setViewOffset(width, height, 0, rise * u.camera, width, height);
+      ground(); renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera); return renderer.domElement;
+    },
+    dispose: () => { renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove(); },
     // The bouquet on its table over a clear wall, square on, for the keepsake image.
     capture: () => {
       const view = { ...camera.view }; camera.clearViewOffset(); renderer.render(scene, camera);
