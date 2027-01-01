@@ -540,4 +540,6 @@ The wrap read as clay. Three faults, worst first, fixed in this order:
 
 **Standing on the table.** The foot used to be a flat cut level with the wood, with no shadow under it, and tilting the parcel pushed one side through the table. It now rests on its pleat tips over a soft contact shadow, and a tilted parcel is raised by as much as its foot would sink. Fallen petals rest on their lowest point.
 
-**String.** The flat ribbon is now two-ply twisted twine with stray fibres, wound four times, knotted, with frayed ends. The tag keeps its loop of twine when it falls.
+**String.** The flat ribbon is now two-ply twisted twine with stray fibres, knotted, with frayed ends.
+
+**The string moves.** It was stuck on: the paper swelled through it on hover, the bow shrank to a dot, the turns blinked out and the tag moved like a board. `gift-string.js` now simulates one length of twine with the tag on its end. It lags and swings as the parcel is set down, rustles and leans, and slackens on hover while the paper stays gathered. Unwrapping pulls the tag: the loops draw in, the turns run off the neck, the string falls on the table clear of the name, and only then does the paper open. Opening takes 5.4 s, up from 5. Crossing strands pass through each other; that would need self-collision, and it does not show at this size.
