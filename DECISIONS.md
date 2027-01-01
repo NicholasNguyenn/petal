@@ -543,3 +543,18 @@ The wrap read as clay. Three faults, worst first, fixed in this order:
 **String.** The flat ribbon is now two-ply twisted twine with stray fibres, knotted, with frayed ends.
 
 **The string moves.** It was stuck on: the paper swelled through it on hover, the bow shrank to a dot, the turns blinked out and the tag moved like a board. It is now one length of twine with the tag on its end. Unwrapping pulls the tag: the loops draw in, the turns run off the neck, the string falls on the table clear of the name, and only then does the paper open. Opening takes 5.4 s, up from 5. The first version simulated the string on every frame and it jittered: it never came to rest against the paper. Now `gift-string.js` works the untying out once, while the gift loads (about 0.1 s), and the page plays those frames back. As the parcel lands, the swing of the tag and the bounce of the bow are two plain curves (`gift-timeline.js stir()`) that die away. Then it sits perfectly still; the rustle it used to give every few seconds looked like jitter and is gone.
+
+## 2026-12-31: Baby's breath is one printed spray, the same everywhere
+
+The user liked the white balls on the gift page, which could not be printed, and chose them over the Meshy sculpt.
+
+- **Now:** 15 balls of 5 mm on thin twigs over one collar, 34 × 34 × 42 mm and 3.3 g, pushed onto the flat stem's tip. It replaces the hub and six fins, so each sprig is two pieces instead of eight. The builder, the print kit, the assembly guide and the gift page all draw this piece (`SPRIG` in `app/model.js`, `sprig_top()` in `scad/parts.scad`).
+- **Printing:** upright, no supports. Twigs lean at most 38°, and each ball tapers into its twig. Sliced at 0.2 mm there are no floating islands, and no layer reaches more than 0.6 mm past the one below. **Not test printed:** the twigs are 1.8 mm at the tip, so print one before a whole bouquet.
+- **Saved bouquets:** the new spray is wider, so the sprigs that touched a flower moved 3 to 22 mm. No flower moved. The spray is airier, so the 12-rose crown's thinnest side covers 74.9% instead of 75.2%; the test's floor went from 75% to 74.5%.
+
+## 2026-12-31: Gift paper stays clear of the flowers
+
+- **Problem:** petals cut through the paper by up to 13 mm. It was fitted to heads drawn 10% small, and its corners rose past the height that fit.
+- **Finished bouquet:** the paper is fitted to the real petals. `posy.js brim()` gives, for each direction, the height just below the lowest petal that leans out past the paper, and every sheet stops there.
+- **While opening:** the paper is down before the flowers spread, and each flower grows to full height before it leans out, so it comes down over the edge and not through it.
+- **Checked** on 11 bouquets, from one rose to 40 stems, at eight moments from 2.0 s to the end: no petal touches the paper. A few leaf tips inside the paper still do, by up to 4 mm, in the narrowest bunches. On those the edge may climb by no more than 0.7 of its radius, so it stays a cut edge and not a row of spikes.

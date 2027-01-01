@@ -40,12 +40,14 @@ const crumple=(a,k)=>{
   const x=(a+7)*7,y=k*9+x*.31,i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j,h=(p,q)=>hash(p,q)-.5;
   return u+v<1?h(i,j)*(1-u-v)+h(i+1,j)*u+h(i,j+1)*v:h(i+1,j+1)*(u+v-1)+h(i,j+1)*(1-u)+h(i+1,j)*(1-v);
 };
+// The innermost the folded paper comes, as a share of its cone: what the flowers have to clear.
+export const FOLDED_IN=.86;
 const folded=(a,k)=>pleats(a,22,1)*(.115-.06*k)+pleats(a,46,2)*.1*Math.pow(1-k,3)+crumple(a,k)*.045*Math.min(1,k*3);
 
 const parcelBody = radius => Math.max(38,Math.min(60,radius));
 const PRINT = 150;   // millimetres of paper that one repeat of the texture covers
 const FOOT = .2;   // share of the rows below the tied waist, where the paper flares out again and the bouquet stands
-function sheet({radius,height,rim,waist,waistR,closedHeight,reach},{start,end,topLeft,topRight,back=false,lining=false,under,layer=0}) {
+function sheet({radius,height,rim,waist,waistR,closedHeight,reach,brim},{start,end,topLeft,topRight,back=false,lining=false,under,layer=0}) {
   const n=230,rows=80,uv=[],colors=[],indices=[],shapes={open:[],closed:[],flared:[]},body=parcelBody(radius);
   const parcel=new THREE.SplineCurve([[0,waistR],[.18,.58*body],[.38,.86*body],[.56,body],[.7,.86*body],[.79,.4*body],[.84,7],[.92,16],[1,25]].map(p=>new THREE.Vector2(...p)));
   for(let j=0;j<=rows;j++)for(let i=0;i<=n;i++){
@@ -57,7 +59,8 @@ function sheet({radius,height,rim,waist,waistR,closedHeight,reach},{start,end,to
     }else{
       const upper=THREE.MathUtils.smoothstep(k,.05,.9),fold=.09*Math.sin(2*a+.6)+.035*Math.sin(5*a+1);
       // The sheets are cut straight. Rolled into a cone a straight edge dips in the middle and rises to a point at each corner.
-      const point=Math.abs(2*u-1),top=height*(lining?.97+.1*Math.abs((a*7/Math.PI%2+2)%2-1)+.03*Math.sin(a*3):back?.98+.16*point**1.6:THREE.MathUtils.lerp(topLeft,topRight,u)+.1*(point**2-1));
+      // It never reaches into the flowers: `brim` is the height they leave free in this direction.
+      const point=Math.abs(2*u-1),top=Math.min(brim(a),height*(lining?.97+.1*Math.abs((a*7/Math.PI%2+2)%2-1)+.03*Math.sin(a*3):back?.98+.16*point**1.6:THREE.MathUtils.lerp(topLeft,topRight,u)+.1*(point**2-1)));
       const y=waist+(top-waist)*k;
       put(shapes.open,(waistR+(rim-waistR)*(y-waist)/(height-waist))*(1+folded(a,k))+layer,y);
       const p=parcel.getPoint(k),pinch=THREE.MathUtils.smoothstep(p.x,.45,.84),ruff=THREE.MathUtils.smoothstep(p.x,.86,1);
@@ -130,12 +133,12 @@ function bow(material,size=1,out=0) {
 // The gift's paper. `reach` is how wide the paper falls before it settles round the flowers.
 // userData.shape(closed, flared) blends the paper; userData.string is the string round its neck,
 // which the scene moves and undoes, with the tag on its end.
-export function createGiftWrap(value,{radius=55,height=120,rim=80,waist=24,waistR=12,closedHeight=230,reach=radius*1.4,tag=null,land}={}) {
+export function createGiftWrap(value,{radius=55,height=120,rim=80,waist=24,waistR=12,closedHeight=230,reach=radius*1.4,brim=()=>Infinity,tag=null,land}={}) {
   const style=normalizeWrap(value),p=WRAPS[style],group=new THREE.Group(),map=paperMap(style);
   map.wrapS=map.wrapT=THREE.RepeatWrapping;map.anisotropy=8;
   const printed=style==='newspaper',paper={roughness:.95,envMapIntensity:.6,vertexColors:true};
   const front=new THREE.MeshStandardMaterial({...paper,map,emissive:'#fff1dc',emissiveMap:map,emissiveIntensity:.13,side:THREE.FrontSide}),back=new THREE.MeshStandardMaterial({...paper,map:printed?map:null,color:printed?'#ffffff':p.inside,side:THREE.BackSide});
-  const size={radius,height,rim,waist,waistR,closedHeight,reach},morphs=[],outer=[];
+  const size={radius,height,rim,waist,waistR,closedHeight,reach,brim},morphs=[],outer=[];
   const tissue=new THREE.MeshStandardMaterial({...paper,color:p.tissue,roughness:.85,emissive:p.tissue,emissiveIntensity:.24,side:THREE.DoubleSide});
   for(const spec of [
     {start:-Math.PI,end:Math.PI,lining:true,layer:-2.6},

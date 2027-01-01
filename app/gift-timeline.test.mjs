@@ -7,7 +7,8 @@ const end = unwrap(OPENING); for (const key of ['closed', 'flared', 'bow']) near
 for (let t = 0; t < OPENING; t += .02) { const p = unwrap(t); assert.ok(p.closed >= 0 && p.flared >= 0 && p.closed + p.flared <= 1 + 1e-9, 'paper shapes blend'); }
 assert.ok(unwrap(1).closed > .99 && unwrap(1.1).slip > .85 && unwrap(.7).bow < .01, 'the string is off before the paper moves');
 assert.ok(unwrap(3).note === 0, 'the note waits for the flowers');
-for (const reach of [0, .5, 1]) { const b = bloom(OPENING, reach); near(b.scale, 1); near(b.spread, 1); near(b.turn, 0); }
+for (const reach of [0, .5, 1]) { const b = bloom(OPENING, reach); near(b.scale, 1); near(b.spread, 1); }
+for (let t = 1; t < OPENING; t += .05) { const b = bloom(t, 1); assert.ok(b.spread < .9 || b.scale > .97, 'a flower is full height before it leans over the paper'); }
 assert.ok(bloom(2, 0).scale > bloom(2, 1).scale, 'the middle opens first');
 near(petalFall(OPENING, 1.3).down, 1);
 for (let t = 0; t < 12; t += .017) assert.ok(Object.values(arrival(t)).every(Number.isFinite));

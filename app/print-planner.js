@@ -53,7 +53,7 @@ export function palette(rows) {
   for (const row of rows.filter(r => r.color !== 'any')) {
     if (!colors.has(row.color)) colors.set(row.color, { color: row.color, qty: 0, uses: new Set() });
     const c = colors.get(row.color); c.qty += row.qty;
-    c.uses.add(row.piece === 'vase' || row.piece === 'bucket' ? 'vessel' : ['head', 'center', 'sprig_fin'].includes(row.piece) && row.color !== 'green' ? 'flowers' : 'stems & leaves');
+    c.uses.add(row.piece === 'vase' || row.piece === 'bucket' ? 'vessel' : ['head', 'center', 'sprig_top'].includes(row.piece) && row.color !== 'green' ? 'flowers' : 'stems & leaves');
   }
   return [...colors.values()].map(c => ({ ...c, uses: [...c.uses] }));
 }

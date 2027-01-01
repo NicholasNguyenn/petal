@@ -9,17 +9,18 @@ export function arrival(t) {
   return { y: 360 * (1 - u) ** 2.4, turn: .3 * (1 - smooth(t / 1.6)), press: .035 * Math.max(0, press) };
 }
 // The tag pulls the bow undone, the string runs off the neck after it (gift-string.js), and only then can the paper fall
-// open: first wide, then down into a collar round the flowers. `closed` and `flared` are the paper's morph weights
+// open: first wide, then down into a collar before the flowers spread out over it. `closed` and `flared` are the paper's morph weights
 // (gift-wrap.js); `slip` is how much of the string has run off.
 export function unwrap(t) {
-  const open = smooth((t - 1.1) / 1.15), settle = smooth((t - 2) / 1.9), fall = clamp(t / .78);
+  const open = smooth((t - 1.1) / 1.15), settle = smooth((t - 1.75) / 1.45), fall = clamp(t / .78);
   return { bow: 1 - smooth(t / .7), slip: smooth((t - .42) / .88), fall: fall ** 1.7, slide: smooth(fall), closed: 1 - open, flared: open * (1 - settle),
     camera: smooth((t - .5) / 3.4), note: smooth((t - 4.1) / .8) };
 }
-// Each flower spreads from the middle of the bunch outward: `reach` is 0 for the centre stem and 1 for the rim.
+// Each flower opens from the middle of the bunch outward: `reach` is 0 for the centre stem and 1 for the rim. It grows to its
+// full height first and only then leans out, so the outer ones come down over the paper's edge and never through it.
 export function bloom(t, reach) {
-  const u = clamp((t - 1.2 - 1.2 * clamp(reach)) / 2), p = out(u) * .55 + smooth(u) * .45;
-  return { scale: .4 + .6 * p, spread: .5 + .5 * p, turn: .5 * (1 - p) };
+  const u = clamp((t - 1.3 - .7 * clamp(reach)) / 2.3), grow = clamp(u / .62);
+  return { scale: .4 + .6 * (out(grow) * .55 + smooth(grow) * .45), spread: .62 + .38 * smooth((u - .25) / .75) };
 }
 // A petal shaken loose: it rocks down from the flowers and comes to rest on the table.
 export function petalFall(t, delay) {

@@ -142,7 +142,7 @@ const SIZES = [1, 0.85, 1.12, 0.92, 1.2];  // default bloom sizes vary like buds
 // bloom: sprigs on the inner pegs, foliage on the outer ones. Arms and leaves lean at most 40°, so they print
 // without supports. Sprig arms are [length, lean, azimuth]; foliage leaves [length, width, lean, azimuth].
 export const FILLER = {
-  sprig: { name: "Baby's breath", color: 'white' },  // a thin flat piece: see THIN
+  sprig: { name: "Baby's breath", color: 'white' },  // a spray on a thin flat stem: see SPRIG and THIN
   foliage: { name: 'Foliage sprays', color: 'green', reach: 26, r: 16,
     leaves: [[58, 21, 14, 0], [50, 19, 27, 106], [46, 17, 32, 237]] },
 };
@@ -421,18 +421,23 @@ export function lavenderFlorets(length){
   return buds;
 }
 
-// Baby's breath as its own small round bouquet, a slotted X of n: the flat stem's tip pushes into a hub
-// (printed upright) with SPRIG.fins radial slots, and each slot takes one identical flat fin. A fin is a tab
-// plus twigs [angle out from the stem, length] rooted SPRIG.root mm off the axis at the hub's top, each
-// ending in a cluster of tiny florets ([across, along] the twig from its tip), about 34 mm across in all. Fins can only touch within 4 mm of
-// the axis, so florets stay outside that (app/model.test.mjs checks, and that scad/parts.scad matches).
-export const SPRIG = { fins: 6, root: 6, hubD: 12, hubH: 12, socket: 6, slot: 2.6, floret: 2.1, twigs: [[26, 7], [46, 8], [66, 7], [86, 6]], florets: [[0, 0], [-2, -2.2], [2, -2]] };
-// A baby's breath's hub and fins, as kit rows (add(key, row, qty)) and build steps; shared by both modes.
-export const sprigTop = (add) => {
-  add('sprig_hub', { part: 'sprig_hub', name: "Baby's breath hubs", detail: `${SPRIG.fins} slots`, color: 'green', geometry: { piece: 'sprig_hub' } }, 1);
-  add('sprig_fin', { part: 'sprig_fin', name: "Baby's breath floret fins", detail: '', color: 'white', geometry: { piece: 'sprig_fin' } }, SPRIG.fins);
-};
-export const SPRIG_STEPS = ['hub onto the stem tip', `${SPRIG.fins} floret fins down into the hub slots`];
+// Baby's breath: a loose spray of little balls on thin twigs, printed upright as one piece whose collar pushes onto
+// the flat stem's tip. The twigs fan out from `root` above the tip, leaning at most `lean` degrees so they print without
+// support, and `uneven` shortens some so the balls sit at different depths.
+// Each ball tapers into its twig from `taper` below its middle, which carries its underside. The gift page shows the same piece
+// (garden.js sprigGeo). Mirrored in scad/parts.scad (app/model.test.mjs checks).
+export const SPRIG = { balls: 15, lean: 38, reach: 30, uneven: 0.04, ball: 5, twig: 1.8, taper: 3.5, collar: 8.4, collarH: 9.5, socket: 6 };
+SPRIG.root = SPRIG.collarH - SPRIG.socket;
+// Each twig as [lean, turn about the stem, length], in degrees and mm.
+export const sprigTwigs = Array.from({ length: SPRIG.balls }, (_, i) => [SPRIG.lean * Math.sqrt((i + 0.5) / SPRIG.balls), (i * 137.508) % 360, SPRIG.reach * (1 - SPRIG.uneven * ((i * 7) % 5))]);
+// The twigs' root and the middle of each ball on a placed stem, whose tip is `tip` and points `up`.
+function sprigAt(tip, up, side) {
+  const across = cross(up, side), root = add(tip, mul(up, SPRIG.root));
+  return { root, balls: sprigTwigs.map(([lean, turn, length]) => { const a = rad(lean), t = rad(turn); return add(root, mul(add(mul(up, Math.cos(a)), mul(add(mul(side, Math.cos(t)), mul(across, Math.sin(t))), Math.sin(a))), length)); }) };
+}
+// A baby's breath's spray as a kit row (add(key, row, qty)) and a build step; shared by both modes.
+export const sprigTop = (add) => add('sprig_top', { part: 'sprig_top', name: "Baby's breath sprays", detail: `${SPRIG.balls} blossoms`, color: 'white', geometry: { piece: 'sprig_top' } }, 1);
+export const SPRIG_STEPS = ['spray onto the stem tip'];
 const vec = (o) => [o.x, o.y, o.z];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
@@ -751,17 +756,9 @@ export function stemShapes(p, leaves, kind, withLeaves = true) {
         shapes.push(capsule(sub(center,mul(axis,half)),add(center,mul(axis,half)),Math.hypot(bud.rx,LAVENDER.thick/2)));
       }
     } else {
-      // The hub on the tip, then its fins all round. A cluster reaches 5 mm from its twig tip in the fin's
-      // plane, and a fin is 4 mm thick.
-      const up = along(p.len), side = inPlane(p.len), top = add(at(p.len), mul(up, SPRIG.hubH - SPRIG.socket));
-      shapes.push(capsule(add(at(p.len), mul(up, 3 - SPRIG.socket)), add(top, mul(up, -3)), SPRIG.hubD / 2 + 0.6));
-      for (let k = 0; k < SPRIG.fins; k++) {
-        const t = (2 * Math.PI * k) / SPRIG.fins, radial = add(mul(side, Math.cos(t)), mul(cross(up, side), Math.sin(t))), root = add(top, mul(radial, SPRIG.root));
-        for (const [ang, len] of SPRIG.twigs) {
-          const a = rad(ang), end = add(root, mul(add(mul(up, Math.cos(a)), mul(radial, Math.sin(a))), len));
-          shapes.push(capsule(root, end, 1.6), orb(end, 5.8));
-        }
-      }
+      const up = along(p.len), { root, balls } = sprigAt(at(p.len), up, inPlane(p.len));
+      shapes.push(capsule(add(at(p.len), mul(up, 3 - SPRIG.socket)), root, SPRIG.collar / 2));
+      for (const end of balls) shapes.push(capsule(root, end, SPRIG.twig / 2), orb(end, SPRIG.ball / 2));
     }
     return { shapes, end: at(p.len) };
   }
@@ -798,18 +795,10 @@ function onTop(p, local) {
   return local.map((s) => capsule(T(s.a), T(s.b), s.r));
 }
 
-// Individual white florets, using the same fin/twig offsets as the preview and printed sprig.
-// Coverage counts these flowers; the green hub, branches and stem do not fill floral gaps.
+// The spray's white balls: the part of it that covers a gap in the crown.
 export function sprigFlorets(p) {
-  const up=vec(p.head),b=rad(p.bend||0),side=sub(mul(vec(p.out),Math.cos(b)),mul(vec(p.dir),Math.sin(b))),across=cross(up,side),top=add(vec(p),mul(up,SPRIG.hubH-SPRIG.socket)),shapes=[];
-  for(let k=0;k<SPRIG.fins;k++){
-    const t=2*Math.PI*k/SPRIG.fins,radial=add(mul(side,Math.cos(t)),mul(across,Math.sin(t))),root=add(top,mul(radial,SPRIG.root));
-    for(const [angle,length] of SPRIG.twigs){
-      const a=rad(angle),along=add(mul(up,Math.cos(a)),mul(radial,Math.sin(a))),square=sub(mul(radial,Math.cos(a)),mul(up,Math.sin(a))),end=add(root,mul(along,length));
-      for(const [u,v] of SPRIG.florets)shapes.push(orb(add(add(end,mul(square,u)),mul(along,v)),SPRIG.floret));
-    }
-  }
-  return shapes;
+  const up=vec(p.head),b=rad(p.bend||0),side=sub(mul(vec(p.out),Math.cos(b)),mul(vec(p.dir),Math.sin(b)));
+  return sprigAt(vec(p),up,side).balls.map(c=>orb(c,SPRIG.ball/2));
 }
 
 // A foliage spray's hub and leaves in its head frame (garden.js buildFiller draws the same).

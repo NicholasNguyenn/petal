@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { createElasticOrbit } from './elastic.js';
-import { createGiftWrap } from './gift-wrap.js';
+import { createGiftWrap, FOLDED_IN } from './gift-wrap.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildHead, oakTexture } from './garden.js';
+import { buildHead, sprigGeo, oakTexture } from './garden.js';
 import { COLORS } from './model.js';
-import { posy, gaps, mixed, tuck } from './posy.js';
+import { posy, gaps, mixed, tuck, brim } from './posy.js';
 import { shorten } from './gift-data.js';
 import { arrival, unwrap, bloom, petalFall, stir, smooth, ARRIVAL, OPENING } from './gift-timeline.js';
 
@@ -49,15 +49,10 @@ function leafShape() {
   }
   g.computeVertexNormals(); return g;
 }
-// A spray of baby's breath: tiny white blossoms at the ends of thin twigs.
+// The same baby's breath spray the print kit makes, white all through.
 function sprayShape() {
-  const parts = [], paint = (g, hex) => { const c = new THREE.Color(hex), n = g.attributes.position.count, out = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.toArray(out, i * 3); g.deleteAttribute('uv'); g.setAttribute('color', new THREE.BufferAttribute(out, 3)); parts.push(g); };
-  for (let i = 0; i < 17; i++) {
-    const t = .62 * Math.sqrt((i + .5) / 17), a = i * 2.4, r = 38 + 7 * Math.sin(i * 4.1), end = new THREE.Vector3(Math.sin(t) * Math.cos(a), Math.sin(t) * Math.sin(a), Math.cos(t)).multiplyScalar(r);
-    paint(new THREE.SphereGeometry(1.9 + .5 * Math.sin(i * 2.2), 8, 6).translate(end.x, end.y, end.z), '#fffdf6');
-    paint(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new THREE.Vector3(), new THREE.Vector3(0, 0, r * .55), end), 5, .4, 4), '#7d9a68');
-  }
-  return mergeGeometries(parts);
+  const g = sprigGeo().clone(); g.deleteAttribute('uv');
+  return g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(.97), 3));
 }
 // One flower head as a single mesh with its colours baked in, so every flower of a kind shares it.
 const headKind = f => [f.species, f.stage, f.form, f.mm, f.width, f.color].join();
@@ -195,14 +190,15 @@ export function createGiftScene(stage, gift, { control, onPhase, onReady, onNote
     // Greenery fills what the heads leave open, and a frill of it shows under the rim; small sprays lighten the top.
     const open = gaps(bunch, heads.map(h => h.r), Math.round(6 + flowers.length * .8)), sprays = Math.min(7, Math.round(flowers.length / 4));
     batch(leafShape(), green, open.map((p, i) => ({ p, home: new THREE.Matrix4().compose(vec([p.x, p.y, p.z]).addScaledVector(vec(p.dir), -46), spun(p.dir, p.turn + Math.sin(i * 7) * .8), one.clone().multiplyScalar(56 + 8 * Math.sin(i * 3))) })));
-    if (sprays) batch(sprayShape(), petal, open.filter(p => p.reach < .9).slice(0, sprays).map((p, i) => ({ p, home: new THREE.Matrix4().compose(vec([p.x, p.y, p.z]).addScaledVector(vec(p.dir), -30), spun(p.dir, i), one) })));
+    if (sprays) batch(sprayShape(), petal, open.filter(p => p.reach < .9).slice(0, sprays).map((p, i) => ({ p, home: new THREE.Matrix4().compose(vec([p.x, p.y, p.z]).addScaledVector(vec(p.dir), -26), spun(p.dir, i), one) })));
     const crown = Math.max(...places.map((p, i) => p.z + p.dir[2] * heads[i].h)), across = 2 * Math.max(...places.map((p, i) => Math.hypot(p.x, p.y) + heads[i].r));
     const waist = 25, scale = Math.min(1.1, 212 / crown, 225 / across), top = waist + crown * scale, waistR = Math.max(9, Math.min(15, across * scale * .062));
     model.scale.setScalar(scale); model.position.y = waist;
-    const outline = [], point = new THREE.Vector3();
-    places.forEach((p, i) => { const { low, h, wide } = heads[i], turn = spun(p.dir, 0);
-      wide.forEach((r, k) => { for (let j = 0; j < 12; j++) { point.set(r * .9 * Math.cos(j * Math.PI / 6), r * .9 * Math.sin(j * Math.PI / 6), low + (h - low) * (k + .5) / wide.length).applyQuaternion(turn); outline.push([Math.hypot(p.x + point.x, p.y + point.y) * scale, waist + (p.z + point.z) * scale]); } }); });
-    const { height, rim } = tuck(outline, waist, waistR);
+    // Where the petals really are, as [angle from the front, radius, height]: the paper is cut to pass below them.
+    const petalAt = [], point = new THREE.Vector3();
+    for (const mesh of batches) { const from = mesh.geometry.attributes.position, each = Math.ceil(from.count / 900); items.filter(item => item.holder === mesh && mesh.material === petal).forEach(({ home }) => {
+      for (let i = 0; i < from.count; i += each) { point.fromBufferAttribute(from, i).applyMatrix4(home).multiplyScalar(scale); petalAt.push([Math.atan2(point.x, -point.y), Math.hypot(point.x, point.y), waist + point.z]); } }); }
+    const { height, rim } = tuck(petalAt.map(([, r, y]) => [r, y]), waist, waistR), edge = brim(petalAt, y => (waistR + (rim - waistR) * (y - waist) / (height - waist)) * FOLDED_IN - 2.6, .7 * rim);
     const facing = d => { const z = vec(d), y = new THREE.Vector3(-d[1], d[0], 0).normalize(); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(y.clone().negate().cross(z), y.negate(), z)); };   // the leaf arches in toward the middle
     // Leaves stand just inside the paper, so where the heads leave a gap you see green and not bare stems.
     const inner = Math.min(18, 4 + flowers.length);
@@ -211,7 +207,7 @@ export function createGiftScene(stage, gift, { control, onPhase, onReady, onNote
       const p = { x: out * Math.cos(a), y: out * Math.sin(a), z, reach: .8 };
       return { p, home: new THREE.Matrix4().compose(vec([p.x, p.y, p.z]), facing(dir), new THREE.Vector3(long * .7, Math.min(long * .75, .6 * rim / scale), long * (1 + .12 * Math.sin(i * 11)))) };
     }));
-    wrapper = createGiftWrap(gift.wrap, { radius: Math.max(16, Math.min(66, across * scale * .31)), height, rim, waist, waistR, closedHeight: Math.max(130, top * .97), reach: across * scale * .56, land: [mobile ? -52 : -104, mobile ? 92 : 104], tag: giftTag(gift.to.trim()) });
+    wrapper = createGiftWrap(gift.wrap, { radius: Math.max(16, Math.min(66, across * scale * .31)), height, rim, brim: edge, waist, waistR, closedHeight: Math.max(130, top * .97), reach: across * scale * .56, land: [mobile ? -52 : -104, mobile ? 92 : 104], tag: giftTag(gift.to.trim()) });
     parcel.add(wrapper); foot = waistR * 1.9; contact.scale.setScalar(foot * 3); contact.visible = true;
     // A few petals in the bouquet's own colours, shaken loose as the paper opens.
     const shape = petalShape(), petalled = flowers.filter(f => f.species !== 'lavender');

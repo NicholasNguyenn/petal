@@ -6,7 +6,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { COLORS, SPECIES, HOLDER, VASE, vaseFor, SLIM, slimTaper, slimRadius, LAYER, FILLER, THIN, SPRIG, LAVENDER, lavenderFlorets, DAISY_CENTER, KINK, arrange, design, centerSize, petalPoint, petalCup, petalGrid, leafPoint, stemPieces, slimPieces, connectorPoint, connectorOffset, stemPlan, vaseFlutes, fluted, GLAZES } from './model.js';
+import { COLORS, SPECIES, HOLDER, VASE, vaseFor, SLIM, slimTaper, slimRadius, LAYER, FILLER, THIN, SPRIG, sprigTwigs, LAVENDER, lavenderFlorets, DAISY_CENTER, KINK, arrange, design, centerSize, petalPoint, petalCup, petalGrid, leafPoint, stemPieces, slimPieces, connectorPoint, connectorOffset, stemPlan, vaseFlutes, fluted, GLAZES } from './model.js';
 
 import { landing, stemTiming, pieceTiming } from './assembly.js';
 import { swayState, swayPivot, stepSway, turnFor, bumpCrowns } from './sway.js';
@@ -325,7 +325,16 @@ function buildStem(at, leaves, index) {
 // A thin flower as printed flat and stood up (scad/parts.scad thin_lavender / thin_sprig): a foot on the peg,
 // then one curving 4 mm stem in the plane of its peg's lean, with flat buds or blossom clusters.
 const footGeo = new THREE.CylinderGeometry(5, 5, THIN.foot, 20).rotateX(Math.PI / 2).translate(0, 0, THIN.foot / 2);
-const hubGeo = new THREE.CylinderGeometry(SPRIG.hubD / 2, SPRIG.hubD / 2, SPRIG.hubH, 24);
+// The printed baby's breath spray (scad/parts.scad sprig_top) in one mesh, its stem's tip at the origin and z up it.
+let spray = null;
+export function sprigGeo() {
+  if (spray) return spray;
+  const turned = (points, n) => new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), n).rotateX(Math.PI / 2), R = SPRIG.ball / 2, t = SPRIG.twig / 2, slope = Math.asin((R - t) / SPRIG.taper);
+  const parts = [turned([[0, -SPRIG.socket], [SPRIG.collar / 2, -SPRIG.socket], [SPRIG.collar / 2, SPRIG.root], [2.2, SPRIG.root + 3], [0, SPRIG.root + 3]], 24)];
+  for (const [lean, turn, length] of sprigTwigs) parts.push(turned([[1.3, 0], [t, length - SPRIG.taper], ...Array.from({ length: 9 }, (_, i) => { const a = -slope + (Math.PI / 2 + slope) * i / 8; return [R * Math.cos(a), length + R * Math.sin(a)]; })], 12)
+    .rotateY(deg(lean)).rotateZ(deg(turn)).translate(0, 0, SPRIG.root));
+  return spray = mergeGeometries(parts);
+}
 function buildThin(p, kind, color, index) {
   const g = new THREE.Group();
   const x = new THREE.Vector3(p.out.x, p.out.y, p.out.z), z = new THREE.Vector3(p.dir.x, p.dir.y, p.dir.z);
@@ -360,23 +369,10 @@ function buildThin(p, kind, color, index) {
       m.rotation.y=b*bud.s/p.len-deg(bud.angle);part.add(m);
     }
   } else {
-    // A hub on the tip holds SPRIG.fins flat fins all round, each a fan of twigs ending in clusters of tiny florets.
-    const up = along(p.len), side = across(p.len), top = at(p.len).addScaledVector(up, SPRIG.hubH - SPRIG.socket);
-    const hub = shadow(new THREE.Mesh(hubGeo, plastic(GREEN, 0.5)));
-    hub.position.copy(top).addScaledVector(up, -SPRIG.hubH / 2);
-    hub.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), up);
-    g.add(printed(hub));
-    for (let k = 0; k < SPRIG.fins; k++) {
-      part = printed(new THREE.Group()); g.add(part);
-      const radial = side.clone().applyAxisAngle(up, (2 * Math.PI * k) / SPRIG.fins), root = top.clone().addScaledVector(radial, SPRIG.root);
-      for (const [ang, len] of SPRIG.twigs) {
-        const a = deg(ang), dir = up.clone().multiplyScalar(Math.cos(a)).addScaledVector(radial, Math.sin(a));
-        const square = radial.clone().multiplyScalar(Math.cos(a)).addScaledVector(up, -Math.sin(a));  // in the fin, across the twig
-        const end = root.clone().addScaledVector(dir, len);
-        tube([root, end], 1.1);
-        for (const [u, v] of SPRIG.florets) dot(end.clone().addScaledVector(square, u).addScaledVector(dir, v), SPRIG.floret, SPRIG.floret, SPRIG.floret, color);
-      }
-    }
+    const up = along(p.len), side = across(p.len), top = shadow(new THREE.Mesh(sprigGeo(), plastic(color)));
+    top.position.copy(at(p.len));
+    top.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, up.clone().cross(side), up));
+    g.add(printed(top));
   }
   return g;
 }

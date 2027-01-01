@@ -20,8 +20,7 @@ function partFor(step, rows, item) {
   if (/^leaf ring/.test(step)) { const a = step.match(/^leaf ring at ([\d.]+) degrees/); return { row: find(g => g.piece === 'leaf'), qty: 1, caption: 'leaf', chip: a ? `${mm(a[1])}° leaf` : 'leaf' }; }
   if ((m = step.match(/^([\d.]+)° connector/))) return { row: find(g => g.piece === 'head_connector' && g.angle === +m[1]), qty: 1, caption: `${mm(m[1])}° joint` };
   if ((m = step.match(/^([\d.]+) mm flat /))) return { row: find((g, r) => /^thin_/.test(g.piece) && g.length === +m[1] && g.piece === (item.species === 'lavender' ? 'thin_lavender' : 'thin_sprig') && r.color === (item.color || 'green')), qty: 1, caption: `${mm(m[1])} mm` };
-  if (step === 'hub onto the stem tip') return { row: find(g => g.piece === 'sprig_hub'), qty: 1, caption: 'hub' };
-  if ((m = step.match(/^(\d+) floret fins/))) return { row: find(g => g.piece === 'sprig_fin'), qty: +m[1], caption: 'fin', chip: `${m[1]} fins` };
+  if (step === 'spray onto the stem tip') return { row: find(g => g.piece === 'sprig_top'), qty: 1, caption: 'spray' };
   if ((m = step.match(/^foliage spray( \w+)?$/))) return { row: find((g, r) => g.piece === 'slim_foliage' && r.name === `Foliage sprays${m[1] || ''}`), qty: 1, caption: 'spray' };
   if (HEAD.has(step)) {
     const piece = design(item).find(q => (q.role || q.piece) === step), key = geometryKey(piece);
@@ -39,7 +38,6 @@ function sayStem(lists, item, { head, many, pictured }) {
   const leaves = all.map(t => t.match(/^leaf ring at ([\d.]+) degrees/)).filter(Boolean).map(m => `${mm(m[1])}°`);
   if (leaves.length) notes.push(many ? 'Turn each leaf ring to its angle; the next piece clamps it.' : `Leaf ring${leaves.length > 1 ? 's' : ''} at ${leaves.join(' and ')}; the next piece clamps ${leaves.length > 1 ? 'each' : 'it'}.`);
   if (all.some(t => /connector/.test(t))) notes.push('Joint: groove in, flower out.');
-  if (all.some(t => /floret fins/.test(t))) notes.push('Fins slide down into the hub slots.');
   return notes.join(' ');
 }
 const sayHead = (layers, item, names, many) => `${many ? `Every ${item.species} head (${names})` : `Head ${names}`}: ${layers.map(t => t === 'sepals' ? 'sepal star' : t === 'center' ? 'center' : `${item.species} petals`).join(', then ')}, pressed together in order.${many ? ' Build each as many times as shown.' : ''}`;

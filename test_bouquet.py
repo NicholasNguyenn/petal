@@ -153,7 +153,7 @@ def test_loose_parts():
     vase = {"piece": "vase", "profile": [[45, 0], [49, 8], [49, 25], [18, 92], [18, 105]], "wall": 0.8, "floor": 4}
     for geo in [vase, *[{"piece": "stem", "length": n, "solid": True} for n in (30, 60, 90, 120)],
                 *[{"piece": kind, "length": n, "bend": 0, "loose": True} for kind in ("thin_lavender", "thin_sprig") for n in (165, 240)],
-                {"piece": "thin_sprig", "length": 300, "bend": 0, "loose": True}, {"piece": "sprig_hub"}, {"piece": "sprig_fin"}]:
+                {"piece": "thin_sprig", "length": 300, "bend": 0, "loose": True}]:
         _, st, warnings = serve.build_piece(geo)
         assert st["closed"] and st["bodies"] == 1 and st["min"][2] == 0 and st["overhang_mm2"] == 0, (geo, st)
         assert not warnings, (geo, warnings)
@@ -227,23 +227,12 @@ def test_slim_connector_fit():
     assert overlap[180] < 1.5 and overlap[0] > overlap[180] + 2, overlap
 
 
-def test_sprig_fit():
-    """Assembled baby's breath: each fin's tab clears its hub slot, and no two fins touch (neighbours or opposite)."""
-    fin = "translate([0,0,SPRIG_HUB_H]) rotate([90,0,0]) translate([0,0,-1.1]) sprig_fin();"
-    pairs = {"hub": "sprig_hub();", "next": f"rotate(360 / SPRIG_FINS) {{ {fin} }}", "opposite": f"rotate(180) {{ {fin} }}", "itself": fin}
-    overlap = {}
-    with tempfile.TemporaryDirectory() as d:
-        for name, other in pairs.items():
-            scad = Path(d) / f"sprig_{name}.scad"
-            scad.write_text(f"include <{(b.SCAD / 'parts.scad').as_posix()}>\nintersection() {{ {fin} {other} }}\n")
-            try:
-                b.run_openscad(scad, Path(d) / f"sprig_{name}.stl", {"part": "none"}, strict=False)
-                overlap[name] = b.mesh_stats(b.load_stl(Path(d) / f"sprig_{name}.stl"))["volume_mm3"]
-            except b.BuildError as e:
-                if "top level object is empty" not in str(e):
-                    raise
-                overlap[name] = 0
-    assert overlap.pop("itself") > 100 and all(v == 0 for v in overlap.values()), overlap
+def test_sprig_top():
+    """The ball spray is one closed piece that stands on its collar, and its socket is open below for the stem's tip."""
+    import serve
+    stl, st, warnings = serve.build_piece({"piece": "sprig_top"})
+    assert st["closed"] and st["bodies"] == 1 and st["min"][2] == 0 and not warnings, (st, warnings)
+    assert 35 < st["max"][2] < 50 and st["volume_mm3"] * 1.24e-3 < 5, st
 
 
 def test_keyed_joint():

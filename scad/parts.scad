@@ -336,39 +336,37 @@ module thin_lavender(len, bend) {
     translate(arc_pt(len, bend, bud[0])) rotate(arc_turn(len, bend, bud[0])) translate([bud[1], 0, 0]) rotate(bud[4]) lavender_floret(bud[2], bud[3]);
 }
 
-// Baby's breath as its own small round bouquet, a slotted X of n: the flat stem's tip pushes into a hub, and
-// SPRIG_FINS identical flat fins slide into its slots all round. A fin is a tab plus twigs [angle out from the
-// stem, length] rooted SPRIG_ROOT off the axis, each ending in a cluster of tiny flat florets. These
-// numbers are app/model.js SPRIG (app/model.test.mjs checks).
-SPRIG_FINS = 6;
-SPRIG_ROOT = 6;
-SPRIG_HUB_D = 12;
-SPRIG_HUB_H = 12;
+// Baby's breath: a loose spray of little balls on thin twigs, in one piece. Printed upright: the collar's socket takes the
+// flat stem's tip (45-degree roof, no support), and no twig leans more than SPRIG_LEAN. These numbers and the
+// twigs' pattern are app/model.js SPRIG and sprigTwigs (app/model.test.mjs checks).
+SPRIG_BALLS = 15;
+SPRIG_LEAN = 38;
+SPRIG_REACH = 30;
+SPRIG_UNEVEN = 0.04;
+SPRIG_BALL = 5;
+SPRIG_TWIG = 1.8;
+SPRIG_TAPER = 3.5;
+SPRIG_COLLAR = 8.4;
+SPRIG_COLLAR_H = 9.5;
 SPRIG_SOCKET = 6;
-SPRIG_FLORET = 2.1;
-SPRIG_SLOT = 2.6;
-SPRIG_TWIGS = [[26, 7], [46, 8], [66, 7], [86, 6]];
-SPRIG_FLORETS = [[0, 0], [-2, -2.2], [2, -2]];
-// A tiny five-petal floret, SPRIG_FLORET in radius.
-module flat_blossom() { for (i = [0 : 4]) rotate(i * 72) translate([SPRIG_FLORET - 1, 0, 0]) cylinder(d = 2, h = BLOOM_T, $fn = 12); cylinder(d = 1.6, h = BLOOM_T, $fn = 12); }
 module thin_sprig(len, bend) { flat_stem(len, bend); }
-// Printed upright: a socket for the flat stem's tip (45-degree roof, no support) and radial slots from the top.
-module sprig_hub() {
-  w = FLAT_W + 0.4; t = FLAT_T + 0.4;
+module sprig_top() {
+  w = FLAT_W + 0.4; t = FLAT_T + 0.4; R = SPRIG_BALL / 2; slope = asin((R - SPRIG_TWIG / 2) / SPRIG_TAPER);
   difference() {
-    cylinder(d = SPRIG_HUB_D, h = SPRIG_HUB_H, $fn = 48);
+    union() {
+      cylinder(d = SPRIG_COLLAR, h = SPRIG_COLLAR_H, $fn = 48);
+      translate([0, 0, SPRIG_COLLAR_H]) cylinder(d1 = SPRIG_COLLAR, d2 = 4.4, h = 3, $fn = 48);
+    }
     translate([-w / 2, -t / 2, -0.01]) cube([w, t, SPRIG_SOCKET + 0.01]);
     translate([0, 0, SPRIG_SOCKET]) linear_extrude(height = w / 2, scale = 0) square([w, t], center = true);
-    for (k = [0 : SPRIG_FINS - 1]) rotate(k * 360 / SPRIG_FINS) translate([3.4, -SPRIG_SLOT / 2, SPRIG_HUB_H - 8]) cube([SPRIG_HUB_D, SPRIG_SLOT, 9]);
   }
-}
-// Printed flat: the tab slides 8 mm down a hub slot; the florets stand 0.8 mm prouder than the twigs.
-module sprig_fin() {
-  translate([3.6, -8, 0]) cube([SPRIG_ROOT + 1 - 3.6, 8.01, 2.2]);
-  for (tw = SPRIG_TWIGS) translate([SPRIG_ROOT, 0]) rotate(-tw[0]) {
-    translate([-1, 0, 0]) cube([2, tw[1], 2.2]);
-    for (c = SPRIG_FLORETS) translate([c[0], tw[1] + c[1]]) flat_blossom();
-  }
+  for (i = [0 : SPRIG_BALLS - 1]) let(len = SPRIG_REACH * (1 - SPRIG_UNEVEN * ((i * 7) % 5)))
+    translate([0, 0, SPRIG_COLLAR_H]) rotate(i * 137.508) rotate([0, SPRIG_LEAN * sqrt((i + 0.5) / SPRIG_BALLS), 0]) {
+      cylinder(d1 = 2.6, d2 = SPRIG_TWIG, h = len, $fn = 16);
+      // The ball tapers into its twig, which carries its underside.
+      translate([0, 0, len - SPRIG_TAPER]) cylinder(r1 = SPRIG_TWIG / 2, r2 = R * cos(slope), h = SPRIG_TAPER - R * sin(slope), $fn = 32);
+      translate([0, 0, len]) sphere(d = SPRIG_BALL, $fn = 32);
+    }
 }
 
 // Sits on an insert peg (keyed, so its slot faces the way the peg leans); the flat flower's tab slides in.
@@ -473,8 +471,7 @@ else if (part == "bend") bend();
 else if (part == "thin_lavender") rotate(45 + THIN_BEND / 2) thin_lavender(THIN_LEN, THIN_BEND);
 else if (part == "thin_sprig") rotate(45 + THIN_BEND / 2) thin_sprig(THIN_LEN, THIN_BEND);
 else if (part == "foot") foot();
-else if (part == "sprig_hub") sprig_hub();
-else if (part == "sprig_fin") sprig_fin();
+else if (part == "sprig_top") sprig_top();
 else if (part == "foliage") foliage();
 else if (part == "slim_foliage") foliage(FOLIAGE_HUB, true);
 else if (part == "bucket") bucket();

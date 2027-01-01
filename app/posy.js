@@ -57,14 +57,23 @@ export function gaps({ radius, rise, spots, widest }, sizes, count) {
 // Where wrapping paper stops: a straight cone from the tie, tucked under the outermost heads so they spill over it.
 // `points` are [radius, height] samples of the heads. Returns the paper's {height, rim} (its top edge and radius there).
 export function tuck(points, waist, waistR, spill = .84) {
-  const widest = Math.max(...points.map(p => p[0]));
-  const low = Math.min(...points.map(p => p[1]));
+  const least = pick => points.reduce((n, p) => Math.min(n, pick(p)), Infinity), widest = -least(p => -p[0]), low = least(p => p[1]);   // (too many points to spread into Math.min)
   let best = { height: low - 4, rim: waistR + .12 * (low - 4 - waist) };   // a flower or two: a narrow cone up to the blooms
   for (let slope = .12; slope < 2.5; slope += .02) {
-    const height = Math.min(...points.map(([r, y]) => r > waistR + slope * (y - waist) ? y : Infinity));
+    const height = least(([r, y]) => r > waistR + slope * (y - waist) ? y : Infinity);
     if (!Number.isFinite(height)) break;
     best = { height, rim: waistR + slope * (height - waist) };
     if (best.rim >= widest * spill) break;
   }
   return best;
+}
+// How high the paper may reach in each direction: everywhere just below the lowest petal that leans out past it.
+// `points` are [angle, radius, height] of the petals, `wall(height)` the paper's innermost radius there. Returns a
+// function of the angle; it dips and rises gently and by no more than `climb`, so the edge still looks cut and not nibbled.
+export function brim(points, wall, climb = 60, gap = 2, bins = 120) {
+  const at = a => Math.floor(((a / TAU) % 1 + 1) % 1 * bins) % bins, limit = new Array(bins).fill(Infinity), near = (list, i, reach, pick) => pick(Array.from({ length: 2 * reach + 1 }, (_, k) => list[(i + k - reach + bins) % bins]));
+  for (const [a, r, y] of points) if (r + gap > wall(y)) { const i = at(a); limit[i] = Math.min(limit[i], y - gap); }
+  const top = Math.min(...limit) + climb, capped = limit.map(v => Math.min(v, top)), low = capped.map((_, i) => near(capped, i, 6, v => Math.min(...v)));
+  const soft = low.map((_, i) => near(low, i, 5, v => v.reduce((n, x) => n + x, 0) / v.length));
+  return a => { const u = ((a / TAU) % 1 + 1) % 1 * bins - .5, i = Math.floor(u), k = u - i; return soft[(i + bins) % bins] * (1 - k) + soft[(i + 1) % bins] * k; };
 }
