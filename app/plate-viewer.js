@@ -120,8 +120,8 @@ export function createPlateViewer(host,colorHex) {
   }
   function describe(){
     const n=plan.plates.length,plate=plan.plates[selected];
-    save.disabled=!renderer;title.textContent=sampleMode?`Reference plate ${plate.number}`:`Plate ${plate.number} of ${n}`;
-    subtitle.textContent=sampleMode?'256 × 256 mm reference bed · choose your printer to calculate your plates.':`${plate.kind==='fit'?'Joint test first':plate.kind==='vase'?'Vase only':'Bouquet pieces'} · ${plate.parts.length} ${plate.parts.length===1?'piece':'pieces'} · ${plate.colors.join(', ')} · ${plan.printer.width} × ${plan.printer.depth} mm`;
+    save.disabled=!renderer;title.textContent=sampleMode?'Example plate':`Plate ${plate.number} of ${n}`;
+    subtitle.textContent=sampleMode?'An example, until your own parts are ready.':`${plate.kind==='fit'?'Fit test, print it first':plate.kind==='vase'?'Vase only':'Bouquet pieces'} · ${plate.parts.length} ${plate.parts.length===1?'piece':'pieces'} · ${plate.colors.join(', ')} · ${plan.printer.width} × ${plan.printer.depth} mm`;
     previous.disabled=selected===0;next.disabled=selected===n-1;previous.hidden=next.hidden=n<2;
     list.replaceChildren();const counts=new Map();for(const p of plate.parts){const key=`${p.name} · ${p.color}`;counts.set(key,(counts.get(key)||0)+1);}for(const [name,count]of counts)list.append(el('li',`${count} × ${name}`));
     renderer?.domElement.setAttribute('aria-label',`Plate ${plate.number}: ${plate.parts.length} printed parts on a ${plan.printer.width} by ${plan.printer.depth} millimeter bed`);
@@ -169,7 +169,7 @@ export function createPlateViewer(host,colorHex) {
     cancelAnimationFrame(frame);frame=0;drag=null;
     plan=nextPlan;rows=nextRows;sampleMode=sample;selected=THREE.MathUtils.clamp(selected,0,Math.max(0,plan.plates.length-1));
     if(!plan.plates.length){disposeAll();renderer?.clear();save.disabled=true;title.textContent='No parts fit this plate';subtitle.textContent='Adjust the build volume to see a layout.';previous.hidden=next.hidden=true;list.replaceChildren();return;}
-    describe();status.textContent=renderer?'Loading the checked part shapes…':'3D preview unavailable. Showing measured footprints instead.';
+    describe();status.textContent=renderer?'Loading the part shapes…':'3D preview unavailable. Showing measured footprints instead.';
     const needed=rows.filter(r=>r.mesh&&!assets.has(r.file+'|'+r.mesh));
     let cursor=0;await Promise.all(Array.from({length:Math.min(4,needed.length)},async()=>{while(cursor<needed.length){const r=needed[cursor++];let entry;try{
       const response=await fetch(r.mesh,{signal:AbortSignal.timeout(30000)});if(!response.ok)throw new Error('Part preview could not load.');const geometry=new STLLoader().parse(await response.arrayBuffer());entry={geometry};
@@ -177,7 +177,7 @@ export function createPlateViewer(host,colorHex) {
     if(own!==generation)return;
     for(const r of rows){const entry=assets.get(r.file+'|'+r.mesh);if(entry)assets.set(r.file,entry);}
     const failed=rows.some(r=>r.mesh&&assets.get(r.file)?.error);
-    status.textContent=failed?'Some part shapes could not load. Reload this page to retry.':renderer?(sample?'Reference model · not a printer-specific plan.':'Checked STL geometry · original scale. Upright parts keep their support-free print orientation.'):'3D preview unavailable. Showing measured footprints instead.';
+    status.textContent=failed?'Some part shapes could not load. Reload this page to retry.':renderer?(sample?'An example bed. Choose your printer to see your own plates.':'The real part shapes at full size, standing the way they print.'):'3D preview unavailable. Showing measured footprints instead.';
     disposeAll();heights.clear();pos=selected;vel=0;
     if(!renderer){showFallback();return;}redraw();
   }
@@ -188,7 +188,7 @@ export function createPlateViewer(host,colorHex) {
     if(!assets.has('model-flower'))assets.set('model-flower',{geometry:new THREE.ExtrudeGeometry(petal,{depth:3,bevelEnabled:true,bevelSize:1,bevelThickness:1,bevelSegments:2,steps:1})});
     plan={printer:{width:256,depth:256},plates:[{number:1,kind:'parts',colors:['pink','green'],parts:Array.from({length:9},(_,i)=>({file:'model-flower',name:'Sample petal layer',color:i%3?'pink':'cream',copy:i+1,x:45+i%3*65,y:45+Math.floor(i/3)*65,width:38,depth:38}))}]};
     rows=[];disposeAll();heights.clear();selected=0;pos=0;vel=0;details.hidden=true;
-    status.textContent='Reference model · your checked part shapes will replace this as they become ready.';describe();
+    status.textContent='';describe();
     if(!renderer){showFallback();return;}redraw();
   }
   const originalShow=show;return {sample,show:(...args)=>{details.hidden=false;return originalShow(...args);}};

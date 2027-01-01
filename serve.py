@@ -7,15 +7,19 @@ from OpenSCAD or the indexed Meshy rose, checks every mesh, and returns a ZIP of
 The checks are geometry only: nothing exported here has been printed.
 """
 import base64
+import ctypes
 import io
 import json
 import math
+import os
 import re
 import shutil
 import sys
 import socket
 import threading
 import zipfile
+from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -42,7 +46,7 @@ PIECES = {"head", "center", "stem", "slim_stem", "head_connector", "bend", "leaf
 # Crush-rib heights the coupon tests (holes 1 to 5) and the sockets can be made with. 0.4 is the standard.
 JOINT_RIBS = (0.1, 0.2, 0.3, 0.4, 0.5)
 # The fit test for the keyed joint. A full kit holds it only when the order turns it on (calibration.fitTest);
-# the small calibration kit always holds it.
+# the small test kit always holds it.
 FIT_TEST = [{"name": "Fit coupon", "detail": "print and test first", "color": "any", "qty": 1, "geometry": {"piece": "coupon"}},
             {"name": "Test peg", "detail": "print and test first", "color": "any", "qty": 1, "geometry": {"piece": "test_peg"}}]
 # Head designs may come from a model, so every number is range-checked before OpenSCAD sees it.
@@ -240,6 +244,11 @@ def part_grams(geo, tris, volume):
 
 
 CHECKED = {}  # STL file -> its mesh check, so the next measure or kit in this run only checks new parts
+# The same checks kept beside the STLs for the next run. Changing the checking code or the printer profile makes new ones.
+CHECKER = b.digest(Path(__file__).read_text(encoding="utf-8"), Path(b.__file__).read_text(encoding="utf-8"), PROFILE)
+# Parts render side by side, this many at most. Each keeps its PETAL_OPENSCAD_MEMORY_MB cap; the real ones use about 50 MB.
+POOL = ThreadPoolExecutor(max(1, min(6, (os.cpu_count() or 2) - 1)))
+MAKING = defaultdict(threading.Lock)  # one lock per STL name, so rows or requests sharing a part render it once
 
 
 def build_piece(geo):
@@ -252,6 +261,11 @@ def build_piece(geo):
         d["RIB"] = rib
     source = (MASTERS[d["mesh"]] if "garden" in d else PARTS_SCAD).read_text(encoding="utf-8")
     stl = CACHE / f"{b.digest(source, d)}.stl"
+    with MAKING[stl.name]:
+        return make_piece(geo, d, rib, source, stl)
+
+
+def make_piece(geo, d, rib, source, stl):
     if not stl.exists():
         CACHE.mkdir(parents=True, exist_ok=True)
         tmp = stl.with_suffix(".part.stl")
@@ -260,6 +274,12 @@ def build_piece(geo):
         else:
             b.run_openscad(PARTS_SCAD, tmp, d)
         tmp.replace(stl)
+    check = stl.with_name(f"{stl.stem}-{CHECKER}.json")
+    if stl not in CHECKED and check.exists():
+        try:
+            CHECKED[stl] = tuple(json.loads(check.read_text(encoding="utf-8")))
+        except ValueError:
+            pass  # cut short by a crash: check the mesh again
     if stl in CHECKED:
         return stl.read_bytes(), *CHECKED[stl]
     tris = b.load_stl(stl)
@@ -272,6 +292,7 @@ def build_piece(geo):
     st["mesh"] = "api/mesh/" + stl.name
     st["grams"] = round(float(part_grams(geo, tris, st["volume_mm3"])), 3)
     CHECKED[stl] = st, warnings
+    check.write_text(json.dumps(CHECKED[stl]), encoding="utf-8")
     return stl.read_bytes(), st, warnings
 
 
@@ -279,7 +300,7 @@ def slug(text):
     return re.sub(r"[^a-z0-9]+", "-", str(text).lower()).strip("-")
 
 
-NO_FIT_TEST = ["## Fit test", "This kit has no fit coupon or test peg. To check the keyed joints before printing everything, turn on the joint fit test when you download the kit, or print the small calibration kit.", ""]
+NO_FIT_TEST = ["## Fit test", "This kit has no fit coupon or test peg. To check the keyed joints before printing everything, tick the fit test when you download the kit, or print the small test kit from the same page.", ""]
 
 
 def filament_lines(m):
@@ -289,14 +310,14 @@ def filament_lines(m):
         colors[r["color"]] = colors.get(r["color"], 0) + r["grams"] * r["qty"]
     each = ", ".join(f"{c if c != 'any' else 'any color, for the fit test'} {max(1, round(g))} g" for c, g in sorted(colors.items(), key=lambda x: -x[1]))
     return ["", "## Filament and time, estimated", f"About {max(1, round(sum(colors.values())))} g of PLA: {each}.",
-            *([f"Roughly {e['low']:.0f} to {e['high']:.0f} hours of printing in all, and about ${e['cost']:.2f} of filament at ${e['perKg']:.2f} per kg."] if e else []),
+            *([f"Roughly {e['low']:.0f} to {e['high']:.0f} hours of printing in all, and about ${round(e['cost'])} of filament at ${e['perKg']:.2f} per kg."] if e else []),
             "This comes from each part's volume and surface, not from a slicer: a 1 mm skin with 15% infill inside, and the vase as a single 0.45 mm wall. Brims, color-change waste and failed prints are extra. Your slicer has the real numbers."]
 
 
 def parts_list(m):
     out = ["# Petal print kit", "", f"Request: {m['request'] or '(none)'}", "",
            "Nothing in this kit has been printed. Each piece passed geometry checks (closed, one body, flat on the bed, fits the build volume); that doesn't prove it prints well or fits.", "",
-           f"Joint calibration: hole {int(m.get('calibration', {}).get('rib', 0.4) * 10)}. Test with the actual printer, filament and profile before the full kit.", "",
+           f"Joint fit: made for test hole {int(m.get('calibration', {}).get('rib', 0.4) * 10)}. Test with the actual printer, filament and profile before the full kit.", "",
            "| File | Piece | Color | Qty | Size (mm) | Each (g) | Notes |", "|---|---|---|---|---|---|---|"]
     for r in m["rows"]:
         piece = f"{r['name']} ({r['detail']})" if r["detail"] else r["name"]
@@ -380,7 +401,25 @@ def calibration_order(order):
     return {**order, "rows": rows, "builds": [], "collisions": [], "print_plan": None, "calibration_only": True}
 
 
-def measure_order(order):
+def built(rows, progress=None):
+    """Each row with its checked part, in order, while the pool works ahead. progress(done, total) hears about every one."""
+    jobs = [POOL.submit(build_piece, row.get("geometry") or {}) for row in rows]
+    try:
+        for i, row in enumerate(rows, 1):
+            try:
+                part = jobs[i - 1].result()
+            except (Rejected, b.BuildError) as error:
+                raise Rejected(f"{str(row.get('name') or 'piece')[:80]}: {error}")
+            jobs[i - 1] = None  # let go of its STL
+            yield i, row, part
+            if progress:
+                progress(i, len(rows))
+    finally:
+        for job in filter(None, jobs):
+            job.cancel()
+
+
+def measure_order(order, progress=None):
     """Use checked mesh bounds, including the two real fit-test pieces when the kit holds them."""
     if not isinstance(order, dict):
         raise Rejected("send a bouquet object")
@@ -388,25 +427,20 @@ def measure_order(order):
     if not isinstance(rows, list) or not 1 <= len(rows) <= 100:
         raise Rejected("send 1 to 100 kit rows")
     measured, fit = [], len(FIT_TEST) if wants_fit_test(order) else 0
-    for i, row in enumerate(kit_rows(order), 1):
+    for i, row, (_, st, warnings) in built(kit_rows(order), progress):
         name, color, detail = (str(row.get(k) or "")[:80] for k in ("name", "color", "detail"))
-        geo = row.get("geometry") or {}
-        try:
-            _, st, warnings = build_piece(geo)
-        except (Rejected, b.BuildError) as error:
-            raise Rejected(f"{name or 'piece'}: {error}")
         measured.append({"file": part_filename(i, name, detail, color), "name": name,
                          "detail": detail, "color": color, "qty": whole(row, "qty", 1, 1000),
-                         "piece": geo["piece"], "fit_test": i <= fit,
+                         "piece": row["geometry"]["piece"], "fit_test": i <= fit,
                          "size_mm": np.subtract(st["max"], st["min"]).round(3).tolist(), "volume_mm3": round(st["volume_mm3"], 1), "grams": st["grams"], "warnings": warnings,
                          "mesh": st.get("mesh")})
     return {"rows": measured}
 
 
 def calibration_guide(rib, sleeve):
-    """The steps that come with the small calibration kit. rib is the joint fit its short stem was made with."""
+    """The steps that come with the small test kit. rib is the joint fit its short stem was made with."""
     hole = round(rib * 10)
-    out = ["# Small calibration kit", "",
+    out = ["# Small test kit", "",
            "Print these few parts before the full kit to find the joint fit that suits your printer and filament.", "",
            "## 1. Print",
            "- Print the fit coupon, test peg and short stem with the printer, nozzle, filament, layer height and cooling you'll use for the bouquet. Keep the original scale.",
@@ -424,7 +458,7 @@ def calibration_guide(rib, sleeve):
                 "- The sleeve checks the opening and the wall only, not how the full vase stands.", ""]
     n = 4 if sleeve else 3
     out += [f"## {n}. Enter the results in Petal",
-            "On the 3D print kit page, open \"Already printed the test? Enter results\". Choose the hole, name the filament, tick \"I tested this joint fit by hand\"" + (" and enter the neck reading" if sleeve else "") + ". Every socket in the full kit is made at that hole.", "",
+            "On the last step of the 3D print kit, open \"Enter your results\" under the small test. Choose the hole" + (", enter the neck reading" if sleeve else "") + " and tick \"I tried this hole by hand\"" + ". Every socket in the full kit is made at that hole.", "",
             f"## {n + 1}. Confirm before the full print",
             f"- This kit's short stem has a real bouquet socket made at hole {hole}. If you chose a different hole, download the kit again and reprint the short stem: it should feel like the hole you chose.",
             "- Print a few full stems and try them in the full vase, with dry ballast if needed, to check lean, balance and tipping.",
@@ -433,7 +467,7 @@ def calibration_guide(rib, sleeve):
     return "\n".join(out) + "\n"
 
 
-def build_zip(order):
+def build_zip(order, progress=None):
     """order = {"request": text, "rows": the app's kit rows}. Returns ZIP bytes."""
     if not isinstance(order, dict):
         raise Rejected("send a bouquet object")
@@ -451,13 +485,9 @@ def build_zip(order):
          "calibration": order.get("calibration") or {"rib": 0.4}, "fit_test": wants_fit_test(order),
          "collisions": [f"{str(c.get('a'))[:40]} and {str(c.get('b'))[:40]}: {num(c, 'depth', 0, 1000):.1f} mm" for c in clash[:40] if isinstance(c, dict)]}
     buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        for i, row in enumerate(kit_rows(order), 1):
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as z:
+        for i, row, (data, st, warnings) in built(kit_rows(order), progress):
             name, color, detail = (str(row.get(k) or "")[:80] for k in ("name", "color", "detail"))
-            try:
-                data, st, warnings = build_piece(row.get("geometry") or {})
-            except (Rejected, b.BuildError) as e:
-                raise Rejected(f"{name or 'piece'}: {e}")
             file = part_filename(i, name, detail, color)  # variants (width, bend) stay apart
             z.writestr(file, data)
             m["rows"].append({"file": file, "name": name, "detail": detail, "color": color, "qty": whole(row, "qty", 1, 1000),
@@ -476,7 +506,7 @@ def build_zip(order):
                 raise Rejected("brief must be a short page")
             z.writestr("print-brief.html", order["brief"])
         if order.get("calibration_only"):
-            z.writestr("calibration.md", calibration_guide(m["calibration"].get("rib", 0.4), any(r.get("geometry", {}).get("piece") == "vase_neck" for r in rows)))
+            z.writestr("how-to-test.md", calibration_guide(m["calibration"].get("rib", 0.4), any(r.get("geometry", {}).get("piece") == "vase_neck" for r in rows)))
         if any(r.get("geometry", {}).get("garden") for r in rows):
             z.writestr("Rose-attribution.txt", "Pink Rose Spiral, Pink Rose Bloom and Pink Blooming Heart by Nicholas Nguyen, generated with Meshy 6 Lite (https://www.meshy.ai/). "
                        "Adapted for Petal with reinforced folds, a flat base and a keyed socket. "
@@ -486,8 +516,7 @@ def build_zip(order):
     return buf.getvalue()
 
 
-# ponytail: one build at a time (a global lock); fine for one local user
-BUILD = threading.Lock()
+PROGRESS = "application/x-ndjson"
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -560,17 +589,39 @@ class Handler(SimpleHTTPRequestHandler):
             return self.json_response({"error": "Content-Length must be a number."}, HTTPStatus.BAD_REQUEST)
         if not 0 < size <= 1_000_000:
             return self.send_error(HTTPStatus.REQUEST_ENTITY_TOO_LARGE if size else HTTPStatus.LENGTH_REQUIRED)
+        # The app asks for its progress: a JSON line after each part, then {"bytes": n} and the file itself. Once a line
+        # has gone out the status is already 200, so a part that fails ends the stream with an {"error"} line instead.
+        # A page that is closed or asks again drops the connection, which stops the work here.
+        live, started = self.headers.get("Accept") == PROGRESS, False
+
+        def line(value):
+            nonlocal started
+            if not started:
+                started = True
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", PROGRESS)
+                self.end_headers()
+            self.wfile.write(json.dumps(value).encode() + b"\n")
+
+        progress = (lambda done, total: line({"done": done, "total": total})) if live else None
         try:
             order = json.loads(self.rfile.read(size))
             status = capabilities()
             if not status["print_available"]:
                 return self.json_response({"error": status["message"]}, HTTPStatus.SERVICE_UNAVAILABLE)
-            with BUILD:
-                if self.path == "/api/measure":
-                    body, ctype, status = json.dumps(measure_order(order)).encode(), "application/json", HTTPStatus.OK
-                else:
-                    body, ctype, status = build_zip(calibration_order(order) if self.path == "/api/calibration" else order), "application/zip", HTTPStatus.OK
+            if self.path == "/api/measure":
+                body, ctype, status = json.dumps(measure_order(order, progress)).encode(), "application/json", HTTPStatus.OK
+            else:
+                body, ctype, status = build_zip(calibration_order(order) if self.path == "/api/calibration" else order, progress), "application/zip", HTTPStatus.OK
+            if started:
+                line({"bytes": len(body)})
+                self.wfile.write(body)
+                return
+        except ConnectionError:
+            return
         except (b.BuildError, ValueError, TypeError, AttributeError, OSError) as e:
+            if started:
+                return line({"error": str(e)})
             body, ctype, status = json.dumps({"error": str(e)}).encode(), "application/json", HTTPStatus.UNPROCESSABLE_ENTITY
         self.send_response(status)
         self.send_header("Content-Type", ctype)
@@ -579,13 +630,24 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
 
+class Server(ThreadingHTTPServer):
+    # A page asks for dozens of files at once, one connection each. The default line of 5 turned some away on Windows,
+    # and one missing file is enough to lose the 3D view.
+    request_queue_size = 128
+
+
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8770
+    # Parts are checked while someone writes their card, so this and the renders it starts give way to the browser.
+    if os.name == "nt":
+        ctypes.windll.kernel32.SetPriorityClass(ctypes.c_void_p(-1), 0x4000)  # this process, BELOW_NORMAL
+    else:
+        os.nice(5)
     print(f"Petal on http://127.0.0.1:{port}", flush=True)
     # Also answer on ::1. Browsers try "localhost" there first and wait 300 ms before 127.0.0.1, on every connection.
     try:
-        v6 = type("V6", (ThreadingHTTPServer,), {"address_family": socket.AF_INET6})(("::1", port), Handler)
+        v6 = type("V6", (Server,), {"address_family": socket.AF_INET6})(("::1", port), Handler)
         threading.Thread(target=v6.serve_forever, daemon=True).start()
     except OSError:
         pass
-    ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
+    Server(("127.0.0.1", port), Handler).serve_forever()

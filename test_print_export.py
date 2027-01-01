@@ -33,7 +33,7 @@ class ExportTests(unittest.TestCase):
             notes = archive.read('parts-list.md').decode()
             self.assertIn('## Fit test first', notes)
             self.assertNotIn('This kit has no fit coupon', notes)
-        # The small calibration kit is the fit test, so it always holds the coupon and peg.
+        # The small test kit is the fit test, so it always holds the coupon and peg.
         self.assertEqual([r['name'] for r in serve.kit_rows(serve.calibration_order(self.order))][:2], ['Fit coupon', 'Test peg'])
 
     def test_measured_plan_matches_zip(self):
@@ -92,7 +92,7 @@ class ExportTests(unittest.TestCase):
         self.assertEqual(neck, {**vase, 'piece':'vase_neck'})
         self.assertEqual(serve.defines(neck)['part'], 'vase_neck')
         with zipfile.ZipFile(io.BytesIO(serve.build_zip(cal))) as archive:
-            guide = archive.read('calibration.md').decode()
+            guide = archive.read('how-to-test.md').decode()
             for step in ['## 1. Print', '## 2. Test the joint', '## 3. Measure the vase neck', '## 4. Enter the results in Petal', '## 5. Confirm before the full print', 'made at hole 3.']:
                 self.assertIn(step, guide)
             self.assertEqual(json.loads(archive.read('manifest.json'))['calibration']['rib'], 0.3)

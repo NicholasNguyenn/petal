@@ -1,5 +1,5 @@
 import {needsLooseKit, sizeWords} from './builder-state.js';
-import { createExportFlow, ownWords } from './export-flow.js';
+import { answerOf, createExportFlow, ownWords } from './export-flow.js';
 import { OCCASIONS } from './occasions.js';
 import { createPlateViewer } from './plate-viewer.js';
 import { printGuide, printBrief, briefText, briefPage } from './print-guide.js';
@@ -30,7 +30,7 @@ function init() {
     return;
   }
   const order = bundle.order;
-  let measured = null, measuring = null, currentPlan = null, building = false, flow;
+  let measured = null, checking = null, currentPlan = null, building = false, drawn = false, flow;
   let plateViewer;
   const getPlateViewer=()=>plateViewer ||= createPlateViewer($('plates'),colorHex);
   const modelPlate=()=>{if(!$('print-panel').hidden)getPlateViewer().sample();};
@@ -38,16 +38,15 @@ function init() {
   if([.1,.2,.3,.4,.5].includes(calibration.rib))$('joint-fit').value=calibration.rib;
   $('test-filament').value=typeof calibration.filament==='string'?calibration.filament:'';
   const vaseRow=order.rows.find(r=>r.geometry.piece==='vase');
-  $('vase-calibration').hidden=!vaseRow;
   // The joint fit test (coupon and test peg) is opt-in: the box starts unticked on every visit and isn't remembered.
   const fitSettings=()=>({fitTest:$('include-fit-test').checked,rib:Number($('joint-fit').value),filament:$('test-filament').value, tested:$('joint-tested').checked, printer:$('printer').value, neckMeasured: vaseRow && Number($('neck-measured').value)>=1 && Number($('neck-measured').value)<=200 ? Number($('neck-measured').value) : null});
   const printOrder=()=>({...order,calibration:fitSettings()});
   function fitStatus(){
     if(currentPlan)currentPlan.calibration=fitSettings();
-    $('calibration-status').textContent=$('joint-tested').checked?'Hand-fit recorded for this session. Retest when changing filament or slicer settings.':'Physical fit hasn’t been tested yet.';
     const expected=vaseRow?(vaseRow.geometry.profile.at(-1)[0]-vaseRow.geometry.wall)*2:0;
     const actual=Number($('neck-measured').value);
-    $('neck-result').textContent=!expected?'':!actual?`Designed inner diameter: ${expected.toFixed(1)} mm.`:`Designed ${expected.toFixed(1)} mm · measured ${actual.toFixed(1)} mm. ${actual<expected-.5?'Opening is too tight. Check extrusion flow and horizontal expansion in your slicer; print the sleeve again.':Math.abs(actual-expected)>.5?'Check extrusion and dimensions, then retest the sleeve.':'Close to the designed opening. Still test a few assembled stems and check the full vase with dry ballast.'}`;
+    $('neck-result').textContent=!expected?'':!actual?`It should be about ${expected.toFixed(1)} mm.`:`It should be about ${expected.toFixed(1)} mm, and yours is ${actual.toFixed(1)} mm. ${actual<expected-.5?'That’s too tight. Check flow and horizontal expansion in your slicer, then print the ring again.':Math.abs(actual-expected)>.5?'That’s wider than planned. Check flow in your slicer, then print the ring again.':'That’s close enough.'}`;
+    filesWords();
   }
   for(const id of ['joint-fit','test-filament','joint-tested','neck-measured'])$(id).addEventListener('input',()=>{
     if(id!=='joint-tested')$('joint-tested').checked=false;
@@ -55,19 +54,39 @@ function init() {
     fitStatus();
     if(id==='joint-fit'){measured=null;measure();}
   });
-  fitStatus();
   const noPrinter=()=>$('printer').value==='none';
-  const kitNote=()=>{const fit=$('include-fit-test').checked;document.querySelector('.kit-note').textContent=noPrinter()?'One ZIP with every STL, a parts list and the brief. Send it to whoever is printing your bouquet.':(vaseRow?`The kit holds STLs and a parts list for your slicer. ${fit?'Print the joint test first, and the vase alone':'Print the vase alone'} with spiral-vase settings.`:`${fit?'Print the joint test first. ':''}Assemble the stems bottom-up, then arrange the loose flowers by hand.`)+(fit?' Physical fit still needs a small test print.':'');};
-  $('include-fit-test').addEventListener('input',()=>{kitNote();measured=null;measure();update();});
-  kitNote();
+  // What the last step says depends on whose printer it is and whether the small test has been tried.
+  function filesWords(){
+    const none=noPrinter(),tested=$('joint-tested').checked&&!none,hole=$('joint-fit').selectedOptions[0].textContent[0];
+    $('files-heading').textContent=none?'Files for whoever prints it':'Your print files';
+    document.querySelector('.kit-note').textContent=none?'One ZIP with every part as an STL file, a parts list and the brief.':`One ZIP with every part as an STL file, and a parts list. Open them in your slicer.${vaseRow?' Print the vase on its own, with spiral vase settings.':''}`;
+    $('fit-heading').firstChild.textContent=none?'Ask for the fit test first ':'Try a small test first ';
+    $('fit-intro').textContent=tested?`You tried hole ${hole}, and the kit is made to match. Put one or two stems together before you print the rest.`:`No whole Petal bouquet has been printed yet, so how tightly the parts fit is untested. ${none?'The fit test is a block with five holes and a peg. If a hole other than 4 fits best, choose it here and download the kit again.':'A few small parts show what suits your printer before you print the rest.'}`;
+    $('include-fit-test').nextElementSibling.textContent=none?'Put the fit test in the kit, on its own plate':'Or add the test block and peg to the full kit, on their own plate';
+    for(const n of [$('download-calibration'),$('test-howto'),$('test-filament').parentElement,$('joint-tested').parentElement])n.hidden=none;
+    $('vase-calibration').hidden=none||!vaseRow;for(const n of document.querySelectorAll('#test-howto [data-vase]'))n.hidden=!vaseRow;
+    document.querySelector('.fit-results summary').textContent=none?'Did another hole fit better?':'Enter your results';
+  }
+  $('include-fit-test').addEventListener('input',()=>{measured=null;measure();});
+  fitStatus();
+  // One line of real progress for whatever is being made: "Checking part 12 of 53".
+  const jobs=new Map();
+  function track(job,done,total){
+    if(done===undefined)jobs.delete(job);else jobs.set(job,[done,total]);
+    const [name,at]=[...jobs].at(-1)||[];$('checking').hidden=!name;if(!name)return;
+    if(at[1]){$('checking-bar').max=at[1];$('checking-bar').value=at[0];}else $('checking-bar').removeAttribute('value');
+    $('checking-text').textContent=at[1]?`${name} part ${Math.min(at[0]+1,at[1])} of ${at[1]}`:`${name} the parts`;
+  }
+  async function make(job,path,body,signal=AbortSignal.timeout(300000)){
+    track(job,0);
+    return answerOf(await fetch(path,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/x-ndjson'},body:JSON.stringify(body),signal}),(done,total)=>{if(!signal.aborted)track(job,done,total);});
+  }
   $('download-calibration').addEventListener('click',async()=>{
-    const button=$('download-calibration');button.disabled=true;$('calibration-status').textContent='Checking the small test parts…';
+    const button=$('download-calibration');button.disabled=true;$('download-status').textContent='';
     try{
-      const response=await fetch('api/calibration',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(printOrder()),signal:AbortSignal.timeout(300000)});
-      if(!response.ok)throw new Error((await response.json()).error||'Could not build the test kit.');
-      saveFile(await response.blob(),'application/zip','petal-calibration.zip');
-      $('calibration-status').textContent='Downloaded the coupon, peg, short stem'+(vaseRow?' and vase-neck sleeve':'')+'. Print and test these before the full kit.';
-    }catch(error){$('calibration-status').textContent=error.message;}finally{button.disabled=false;}
+      saveFile(await make('Making','api/calibration',printOrder()),'application/zip','petal-test-kit.zip');
+      $('download-status').textContent=`Downloaded petal-test-kit.zip: a block with five holes, a peg, a short stem${vaseRow?' and a ring of the vase’s neck':''}.`;$('test-howto').open=true;
+    }catch(error){$('download-status').textContent=`Couldn’t make the test kit: ${error.message}`;}finally{track('Making');button.disabled=false;}
   });
   $('export-content').hidden = false;
   try { const back = new URL(bundle.returnUrl, location.href); if (back.origin === location.origin) $('back-bouquet').href = back.pathname + back.search; } catch { /* Keep the builder link. */ }
@@ -83,7 +102,6 @@ function init() {
     title.tabIndex = -1; title.focus({ preventScroll: true });
   }
   document.querySelectorAll('[data-route]').forEach(b => b.addEventListener('click', () => flow.open(b.dataset.route)));
-  document.querySelectorAll('[data-choose]').forEach(b => b.addEventListener('click', () => flow.open('')));
 
   const draft = read(localStorage, 'petal:card-draft') || {};
   for (const key of ['to', 'from', 'message']) $(key === 'message' ? 'gift-message' : `gift-${key}`).value = typeof draft[key] === 'string' ? draft[key].slice(0, key === 'message' ? 400 : 60) : '';
@@ -109,7 +127,8 @@ function init() {
     $('preview-message').textContent = message;
     $('preview-from').textContent = from ? `— ${from}` : '';
     for (const id of ['preview-to','preview-message','preview-from']) $(id).hidden = !$(id).textContent;
-    $('preview-message').parentElement.hidden = !to && !message && !from;
+    if (!to && !message && !from) { $('preview-message').textContent = 'Your note will appear here.'; $('preview-message').hidden = false; }
+    $('preview-message').parentElement.toggleAttribute('data-empty', !to && !message && !from);
   }
   // Three messages for the occasion picked in the builder, or for any other one chosen here. They step aside once someone writes their own.
   const occasion=$('idea-occasion'),chosen=()=>OCCASIONS.find(o=>o.id===occasion.value);
@@ -147,16 +166,20 @@ function init() {
   // On the wrapping and review steps the card stage plays the real gift page in a frame, so the sender sees what
   // the recipient will: the parcel, the unwrapping and the chosen paper. It reloads when the paper changes.
   const reveal = Object.assign(document.createElement('iframe'), { id: 'reveal-preview', title: 'Your card as it will open' });
-  reveal.hidden = true; document.querySelector('#digital-panel .view-stage').append(reveal);
+  const frame = node('div', undefined, 'reveal-frame'); frame.append(reveal); frame.hidden = true; document.querySelector('#digital-panel .view-stage').append(frame);
+  reveal.addEventListener('load', () => {
+    const page = reveal.contentDocument?.body, look = () => frame.toggleAttribute('data-opened', !['loading', 'waiting'].includes(page.dataset.phase));
+    if (page) { look(); new MutationObserver(look).observe(page, { attributes: true, attributeFilter: ['data-phase'] }); }
+  });
   let revealKey = '', revealTimer = 0;
   async function syncReveal() {
     const step = new URLSearchParams(location.search).get('step'), on = !$('digital-panel').hidden && ['wrapping', 'review'].includes(step);
-    document.querySelector('#digital-panel .gift-preview').hidden = on; reveal.hidden = !on;
+    document.querySelector('#digital-panel .gift-preview').hidden = on; frame.hidden = !on;
     if (!on) return;
     try {
       const url = new URL('receive.html', location.href); url.hash = (await giftLink()).hash; url.searchParams.set('preview', '1'); url.searchParams.set('embed', '1');
       if (url.href !== revealKey) { revealKey = url.href; reveal.src = url.href; }
-    } catch { reveal.hidden = true; document.querySelector('#digital-panel .gift-preview').hidden = false; }
+    } catch { frame.hidden = true; document.querySelector('#digital-panel .gift-preview').hidden = false; }
   }
   const queueReveal = () => { clearTimeout(revealTimer); revealTimer = setTimeout(syncReveal, 250); };
   new MutationObserver(queueReveal).observe($('digital-panel'), { attributes: true, subtree: true, attributeFilter: ['hidden'] });
@@ -227,7 +250,8 @@ function init() {
     $('color-mode').value = settings.automatic ? 'automatic' : 'single';
     $('color-slots').value = settings.slots || 4;
     $('include-vase').checked = settings.includeVase !== false;
-    if (settings.id === 'none') { $('include-fit-test').checked = true; kitNote(); }
+    if (settings.id === 'none') { $('include-fit-test').checked = true; }
+    filesWords();
   }
   const price = read(localStorage, 'petal:filament-price'), perKg = () => { const n = $('filament-price').valueAsNumber; return n >= 0 && n <= 1000 ? n : 20; };
   if (Number.isFinite(price)) $('filament-price').value = price;
@@ -246,7 +270,7 @@ function init() {
     // Whoever prints it for them should try the fit test first, so it comes ticked; going back to a printer of your own unticks it.
     if (noPrinter() || lastPrinter === 'none') { $('include-fit-test').checked = noPrinter(); measured = null; }
     if (noPrinter()) $('color-mode').value = 'single';
-    lastPrinter = $('printer').value; kitNote();
+    lastPrinter = $('printer').value;
     const printer = PRINTERS.find(p => p.id === $('printer').value);
     if (printer) ['bed-width', 'bed-depth', 'bed-height'].forEach((id, i) => { $(id).value = printer.size[i]; });
     $('joint-tested').checked=false;$('neck-measured').value='';fitStatus();
@@ -255,25 +279,24 @@ function init() {
   for (const id of ['bed-width', 'bed-depth', 'bed-height', 'color-mode', 'color-slots', 'include-vase']) $(id).addEventListener('input', () => { $('joint-tested').checked=false;fitStatus();update();rememberPrinter(); });
 
   async function measure() {
-    if (measured || measuring) return;
-    $('retry-measure').hidden = true;
-    const kit = () => `${$('include-fit-test').checked} ${$('joint-fit').value}`, asked = kit();
-    measuring=(async()=>{
-      const health=await fetch('api/status',{signal:AbortSignal.timeout(10000)});
-      if(health.ok){const status=await health.json();if(!status.print_available)throw new Error(status.message);}
-      return fetch('api/measure',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(printOrder()),signal:AbortSignal.timeout(300000)});
-    })();
-    update();
+    const kit = `${$('include-fit-test').checked} ${$('joint-fit').value}`;
+    if (measured || checking?.kit === kit) return;
+    checking?.stop.abort();  // the answer for another fit test or hole is no use now; the parts it finished stay ready
+    const mine = checking = { kit, stop: new AbortController() }, late = setTimeout(() => mine.stop.abort(new Error('It took too long.')), 300000);
+    $('retry-measure').hidden = true; $('download-status').textContent = '';
+    update(); track('Checking', 0);
     try {
-      const response = await measuring;
-      if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || `The server answered ${response.status}.`);
-      measured = await response.json();
+      const health = await fetch('api/status', { signal: mine.stop.signal }), status = health.ok && await health.json();
+      if (status && !status.print_available) throw new Error(status.message);
+      const answer = JSON.parse(await (await make('Checking', 'api/measure', printOrder(), mine.stop.signal)).text());
+      if (checking === mine) measured = answer;
     } catch (error) {
-      $('download-status').textContent = `Couldn’t measure the print parts: ${error.message}. Check that the local server is running, then try again.`;
+      if (checking !== mine) return;
+      $('download-status').textContent = `Couldn’t check the print parts. ${error instanceof TypeError ? 'Petal’s server isn’t answering. Make sure it’s running, then try again.' : error.message}`;
       $('retry-measure').hidden = false;
-    } finally { measuring = null; if (asked !== kit()) { measured = null; measure(); } else update(); }  // the printer choice can change the fit test mid-way
+    } finally { clearTimeout(late); if (checking === mine) { checking = null; track('Checking'); update(); } }
   }
-  $('retry-measure').addEventListener('click', () => { $('download-status').textContent = ''; measure(); });
+  $('retry-measure').addEventListener('click', measure);
 
   function update(){updatePlan();flow?.refresh();}
   function updatePlan() {
@@ -281,7 +304,7 @@ function init() {
     $('download-kit').disabled = true; $('download-plan').disabled = true;
     const selected = PRINTERS.find(p => p.id === $('printer').value), s = printerSettings();
     $('dimensions').disabled = !selected || building;
-    for (const id of ['printer', 'color-mode', 'color-slots', 'include-vase','include-fit-test','joint-fit','test-filament','joint-tested','neck-measured','download-calibration']) $(id).disabled = building || ((id==='joint-fit'||id==='include-fit-test') && !!measuring);
+    for (const id of ['printer', 'color-mode', 'color-slots', 'include-vase','include-fit-test','joint-fit','test-filament','joint-tested','neck-measured','download-calibration']) $(id).disabled = building || (id==='download-calibration' && jobs.has('Making'));
     $('printer-source').replaceChildren();
     if (selected?.source) {
       const a = node('a', 'Manufacturer’s dimensions'); a.href = selected.source; a.target = '_blank'; a.rel = 'noopener';
@@ -299,15 +322,15 @@ function init() {
     }
     $('palette-caption').textContent = `${colors.length} filament colors in this bouquet.${!weight ? '' : noPrinter() ? ' The weights are estimates, and they’re in the brief too.' : Math.max(...Object.values(weight.colors)) < 900 ? ' The weights are estimates; one 1 kg spool of each is plenty.' : ' The weights are estimates, so buy a little extra.'}`;
     for (const n of document.querySelectorAll('.estimate')) n.hidden = !weight;
-    if (weight) { $('filament-total').textContent = `About ${rough(weight.grams)} g`; $('print-time').textContent = `${rough(weight.low)} to ${rough(weight.high)} hours`; $('filament-cost').textContent = `About $${weight.cost < 10 ? weight.cost.toFixed(2) : Math.round(weight.cost)}`; }
+    if (weight) { $('filament-total').textContent = `About ${rough(weight.grams)} g`; $('print-time').textContent = `${rough(weight.low)} to ${rough(weight.high)} hours`; $('filament-cost').textContent = !weight.cost ? '$0' : weight.cost < 1 ? 'Under $1' : `About $${rough(weight.cost)}`; }
     $('color-count').textContent = colors.length;
-    $('piece-count').textContent = rows.reduce((n, r) => n + r.qty, measured ? 0 : 2);
+    $('piece-count').textContent = rows.reduce((n, r) => n + r.qty, measured || !$('include-fit-test').checked ? 0 : 2);
     $('plate-count').textContent = '—'; $('blocked').hidden = true; $('blocked').replaceChildren(); $('plan-assumptions').hidden = true;
-    $('plan-status').textContent = !selected ? 'Choose your printer to see the plate estimate.' : measuring ? 'Measuring the printed pieces. New designs can take a few seconds per unique part.' : !measured ? 'Part measurements are needed before the plate estimate is ready.' : '';
-    $('plan-summary')?.setAttribute('aria-busy', String(!!measuring));
+    $('plan-status').textContent = !selected ? 'Choose your printer to see the plate estimate.' : !measured ? 'Your plates appear here once every part has been checked.' : '';
+    $('plan-summary')?.setAttribute('aria-busy', String(!!checking));
     if (!selected || !measured) {
       if(measured){try{renderPlates(planPlates(rows,{width:256,depth:256,height:300}),true);}catch{modelPlate();}}
-      else modelPlate();
+      else if(!drawn)modelPlate();
       return;
     }
     try { currentPlan = planPlates(rows, s); }
@@ -331,7 +354,7 @@ function init() {
 
   function renderPlates(plan,sample=false) {
     plan.calibration=fitSettings();
-    if(!$('print-panel').hidden)getPlateViewer().show(plan,measured.rows,sample);
+    if(!$('print-panel').hidden){drawn=true;getPlateViewer().show(plan,measured.rows,sample);}
   }
   $('download-plan').addEventListener('click', () => { if (currentPlan && !currentPlan.blocked.length) saveFile(printGuide(currentPlan),'text/html','petal-plate-guide.html'); });
   const brief = () => printBrief({ plan: currentPlan, rows: selectedRows(), flowers: bundle.flowerCount, size: bundle.size ? sizeWords(bundle.size) : '' });
@@ -364,17 +387,17 @@ function init() {
   });
   $('download-kit').addEventListener('click', async () => {
     if (!currentPlan || currentPlan.blocked.length || building) return;
-    building = true; update(); $('download-kit').disabled = true; $('download-status').textContent = 'Checking the meshes and preparing your kit…';
+    building = true; update(); $('download-kit').disabled = true; $('download-status').textContent = '';
     const plan = currentPlan, rows = order.rows.filter(r => $('include-vase').checked || r.geometry.piece !== 'vase');
     try {
-      const response = await fetch('api/build', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...printOrder(), rows, print_plan: plan, ...(noPrinter() ? { brief: briefPage(brief()) } : {}) }),signal:AbortSignal.timeout(300000) });
-      if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || `The server answered ${response.status}.`);
-      saveFile(await response.blob(), 'application/zip', 'petal-kit.zip');
-      $('download-status').textContent = noPrinter() ? 'Downloaded: checked STLs, parts list and the brief. Send the ZIP to whoever is printing it.' : 'Downloaded: checked STLs, parts list and plate guide. Open the STLs in your slicer to make the printer-specific print files.';
+      saveFile(await make('Packing', 'api/build', { ...printOrder(), rows, print_plan: plan, ...(noPrinter() ? { brief: briefPage(brief()) } : {}) }), 'application/zip', 'petal-kit.zip');
+      $('download-status').textContent = `Downloaded petal-kit.zip. ${noPrinter() ? 'Send it to whoever is printing your bouquet.' : 'Unzip it and open the parts in your slicer.'}`;
     } catch (error) { $('download-status').textContent = `Couldn’t make the kit: ${error.message}`; }
-    finally { building = false; update(); }
+    finally { track('Packing'); building = false; update(); }
   });
   flow=createExportFlow({order,onRoute:show,getPlan:()=>currentPlan,isBusy:()=>building,saveCard:rememberCard});
   update();flow.start();
+  // Checking new parts takes a while, so it starts while someone is still choosing. If it fails, only the print kit says so.
+  setTimeout(measure,400);
 }
 init();

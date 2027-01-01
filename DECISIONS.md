@@ -583,3 +583,19 @@ A review of Petal against its purpose (someone gives flowers, someone else ends 
 - **Baby's breath** is None, Some or More. More never moves a flower and keeps only sprigs with no predicted contact, so a full bouquet may have no room. The gift page ties its own bunch, so its sprig count can differ from the vase's.
 - **Make this bouquet** on a hosted gift opens the same flowers in the builder, without the names or the note. Undo brings back the visitor's own bouquet.
 - **A gift tag** (PDF, 130 x 72 mm) carries the card's words with a printed bouquet.
+
+## 2027-01-01: Fewer places to get stuck
+
+A second review, this time of using Petal step by step on a desktop and a phone:
+
+- **The next action never moves.** Every step on both pages ends in the same pinned bar: Back on the left, the next action on the right.
+- **All eight flowers show at once** on a 1280 x 800 screen, as compact cards with the same 3D pictures.
+- **Recoloring works on rows** (all, one kind, or one color of a kind) under eight palettes. An open row keeps its own flowers while colors are tried.
+- **The flower tag** changes one flower or every one of its kind, swaps the kind, and duplicates. On phones it sits below the preview, so the change stays visible.
+- **Undo steps are whole bouquets** kept for the tab, so undo and redo survive a reload and the share page.
+- **My bouquets** is a named shelf of up to 24 in this browser. Files remain for moving between devices.
+- **One Files screen.** The print kit is the main action and the small test kit is recommended beside it.
+- **Part checks start when the share page opens**, up to six at once, and are saved beside the STLs. They are redone when the checking code or printer profile changes. Thirty new roses went from 24 to 9 seconds.
+- **The server lets 128 connections wait, not 5.** With Python's default, Windows refused some of a page's files and about half of first loads lost the 3D view (6 of 12; after the change, 0 of 20).
+
+Known and not changed: a loose bouquet's preview lets flower heads overlap by up to about 7 mm, and swapping one flower in a 30-rose crown settles for about 25 seconds.

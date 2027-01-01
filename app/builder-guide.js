@@ -10,6 +10,11 @@ export const PALETTES=[
   {id:'pink',name:'Pink & cream',swatches:['pink','blush','cream'],colors:{rose:['pink','blush','cream'],daisy:['white'],tulip:['pink'],dahlia:['blush'],lavender:['white'],ranunculus:['blush','pink'],anemone:['white'],cosmos:['pink','blush']}},
   {id:'sunshine',name:'Peach & sunshine',swatches:['peach','yellow','coral'],colors:{rose:['peach','cream','coral'],daisy:['yellow'],tulip:['coral'],dahlia:['peach'],lavender:['white'],ranunculus:['peach','coral'],anemone:['cream'],cosmos:['yellow','peach']}},
   {id:'lilac',name:'Lilac & white',swatches:['lavender','white','blush'],colors:{rose:['lavender','white','blush'],daisy:['white'],tulip:['lavender'],dahlia:['purple'],lavender:['lavender'],ranunculus:['lavender','blush'],anemone:['purple','white'],cosmos:['white','lavender']}},
+  {id:'berry',name:'Red & berry',swatches:['red','berry','coral'],colors:{rose:['red','red','berry'],daisy:['white'],tulip:['red'],dahlia:['berry'],lavender:['purple'],ranunculus:['coral','red'],anemone:['white','red'],cosmos:['berry']}},
+  {id:'white',name:'All white',swatches:['white','cream'],colors:{rose:['white','cream'],daisy:['white'],tulip:['white'],dahlia:['cream'],lavender:['white'],ranunculus:['cream','white'],anemone:['white'],cosmos:['white']}},
+  {id:'jewel',name:'Jewel tones',swatches:['purple','berry','yellow'],colors:{rose:['berry','purple','red'],daisy:['yellow'],tulip:['purple','berry'],dahlia:['berry'],lavender:['purple'],ranunculus:['yellow','berry'],anemone:['purple','red'],cosmos:['berry','purple']}},
+  {id:'autumn',name:'Autumn',swatches:['coral','yellow','red'],colors:{rose:['coral','red','peach'],daisy:['yellow'],tulip:['yellow','red'],dahlia:['coral'],lavender:['cream'],ranunculus:['yellow','coral'],anemone:['cream','red'],cosmos:['peach','yellow']}},
+  {id:'garden',name:'Mixed garden',swatches:['pink','yellow','lavender'],colors:{rose:['pink','peach','cream'],daisy:['white'],tulip:['yellow','coral'],dahlia:['berry'],lavender:['lavender'],ranunculus:['coral','yellow'],anemone:['purple','white'],cosmos:['pink','white']}},
 ];
 export function setFlowerCount(flowers,species,count){
   if(!Object.hasOwn(SPECIES,species)||!Number.isInteger(count)||count<0||count>LIMITS.flowers)throw new Error('Choose a whole number from 0 to 40.');
@@ -20,9 +25,26 @@ export function setFlowerCount(flowers,species,count){
   const result=readRequest(`add ${count-current} ${species}`,flowers);
   if(!result.ok)throw new Error(result.message);return result.flowers;
 }
-export function colorBouquet(flowers,color,species='all'){
-  if(!Object.hasOwn(COLORS,color)||species!=='all'&&!Object.hasOwn(SPECIES,species))throw new Error('Choose an available flower and color.');
-  return flowers.map(f=>species==='all'||f.species===species?{...f,color}:f);
+// `scope` is 'all', a species, or a Set of flower ids.
+export function colorBouquet(flowers,color,scope='all'){
+  const ids=scope instanceof Set;
+  if(!Object.hasOwn(COLORS,color)||!ids&&scope!=='all'&&!Object.hasOwn(SPECIES,scope))throw new Error('Choose an available flower and color.');
+  return flowers.map(f=>(ids?scope.has(f.id):scope==='all'||f.species===scope)?{...f,color}:f);
+}
+// The rows of the Colors step: all flowers, then each kind, then each color of a kind that has several. `held` ids
+// (the open row's) stay one row while colors are tried on them, even when they match others of their kind.
+export function colorGroups(flowers,held=new Set()){
+  const groupBy=(list,of)=>{const m=new Map();for(const x of list)m.set(of(x),[...m.get(of(x))||[],x]);return m;};
+  const rows=[],kinds=groupBy(flowers,f=>f.species),row=(key,scope,kind,members,text)=>rows.push({key,scope,text,kind:`${kind==='all'?'all':members.length} ${kind==='all'?'flowers':members.length===1?kind:SPECIES[kind].plural}`,count:members.length,colors:[...new Set(members.map(f=>f.color))]});
+  const named=(s,members)=>{const name=members.length===1?s:SPECIES[s].plural;return cap(members[0].color===s?name:`${members[0].color} ${name}`);};
+  if(kinds.size>1)row('all','all','all',flowers,'All flowers');
+  for(const [s,of]of kinds){
+    const groups=groupBy(of,f=>held.has(f.id)?'held':f.color);
+    if(groups.size===1&&new Set(of.map(f=>f.color)).size===1){row(s,s,s,of,named(s,of));continue;}
+    row(s,s,s,of,`All ${SPECIES[s].plural}`);
+    for(const [id,members]of groups)row(`${s}|${id}`,new Set(members.map(f=>f.id)),s,members,named(s,members));
+  }
+  return rows;
 }
 export function applyPalette(flowers,id){
   const palette=PALETTES.find(p=>p.id===id);if(!palette)throw new Error('Choose an available palette.');
@@ -47,12 +69,13 @@ export function createBuilderGuide({snapshot,commit,onPick=()=>{},restored=false
   const labels=['Flowers','Colors','Arrangement'],titles=['Choose your flowers','Choose your colors','Arrange your bouquet'];
   // Numbered steps; any of them can be opened once there are flowers (only an empty bouquet locks Colors and Arrangement).
   const navButtons=labels.map((text,i)=>{const b=el('button');b.type='button';b.append(el('span',String(i+1),'step-n'),el('span',text));b.onclick=()=>go(i);nav.append(b);return b;});
-  const summaries=el('div',undefined,'builder-summaries'),total=el('p',undefined,'builder-total'),heading=el('div',undefined,'builder-heading');
+  const total=el('p',undefined,'builder-total'),heading=el('div',undefined,'builder-heading');
   const groups=BUILDER_STEPS.map(name=>{const s=el('section',undefined,'builder-step');s.dataset.builderStep=name;return s;});
   const counts=el('div',undefined,'flower-choices'),inputs=new Map(),controls=new Map(),reply=$('reply'); // Found before its parent leaves the document.
   groups[0].append($('occasions'),document.querySelector('.ask'),counts);
   const error=el('p',undefined,'builder-error');error.setAttribute('role','alert');
-  const change=(next,caption,mode={})=>{if(next===snapshot().flowers&&!Object.keys(mode).length)return;commit(next,caption,mode);};
+  // The controls already show what they did, so their own messages are only read out; typed changes show theirs.
+  const change=(next,caption,mode={})=>{if(next===snapshot().flowers&&!Object.keys(mode).length)return;commit(next,caption,mode);reply.classList.add('sr');};
   for(const species of ['rose','daisy','tulip','dahlia','ranunculus','anemone','cosmos','lavender']){
     const row=el('div',undefined,'flower-choice'),pick=el('button',undefined,'stall-pick'),picture=el('span',undefined,'stall-bunch');picture.innerHTML=stallFlower(species);pick.type='button';pick.setAttribute('aria-label',`Pick one ${species}`);pick.append(picture,el('span',cap(SPECIES[species].plural),'stall-label'));
     const stepper=el('div',undefined,'flower-count'),minus=el('button','−'),plus=el('button','+'),input=el('input');
@@ -66,16 +89,26 @@ export function createBuilderGuide({snapshot,commit,onPick=()=>{},restored=false
   const sets=el('details',undefined,'builder-presets');sets.append(el('summary','Rose sets'),$('pink-roses').parentElement);groups[0].append(sets);
   const paletteChoices=el('div',undefined,'palette-choices'),paletteButtons=new Map();
   for(const p of PALETTES){const b=el('button',undefined,'palette-choice');b.type='button';const swatches=el('span',undefined,'palette-dots');for(const c of p.swatches){const dot=el('span');dot.style.background=COLORS[c];swatches.append(dot);}b.append(swatches,el('span',p.name));b.onclick=()=>{chosenPalette=p.id;change(applyPalette(snapshot().flowers,p.id),p.name);};paletteChoices.append(b);paletteButtons.set(p.id,b);}
-  // The bouquet's colours as they are now, shown like the palette cards (dots, then names).
-  const currentColors=el('div',undefined,'current-colors'),currentDots=el('span',undefined,'palette-dots'),currentNames=el('span');
-  currentColors.append(currentDots,el('strong','Now'),currentNames);
-  const custom=el('details',undefined,'builder-custom'),scopeLabel=el('label','Color these flowers'),scope=el('select');scope.id='builder-color-scope';scopeLabel.append(scope);
-  const swatches=el('div',undefined,'builder-swatches');for(const [name,hex]of Object.entries(COLORS)){const b=el('button');b.type='button';b.style.setProperty('--color',hex);b.setAttribute('aria-label',`Color ${name}`);b.title=cap(name);b.onclick=()=>{chosenPalette='';change(colorBouquet(snapshot().flowers,name,scope.value),`${scope.value==='all'?'Flowers':cap(scope.value)} in ${name}`);};swatches.append(b);}
-  scope.onchange=()=>refresh();
-  custom.append(el('summary','Choose colors by flower'),scopeLabel,swatches);groups[1].append(currentColors,paletteChoices,custom);
-  const arrangements=[['vase','In a vase','Loose stems gathered in a vase.'],['bouquet','Loose bouquet','Gathered flowers without a vase.']],arrangementButtons=new Map();
-  for(const [id,name,description]of arrangements){const b=el('button',undefined,'arrangement-choice');b.type='button';b.append(el('strong',name),el('span',description));
-    b.onclick=()=>change(snapshot().flowers,name,{presentation:id});groups[2].append(b);arrangementButtons.set(id,b);}
+  // Each kind and color in the bouquet is a row; opening one shows the colors to change it to, right there.
+  const dots=colors=>{const d=el('span',undefined,'palette-dots');d.append(...colors.slice(0,4).map(c=>{const s=el('span');s.style.background=COLORS[c];return s;}));return d;};
+  const groupRows=el('div',undefined,'color-groups');let openKey='',openRow=null,held=new Set();
+  const swatches=el('div',undefined,'builder-swatches');swatches.setAttribute('role','group');for(const [name,hex]of Object.entries(COLORS)){const b=el('button');b.type='button';b.dataset.color=name;b.style.setProperty('--color',hex);b.setAttribute('aria-label',cap(name));b.title=cap(name);b.onclick=()=>{if(b.getAttribute('aria-pressed')==='true')return;chosenPalette='';change(colorBouquet(snapshot().flowers,name,openRow.scope),`${cap(openRow.kind)} in ${name}`);};swatches.append(b);}
+  const drawGroups=()=>{
+    const focused=document.activeElement,rows=colorGroups(snapshot().flowers,held);openRow=rows.find(r=>r.key===openKey)||null;if(!openRow){openKey='';held=new Set();}
+    groupRows.replaceChildren(...rows.flatMap((r,i)=>{
+      const open=r===openRow,b=el('button',undefined,`color-group${r.scope instanceof Set?' part-of-kind':''}`);b.type='button';b.setAttribute('aria-expanded',String(open));b.append(dots(r.colors),el('strong',r.text),el('span',`× ${r.count}`));
+      b.onclick=()=>{held=new Set(!open&&r.scope instanceof Set?r.scope:[]);openKey=open?'':held.size?`${r.key.split('|')[0]}|held`:r.key;drawGroups();(groupRows.querySelector('[aria-expanded=true]')||groupRows.querySelectorAll('.color-group')[i])?.focus({preventScroll:true});if(openKey)swatches.scrollIntoView({block:'nearest'});};
+      return open?[b,swatches]:[b];}));
+    if(!openRow)return;swatches.setAttribute('aria-label',`New color for ${openRow.kind}`);
+    for(const b of swatches.children)b.setAttribute('aria-pressed',String(openRow.colors.length===1&&openRow.colors[0]===b.dataset.color));
+    if(swatches.contains(focused))focused.focus({preventScroll:true});
+  };
+  // One flower at a time without the 3D view: each bloom is a button that opens its tag, as clicking it there does.
+  const fine=el('details',undefined,'builder-fine');fine.append(el('summary','Change one flower'),el('p','Pick a flower to change its color, size or bloom.','builder-note'),$('palette'));
+  groups[1].append(paletteChoices,el('h3','Or recolor some of them'),groupRows,fine);
+  const arrangements=[['vase','In a vase'],['bouquet','Loose bouquet']],arrangementChoices=el('div',undefined,'arrangement-choices'),arrangementButtons=new Map();
+  for(const [id,name]of arrangements){const b=el('button',name,'arrangement-choice');b.type='button';b.onclick=()=>change(snapshot().flowers,name,{presentation:id});arrangementChoices.append(b);arrangementButtons.set(id,b);}
+  groups[2].append(arrangementChoices);
   // The finished bouquet's real size, kept up to date with every change.
   const size=el('p',undefined,'bouquet-size');size.id='bouquet-size';groups[2].prepend(size);
   // Baby's breath: none, what settles by itself, or as much more as fits without touching anything.
@@ -93,31 +126,25 @@ export function createBuilderGuide({snapshot,commit,onPick=()=>{},restored=false
   const heights=el('div',undefined,'vase-sides vase-heights'),heightButtons=new Map(),heightNote=el('p',undefined,'builder-note');
   const toCrown=(rounded,caption)=>{try{const next=rounded&&supportsCrown(snapshot().flowers)?crownFlowers(snapshot().flowers):snapshot().flowers;error.textContent='';change(next,caption,{rounded,earlier:false});}catch(e){error.textContent=e.message;}};
   for(const [rounded,name]of [[true,'Tall'],[false,'Short']]){const b=el('button',name);b.type='button';b.onclick=()=>toCrown(rounded,`${name} vase`);heights.append(b);heightButtons.set(rounded,b);}
-  // Each row is labelled with its current value (Shape · Baluster), like the flower tag's Color, Size, Petals and Bloom.
+  // One line per choice: its name on the left, the options on the right. A value under the name says what the buttons can't.
   const row=(name,controls,...notes)=>{const value=el('span',undefined,'vase-value'),label=el('p',undefined,'vase-label');label.append(el('span',name),value);const r=el('div',undefined,'vase-row');r.append(label,controls,...notes);return {r,value};};
   const fillerRow=row('Baby’s breath',fillers,fillerNote);groups[2].append(fillerRow.r);
-  const heightRow=row('Height',heights,heightNote),shapeRow=row('Shape',vaseShapes,el('p','Height and neck follow the flowers.','builder-note')),glazeRow=row('Glaze',glazes),sidesRow=row('Sides',sides);
-  vaseBox.append(el('h3','Vase'),heightRow.r,shapeRow.r,glazeRow.r,sidesRow.r);groups[2].append(vaseBox);
+  const shapeRow=row('Vase shape',vaseShapes),glazeRow=row('Vase color',glazes);shapeRow.r.classList.add('stacked');
+  vaseBox.append(row('Vase height',heights,heightNote).r,shapeRow.r,glazeRow.r,row('Vase sides',sides).r);groups[2].append(vaseBox);
   // A shape button shows that shape's outline, drawn from the vase it would make ([radius, height] points, bottom up).
   const outline=v=>{const p=v.profile,H=p.at(-1)[1],R=Math.max(...p.map(q=>q[0])),s=Math.min(30/H,12/R),pt=(r,z)=>`${(14+r*s).toFixed(1)} ${(32-z*s).toFixed(1)}`;
     return `<svg viewBox="0 0 28 34" aria-hidden="true"><path d="M${p.map(([r,z])=>pt(r,z)).join('L')}L${[...p].reverse().map(([r,z])=>pt(-r,z)).join('L')}Z"/></svg>`;};
   let outlinedFor=null;
-  const shape=el('details',undefined,'builder-custom'),shapeButtons=new Map();shape.append(el('summary','Bouquet shape'));
-  for(const [id,name]of [['natural','Natural'],['rounded','Rounded crown']]){
-    const b=el('button',name,'arrangement-choice');b.type='button';b.onclick=()=>toCrown(id==='rounded',name);
-    shape.append(b);shapeButtons.set(id,b);
-  }
-  const crownHint=el('p',undefined,'builder-note');shape.append(crownHint);groups[2].append(shape);
+  const crowns=el('div',undefined,'vase-sides'),shapeButtons=new Map(),crownHint=el('p',undefined,'builder-note');
+  for(const [id,name]of [['natural','Natural'],['rounded','Rounded crown']]){const b=el('button',name);b.type='button';b.onclick=()=>toCrown(id==='rounded',name);crowns.append(b);shapeButtons.set(id,b);}
+  const shape=row('Shape',crowns,crownHint).r;groups[2].append(shape,sheet.querySelector('.kit-details'));
   const footer=el('div',undefined,'builder-actions'),back=el('button','Back','builder-back'),next=el('button',undefined,'send'),share=$('download');back.type=next.type='button';back.onclick=()=>go(step-1);next.onclick=()=>go(step+1);
   // Every step ends the same way, pinned to the sheet's foot: Back, a small Undo, then Next (or Share or print).
   const undo=$('undo');undo.className='builder-undo';undo.title='Undo last change';undo.setAttribute('aria-label','Undo last change');
   undo.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>';
   // What the last change did, or why it didn't, shows here too, so it is in view whatever part of the sheet is.
-  footer.append(error,reply,back,undo,next,share);
-  const fine=el('details',undefined,'builder-fine');fine.id='builder-fine';fine.append(el('summary','Fine tune a flower'),$('palette'));
-  const oldHeading=$('bouquet-tools').querySelectorAll('h2');oldHeading.forEach(h=>h.remove());$('bouquet-tools').querySelector('summary').textContent='Tools';
-  const technical=sheet.querySelector('.kit-details'),retry=$('retry-preview'),said=$('said');fine.append(said);
-  heading.append(title,total);sheet.replaceChildren(nav,summaries,heading,...groups,retry,fine,technical,footer);
+  footer.append(error,reply,$('retry-preview'),back,undo,next,share);
+  heading.append(title,total);sheet.replaceChildren(nav,heading,...groups,footer);
   const remember=()=>{try{localStorage.setItem(storageKey,JSON.stringify({step:BUILDER_STEPS[step],furthest,palette:chosenPalette}));}catch{}};
   function refresh(){
     const s=snapshot(),f=s.flowers,signature=JSON.stringify(f.map(x=>[x.id,x.species,x.color]));
@@ -127,43 +154,39 @@ export function createBuilderGuide({snapshot,commit,onPick=()=>{},restored=false
     for(const [species,input]of inputs){const count=f.filter(x=>x.species===species).length;if(document.activeElement!==input&&input.value!==String(count)){const up=count>Number(input.value);input.value=count;if(input.dataset.shown)roll(input,up);}input.dataset.shown='1';input.max=40-(f.length-count);controls.get(species).minus.disabled=count===0;controls.get(species).plus.disabled=f.length>=40;controls.get(species).pick.disabled=f.length>=40;input.closest('.flower-choice').classList.toggle('chosen',count>0);}
     total.hidden=step>0;total.textContent=`${f.length} of 40`;total.setAttribute('aria-label',`${f.length} ${f.length===1?'flower':'flowers'} of up to 40`);
     if(signature!==lastSignature){
-      const previous=scope.value;scope.replaceChildren();for(const id of ['all',...new Set(f.map(x=>x.species))]){const o=el('option',id==='all'?'All flowers':cap(SPECIES[id].plural));o.value=id;scope.append(o);}if([...scope.options].some(o=>o.value===previous))scope.value=previous;
-      if(chosenPalette&&f.some((x,i)=>x.color!==applyPalette(f,chosenPalette)[i].color))chosenPalette='';lastSignature=signature;
+      if(chosenPalette&&f.some((x,i)=>x.color!==applyPalette(f,chosenPalette)[i].color))chosenPalette='';lastSignature=signature;drawGroups();
     }
-    const now=[...new Set(f.map(x=>x.color))];currentDots.replaceChildren(...now.slice(0,6).map(c=>{const d=el('span');d.style.background=COLORS[c];return d;}));
-    currentNames.textContent=now.map((c,i)=>i?c:cap(c)).join(', ')||'No flowers yet';
-    const scoped=f.filter(x=>scope.value==='all'||x.species===scope.value);for(const b of swatches.children)b.setAttribute('aria-pressed',String(scoped.length>0&&scoped.every(x=>`Color ${x.color}`===b.getAttribute('aria-label'))));
     for(const [id,b]of paletteButtons)b.setAttribute('aria-pressed',String(chosenPalette===id));
     for(const [id,b]of arrangementButtons)b.setAttribute('aria-pressed',String((s.presentation||'vase')===id));
     const base=s.baseVase,vase=base?styledVase(base,s.vaseStyle):{},glaze=vase.color||'cream',ribbed=vase.flutes>0,vaseShape=s.vaseStyle?.shape||(base&&designedShape(base));vaseBox.hidden=(s.presentation||'vase')!=='vase'||!base;
-    heightRow.value.textContent=s.rounded?'Tall':'Short';shapeRow.value.textContent=vaseShape?cap(vaseShape):'';glazeRow.value.textContent=cap(glaze);sidesRow.value.textContent=ribbed?'Ribbed':'Smooth';
+    glazeRow.value.textContent=cap(glaze);
     for(const [name,b]of vaseShapeButtons){const v=base&&(name===designedShape(base)?base:shapeVase(base,name));b.setAttribute('aria-pressed',String(vaseShape===name));b.disabled=!!base&&!v;
       if(base!==outlinedFor)b.querySelector('.shape-outline').innerHTML=v?outline(v):'';}
     outlinedFor=base;
     for(const [name,b]of glazeButtons)b.setAttribute('aria-pressed',String(glaze===name));for(const [r,b]of sideButtons)b.setAttribute('aria-pressed',String(ribbed===r));
-    for(const [id,b]of shapeButtons){b.setAttribute('aria-pressed',String((s.rounded?'rounded':'natural')===id));b.disabled=id==='rounded'&&!supportsCrown(f);}
-    crownHint.textContent=supportsCrown(f)?'':'Rounded crowns use rose sets of 12, 18, 24 or 30.';
+    for(const [id,b]of shapeButtons){b.setAttribute('aria-pressed',String((s.rounded?'rounded':'natural')===id));b.disabled=id==='rounded'&&!s.rounded&&!supportsCrown(f);}
+    crownHint.textContent=s.rounded||supportsCrown(f)?'':'A rounded crown needs 12, 18, 24 or 30 roses and nothing else.';crownHint.hidden=!crownHint.textContent;
     const fitted=s.fitted,filler=s.filler||'some';
     for(const [id,b]of fillerButtons)b.setAttribute('aria-pressed',String(filler===id));
     // While a change settles, the last size and count stay up.
     if(fitted||!f.length){
       const words=sizeWords(fitted?.size),n=fitted?.sprigs||0;size.hidden=!words;size.textContent=words?`${cap(words)}.`:'';
       fillerRow.value.textContent=n?`${n} ${n===1?'sprig':'sprigs'}`:'';
-      fillerNote.textContent=!f.length||filler==='none'?'':filler==='more'&&!fitted.extra?'There is no room for more here: another sprig would touch something.':filler==='some'&&!n?'No sprigs found a place by themselves. More looks harder for room.':'';fillerNote.hidden=!fillerNote.textContent;
+      fillerNote.textContent=!f.length||filler==='none'?'':filler==='more'&&!fitted.extra?'There is no room for more here.':filler==='some'&&!n?'No sprig found room. More looks harder for a place.':'';fillerNote.hidden=!fillerNote.textContent;
     }
     shape.hidden=(s.presentation||'vase')==='vase';
     for(const [r,b]of heightButtons){b.setAttribute('aria-pressed',String(!!s.rounded===r));b.disabled=r&&!canStandTall(f);}
-    heightNote.textContent=s.rounded?(supportsCrown(f)?'A 245 mm vase; the roses form a rounded crown.':'A 245 mm vase; the stems settle into a dome above it.'):supportsCrown(f)?'A 105 mm bottle; the stems gather naturally. Tall makes a rounded crown.':'A 105 mm bottle; the stems gather naturally.';
-    summaries.replaceChildren();if(step>0){const b=el('button',`${f.length} flowers`);b.type='button';b.onclick=()=>go(0);b.setAttribute('aria-label','Edit flowers');summaries.append(b);}if(step>1){const b=el('button',PALETTES.find(p=>p.id===chosenPalette)?.name||'Your colors');b.type='button';b.onclick=()=>go(1);b.setAttribute('aria-label','Edit colors');summaries.append(b);}
-    back.hidden=step===0;next.hidden=step===2;share.hidden=step!==2;next.textContent=step===0?'Choose colors':'Choose arrangement';next.disabled=!f.length;remember();
+    heightNote.textContent=s.rounded?`A 245 mm vase; the ${supportsCrown(f)?'roses form a rounded crown':'flowers form a dome'}.`:`A 105 mm bottle; the stems gather naturally.${supportsCrown(f)?' Tall makes a rounded crown.':''}`;
+    
+    back.hidden=step===0;next.hidden=step===2;share.hidden=step!==2;next.textContent=step===0?'Choose colors':'Arrange';next.disabled=!f.length;remember();
   }
   function go(index,{push=true,focus=true}={}){
     const i=Math.max(0,Math.min(2,index));if(i>0&&!snapshot().flowers.length){error.textContent='Choose at least one flower to continue.';return;}
     if(i>step&&step===0){const bad=[...inputs.values()].find(n=>!n.checkValidity());if(bad){error.textContent='Check the flower quantities before continuing.';bad.reportValidity();bad.focus();return;}}
-    step=i;furthest=Math.max(furthest,step);error.textContent='';refresh();const url=new URL(location.href);url.searchParams.set('builderStep',BUILDER_STEPS[step]);if(push&&url.href!==location.href)window.history.pushState(null,'',url);else window.history.replaceState(null,'',url);
-    if(focus){title.focus({preventScroll:true});title.scrollIntoView({block:'nearest'});}
+    if(i!==step){openKey='';held=new Set();drawGroups();}step=i;furthest=Math.max(furthest,step);error.textContent='';refresh();const url=new URL(location.href);url.searchParams.set('builderStep',BUILDER_STEPS[step]);if(push&&url.href!==location.href)window.history.pushState(null,'',url);else window.history.replaceState(null,'',url);
+    if(focus){title.focus({preventScroll:true});nav.scrollIntoView({block:'nearest'});}
   }
   $('start-over').addEventListener('click',()=>go(0));
   window.addEventListener('popstate',()=>go(Math.max(0,BUILDER_STEPS.indexOf(new URL(location.href).searchParams.get('builderStep'))),{push:false}));
-  refresh();return {refresh,setStallRenderer:render=>{for(const species of controls.keys()){const f={id:-1,species,color:SPECIES[species].color,width:1,mm:SPECIES[species].bloomMm,stage:'open',form:0};const image=el('img');image.alt='';image.src=render(f).bucket;controls.get(species).pick.querySelector('.stall-bunch').replaceChildren(image);}},revealFineTune:()=>{fine.open=true;},go:name=>go(Math.max(0,BUILDER_STEPS.indexOf(name)))};
+  refresh();return {refresh,setStallRenderer:render=>{for(const species of controls.keys()){const f={id:-1,species,color:SPECIES[species].color,width:1,mm:SPECIES[species].bloomMm,stage:'open',form:0};const image=el('img');image.alt='';image.src=render(f).bucket;controls.get(species).pick.querySelector('.stall-bunch').replaceChildren(image);}},go:name=>go(Math.max(0,BUILDER_STEPS.indexOf(name)))};
 }

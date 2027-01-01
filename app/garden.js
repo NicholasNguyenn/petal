@@ -1204,7 +1204,7 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
     const showroom=new THREE.Scene();showroom.environment=scene.environment;
     showroom.add(new THREE.HemisphereLight('#fff8ec','#355345',2));const light=key.clone();light.castShadow=false;showroom.add(light);
     const display=new THREE.Group();display.rotation.x=-Math.PI/2;showroom.add(display);
-    display.add(vase(spec||vaseFor(flowers)));flowers.forEach((f,i)=>display.add(buildFlower(f,at.get(f.id),i)));fillers.forEach((p,i)=>display.add(buildFiller(p,i)));
+    if(spec!==false)display.add(vase(spec||vaseFor(flowers)));flowers.forEach((f,i)=>display.add(buildFlower(f,at.get(f.id),i)));fillers.forEach((p,i)=>display.add(buildFiller(p,i)));
     showroom.updateMatrixWorld(true);
     const box=new THREE.Box3().setFromObject(display),center=box.getCenter(new THREE.Vector3()),[az,el]=viewAngles.front;
     const cam=new THREE.OrthographicCamera(-1,1,1,-1,1,6000);cam.position.copy(center).add(new THREE.Vector3(Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el)).multiplyScalar(2500));cam.lookAt(center);cam.updateMatrixWorld();
@@ -1243,7 +1243,7 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
       root.remove(looseVase); looseVase.traverse((o) => { if (o.userData.disposable) o.geometry.dispose(); });
       vaseSpec = spec; looseVase = vase(spec); looseVase.visible = loose; root.add(looseVase);
     }
-    showVase=presentation!=='bouquet';pail.visible=!loose&&flowers.length>0;looseVase.visible=loose&&showVase&&flowers.length>0;root.position.y=loose?FLOOR-(showVase?0:vaseSpec.floor):0;stage.dataset.presentation=showVase?'vase':'bouquet';
+    showVase=presentation!=='bouquet';pail.visible=!loose&&flowers.length>0;looseVase.visible=loose&&showVase&&flowers.length>0;groundShadow.visible=flowers.length>0;root.position.y=loose?FLOOR-(showVase?0:vaseSpec.floor):0;stage.dataset.presentation=showVase?'vase':'bouquet';
     // Loose stems move between two loose layouts of a bouquet already on show, unless the whole assembly replays.
     const replay = !arrivals.size && !document.body.classList.contains('guided-builder');
     const moving = loose && wasLoose && live.size > 0 && !motion.matches && !replay;
@@ -1309,7 +1309,7 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
     marked?.traverse((o) => {
       if (!o.isMesh || !o.material?.emissive) return;
       o.userData.shared = o.material; o.material = o.material.clone();
-      o.material.emissive.set('#ffe07a'); o.material.emissiveIntensity = 0.2;
+      o.material.emissiveIntensity += 0.25;   // in its own color, so a new color reads true while it is chosen
     });
   }
   function select(id) {

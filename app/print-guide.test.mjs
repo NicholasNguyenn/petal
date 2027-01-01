@@ -6,7 +6,7 @@ const html=printGuide(plan);assert.ok(html.includes('2 pieces'));assert.ok(html.
 assert.ok(!html.includes('Filament cost'),'no weights, no guess');
 const rows=[{file:'coupon.stl',name:'Fit coupon',color:'any',qty:1,piece:'coupon',fit_test:true,size_mm:[40,20,9],grams:4},{file:'rose.stl',name:'Rose',color:'pink',qty:3,piece:'head',size_mm:[30,30,20],grams:30},{file:'vase.stl',name:'Vase',color:'slate',qty:1,piece:'vase',size_mm:[150,150,244.2],grams:120}];
 const weighed={...planPlates(rows,{width:220,depth:220,height:250}),estimate:estimate(rows,20),calibration:{rib:.3}};
-assert.ok(printGuide(weighed).includes('about 210 g of PLA'));assert.ok(printGuide(weighed).includes('$4.28 at $20.00 per kg'));
+assert.ok(printGuide(weighed).includes('about 210 g of PLA'));assert.ok(printGuide(weighed).includes('about $4 at $20.00 per kg'));
 const brief=printBrief({plan:weighed,rows,flowers:3}),text=briefText(brief),page=briefPage(brief);
 for(const said of ['5, from 3 files','220 × 220 mm or larger','245 mm','made for hole 3','spiral vase mode','100% scale','Slate: 1 piece, about 120 g'])for(const out of [text,page])assert.ok(out.includes(said),said);
 assert.ok(!briefText(printBrief({plan:{...weighed},rows:rows.slice(1,2),flowers:1})).includes('spiral vase'),'a loose bouquet has no vase to explain');

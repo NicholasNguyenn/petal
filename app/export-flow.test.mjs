@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {PRINT_STEPS,CARD_STEPS,printGate,resolveStep,ownWords} from './export-flow.js';
+import {PRINT_STEPS,CARD_STEPS,answerOf,printGate,resolveStep,ownWords} from './export-flow.js';
 import {OCCASIONS} from './occasions.js';
 const setup={id:'a1',width:256,depth:256,height:256,automatic:false,slots:4};
 const reach=(wanted,s)=>resolveStep(PRINT_STEPS,wanted,i=>printGate(i,s));
@@ -14,6 +14,14 @@ assert.equal(resolveStep(CARD_STEPS,'review'),2,'a card without a note is valid'
 assert.equal(printGate(2,{...setup,automatic:true,slots:2}),null);
 assert.equal(reach('files',{...setup,id:'none',width:220,depth:220,height:250}),3,'no printer is an answer, not a dead end');
 assert.equal(printGate(2,{...setup,automatic:true,slots:2.5}).field,'color-slots');
+// Progress lines and the file after them can be split anywhere between network chunks.
+const wire=text=>new Response(new ReadableStream({start(c){for(const byte of new TextEncoder().encode(text))c.enqueue(Uint8Array.of(byte));c.close();}}),{headers:{'Content-Type':'application/x-ndjson'}});
+const seen=[];
+assert.equal(await(await answerOf(wire('{"done":1,"total":2}\n{"done":2,"total":2}\n{"bytes":5}\nPK\n\n!'),(...n)=>seen.push(n))).text(),'PK\n\n!');
+assert.deepEqual(seen,[[1,2],[2,2]]);
+await assert.rejects(answerOf(wire('{"done":1,"total":2}\n{"error":"Stem: too long"}\n')),/Stem: too long/);
+await assert.rejects(answerOf(wire('{"bytes":5}\nPK')),/lost/,'a cut connection is not a finished file');
+await assert.rejects(answerOf(new Response('{"error":"Install OpenSCAD"}',{status:503})),/Install OpenSCAD/);
 console.log('Guided flow: safe deep links, returning setup, optional note and field validation pass.');
 const idea=OCCASIONS[0].messages[1];
 assert.deepEqual(['',' \n',idea,idea+' ',idea+' Love, Sam','Hi'].map(m=>ownWords(m,OCCASIONS)),[false,false,false,false,true,true],'an idea never replaces words someone wrote');

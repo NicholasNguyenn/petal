@@ -23,9 +23,9 @@ Three.js and the built gift runtime are included, so normal use needs no Node in
 ## Make and keep a bouquet
 
 - Try “two daisies and one tulip”, “add a rose”, “make the daisies peach”, or “wider petals”. Select a bloom or its card dot to edit just that flower. The supported-request menu explains the bounds: rose, daisy, tulip, dahlia, ranunculus, anemone, cosmos, lavender; up to 40 flowers; 40–110 mm blooms.
-- Follow Flowers → Colors → Arrangement, with one active section and a live preview. Click bunches rendered from the actual 3D flowers to pick one stem at a time. The whole stem lifts from the bucket and flies into its solved bouquet position. Counters and number fields support precise quantities. Choose a palette or colors by flower type, then choose In a vase or Loose bouquet. Natural/Rounded crown stays under Bouquet shape. Rose sets are optional shortcuts in Flowers. Back and the completed-step summaries let you revise earlier choices.
-- More tools contains Save bouquet, Open bouquet and New mixed bouquet. Fine tune a flower keeps the optional request editor and individual bloom selection. Undo restores the previous design, including its arrangement mode.
-- Edits autosave on this device. Save bouquet downloads a versioned JSON design that Open bouquet can restore on another device. Empty designs and invalid files have explicit handling. No design or message is uploaded.
+- Follow Flowers → Colors → Arrangement, with one active section and a live preview. Click bunches rendered from the actual 3D flowers to pick one stem at a time. The whole stem lifts from the bucket and flies into its solved bouquet position. Counters and number fields support precise quantities. Choose a palette, or tap a row to recolor one kind or color, then choose In a vase or Loose bouquet. Any step can be reopened from the steps at the top.
+- Menu contains New bouquet, My bouquets (a named shelf kept in this browser), saving or opening a bouquet file, view angles and help. A flower's tag changes just that flower or every flower of its kind, swaps the kind, or duplicates it. Undo and redo cover the whole design and survive a reload and a trip to the share page.
+- Edits autosave on this device. Saving as a file downloads a versioned JSON design that can be opened on another device. Empty designs and invalid files have explicit handling. No design or message is uploaded.
 - Export bouquet keeps the exact editing draft for the return trip.
 
 ## Give a digital card
@@ -85,7 +85,7 @@ The full 15-suite JavaScript run and 11 Python geometry checks passed, alongside
 
 Print preparation shows actual checked STL parts on one build plate at a time, in a spring carousel with neighbouring plate previews, arrow/keyboard/swipe navigation and an image download. Before choosing a printer, the labeled model uses a 256 × 256 mm reference bed. Upright parts retain their exported support-free orientation.
 
-Use **Get small calibration kit** before a full print. Test the keyed peg in coupon holes 3/4/5 and choose the best hand fit; this setting changes the exported production sockets. If the bouquet includes a vase, the kit also contains a 12 mm neck sleeve. Print that sleeve alone in spiral-vase mode with zero bottom/top layers and no infill, measure its smallest inner diameter, and enter it in preparation. Mesh checks do not establish physical fit or vase stability. The sleeve tests the opening; a few full stems and the complete weighted vase still need a real trial.
+Use the **small test kit** on the Files step before a full print. Test the keyed peg in coupon holes 3/4/5 and choose the best hand fit; this setting changes the exported production sockets. If the bouquet includes a vase, the kit also contains a 12 mm neck sleeve. Print that sleeve alone in spiral-vase mode with zero bottom/top layers and no infill, measure its smallest inner diameter, and enter it in preparation. Mesh checks do not establish physical fit or vase stability. The sleeve tests the opening; a few full stems and the complete weighted vase still need a real trial.
 
 The recipient's wrapping automatically clears the actual bouquet geometry, including foliage, and shares the bouquet's reveal transform to preserve that clearance during opening.
 

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Petal · Make a bouquet</title>
 <meta name="description" content="Design a bouquet, send an animated digital card, or prepare a modular 3D-print kit. No account required.">
 <meta name="theme-color" content="#0f4a3b">
@@ -33,30 +33,22 @@
 <header class="top">
   <h1 class="logo"><svg viewBox="0 0 260 100" role="img" aria-label="Petal"><g transform="rotate(-3 130 50)"><path class="logo-string" d="M2 6C10 26 22 42 34 50M14 2C16 24 24 40 34 50"/><path class="logo-card" d="M44 10H232Q240 10 240 18V82Q240 90 232 90H44L14 62V38ZM40.5 50a6.5 6.5 0 1 0-13 0a6.5 6.5 0 1 0 13 0Z"/><circle class="logo-eyelet" cx="34" cy="50" r="9"/><text x="62" y="71">Petal</text></g></svg></h1>
   <div class="toolbar">
-    <details id="bouquet-tools" class="bouquet-tools"><summary>Tools</summary><div class="tools-paper">
-      <h2>Pink roses</h2><div class="preset-options">
-        <button class="mode" id="pink-roses" type="button">12 roses</button><button class="mode" id="full-roses" type="button">18 roses</button>
-        <button class="mode" id="wide-roses" type="button">24 roses</button><button class="mode" id="jar-roses" type="button">30 roses</button>
+    <details id="bouquet-tools" class="bouquet-tools"><summary>Menu</summary><div class="tools-paper">
+      <h2>New bouquet</h2>
+      <div class="menu-row"><button id="start-over" type="button">Mixed flowers</button><button id="start-empty" type="button">Start empty</button></div>
+      <div class="menu-list">
+        <button id="open-shelf" type="button" aria-haspopup="dialog">My bouquets</button>
+        <button id="save-bouquet" type="button">Save as a file</button>
+        <button id="open-bouquet" type="button">Open a file</button>
       </div>
-      <nav class="review-views" aria-label="Bouquet views"><p class="tools-label">View</p>
+      <h2 id="menu-view">See it from</h2>
+      <nav class="menu-row" aria-labelledby="menu-view">
         <button type="button" data-view="front" aria-pressed="true">Front</button>
-        <button type="button" data-view="quarter" aria-pressed="false">Three-quarter</button>
+        <button type="button" data-view="quarter" aria-pressed="false">Corner</button>
         <button type="button" data-view="side" aria-pressed="false">Side</button>
-        <button type="button" data-view="top" aria-pressed="false">Top</button>
-        <button type="button" id="earlier-crown" hidden>Compare earlier</button>
+        <button type="button" data-view="top" aria-pressed="false">Above</button>
       </nav>
-      <div class="file-options"><button id="save-bouquet" type="button">Save bouquet</button><button id="open-bouquet" type="button">Open bouquet</button><button id="calibration-kit" type="button">Get small calibration kit</button><button id="start-over" type="button">New mixed bouquet</button><button id="open-help" type="button">Help and keys</button></div>
-      <details class="kit-details calibration-howto"><summary>How to use the calibration kit</summary>
-        <ol>
-          <li>Print the coupon, test peg and short stem with the printer, filament, layer height and cooling you’ll use for the bouquet, at their original scale. Print a vase-neck sleeve on its own in spiral-vase mode.</li>
-          <li>Let them cool, then push the peg into holes 1 to 5, from loosest to tightest. Pick the hole that takes firm thumb pressure, holds, and pulls out again without splitting or whitening.</li>
-          <li>If your printer makes holes small, a lower number will fit. If even hole 1 is too tight, or hole 5 is still loose, adjust flow or horizontal expansion in your slicer and print the coupon again. Don’t scale the parts.</li>
-          <li>Measure the sleeve’s opening with calipers in a few directions and note the smallest reading.</li>
-          <li>On the 3D print kit page, open “Already printed the test? Enter results” and enter the hole and the reading. Every joint in your full kit uses that hole.</li>
-          <li>Picked a hole other than 4? Download this kit again and reprint the short stem. Its socket uses your choice, so it should feel like that hole.</li>
-        </ol>
-        <p>Test again when you change filament, nozzle, layer height or slicer settings. The ZIP’s calibration.md has these steps too.</p>
-      </details>
+      <div class="menu-list"><button id="open-help" type="button">Help</button></div>
       <input id="bouquet-file" type="file" accept=".json,application/json" hidden>
       <p id="save-state" role="status"></p>
     </div></details>
@@ -84,9 +76,10 @@
     </div>
     <div class="flower-tag" id="flower-tag" role="group" aria-labelledby="tag-name" hidden>
       <span class="tag-eye" id="tag-eye" aria-hidden="true"></span>
-      <div class="tag-head"><p class="tag-name"><span id="tag-name"></span><small>Changes apply to this flower only</small></p>
-        <button type="button" id="tag-close" aria-label="Stop changing just this flower"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+      <div class="tag-head"><p class="tag-name"><span id="tag-name" tabindex="-1"></span><small id="tag-only">Changes apply to this flower only</small></p>
+        <button type="button" id="tag-close" aria-label="Close this flower"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
       </div>
+      <div class="tag-scope" id="tag-scope" role="group" aria-label="Which flowers to change" hidden></div>
       <section class="plate" id="plate" aria-label="Printed pieces of this flower">
         <canvas id="plate-canvas" aria-hidden="true"></canvas>
         <svg class="plate-lines" id="plate-lines" aria-hidden="true"></svg>
@@ -111,12 +104,6 @@
     <div class="ask">
       <p class="reply" id="reply" role="status" hidden></p>
       <form class="request" id="form">
-        <span class="target" id="target" hidden>
-          <span id="target-name"></span>
-          <button type="button" id="target-clear" aria-label="Stop changing just this flower">
-            <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-          </button>
-        </span>
         <label class="sr" for="say">Describe your bouquet or a change</label>
         <input id="say" name="say" maxlength="500" required autocomplete="off" spellcheck="true" placeholder="Try “a dozen red roses”">
         <button class="send" id="send" type="submit">Make it</button>
@@ -131,19 +118,16 @@
 
   <aside class="sheet" aria-labelledby="kit-title">
     <h2 id="kit-title">Your bouquet</h2>
-    <div class="said" id="said"></div>
     <div id="palette"></div>
-    <details class="kit-details"><summary>Printed parts &amp; checks</summary><div class="technical-count">      <div class="burst">
-        <svg viewBox="0 0 100 100" aria-hidden="true"><path id="burst-shape"></path></svg>
-        <div class="burst-text"><strong id="total">0</strong><span>pieces</span></div>
-      </div>
-</div>
-    <ul class="parts" id="parts"></ul>
-    <div class="status">
-      <h3>What's been tested</h3>
-      <p>These are the printed pieces, joints included. Each one is checked as a closed, printable shape before download. Nothing here has been printed yet.</p>
-      <p id="clash" role="status"></p>
+    <div class="preset-options">
+      <button class="mode" id="pink-roses" type="button">12 roses</button><button class="mode" id="full-roses" type="button">18 roses</button>
+      <button class="mode" id="wide-roses" type="button">24 roses</button><button class="mode" id="jar-roses" type="button">30 roses</button>
     </div>
+    <details class="kit-details"><summary>Pieces to print
+        <span class="burst"><svg viewBox="0 0 100 100" aria-hidden="true"><path id="burst-shape"></path></svg><strong id="total">0</strong></span></summary>
+      <p class="builder-note">They press together by hand. Petal checks that each one is a closed, printable shape before you download it. No full bouquet has been printed yet.</p>
+      <p class="builder-note" id="clash" role="status"></p>
+      <ul class="parts" id="parts"></ul>
     </details>
     <button id="retry-preview" class="undo" type="button" hidden>Retry preview</button>
     <button class="undo" id="undo" type="button" disabled>Undo last change</button>
@@ -155,14 +139,16 @@
   <h2 id="help-title">How Petal works</h2>
   <ul class="help-steps">
     <li><b>Add flowers</b> by picking a bunch or using its + button<span class="fine-pointer">, or drag a bunch onto the stage</span>.</li>
-    <li><b>Change one flower</b> by clicking it in the bouquet. Its tag sets colour, size and bloom, or removes it.</li>
+    <li><b>Change one flower</b> by clicking it in the bouquet. Its tag sets color, size and bloom, swaps it for another kind, or changes all of its kind at once.</li>
+    <li><b>Keep the ones you like</b> under Menu, My bouquets. They stay in this browser.</li>
     <li><b>Look around.</b> Drag to turn; scroll or pinch to zoom.</li>
   </ul>
   <div class="help-keys">
     <h3>Keys</h3>
     <dl>
       <div><dt><kbd class="mod-key">Ctrl</kbd> <kbd>Z</kbd></dt><dd>Undo</dd></div>
-      <div><dt><kbd>Delete</kbd></dt><dd>Remove the chosen flower</dd></div>
+      <div><dt><kbd class="mod-key">Ctrl</kbd> <kbd>Shift</kbd> <kbd>Z</kbd></dt><dd>Redo</dd></div>
+      <div><dt><kbd>Delete</kbd></dt><dd>Remove the flowers you’re changing</dd></div>
       <div><dt><kbd>&larr;</kbd> <kbd>&rarr;</kbd></dt><dd>Turn the bouquet</dd></div>
       <div><dt><kbd>+</kbd> <kbd>&minus;</kbd></dt><dd>Zoom in or out</dd></div>
       <div><dt><kbd>Esc</kbd></dt><dd>Close, or let go of a flower</dd></div>
@@ -171,5 +157,16 @@
   </div>
   <button type="button" class="help-done" id="help-done">Got it</button>
 </section>
+<dialog class="shelf" id="shelf" aria-labelledby="shelf-title"><div class="shelf-card">
+  <div class="shelf-head"><h2 id="shelf-title">My bouquets</h2><button type="button" id="shelf-close" aria-label="Close my bouquets"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
+  <form class="shelf-form" id="shelf-form">
+    <label for="shelf-name">Keep the bouquet you’re making</label>
+    <input id="shelf-name" maxlength="60" autocomplete="off"><button class="send" id="shelf-save" type="submit">Save</button>
+  </form>
+  <div class="shelf-said"><p id="shelf-note" role="status"></p><button type="button" id="shelf-undo" hidden>Undo</button></div>
+  <ul class="shelf-list" id="shelf-list"></ul>
+  <p class="shelf-empty" id="shelf-empty">Nothing saved yet.</p>
+  <p class="shelf-foot">These stay in this browser, on this device, and go if you clear its data. To move one to another device, use Save as a file in the Menu.</p>
+</div></dialog>
 </body>
 </html>

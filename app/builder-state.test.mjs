@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { start, naturalRoses } from './model.js';
+import { alike, packHistory, resumeHistory, HISTORY_MAX, readShelf, shelve, shelfName, editFlowers, duplicateFlower } from './builder-state.js';
 import { normalizeBuilder, encodeBuilder, decodeBuilder, presentationKit, normalizePresentation, needsLooseKit, normalizeVaseStyle, styledVase, sizeWords } from './builder-state.js';
 for (const flowers of [[], start(), naturalRoses()]) {
   const state = { flowers, loose: true, rounded: true, said: 'Zoë 🌷', changes: ['make the roses peach'] };
@@ -36,3 +37,37 @@ assert.deepEqual(styledVase(designed,{}),designed);
 const smooth=styledVase(designed,{glaze:'slate',ribbed:false});assert.equal(smooth.color,'slate');assert.equal(smooth.flutes,0);assert.deepEqual(smooth.profile,designed.profile,'only the outside changes');
 assert.equal(styledVase({...designed,flutes:0},{ribbed:true}).flutes,24,'ribbing a smooth crown vase uses the standard ribs');
 assert.equal(designed.flutes,24,'styling does not mutate the designed vase');
+
+// Undo and redo survive a reload, whole: occasion, vase and all.
+const step=(words,more={})=>({flowers:start(words),vase:{},...more}), one=step('two red roses',{occasion:'love',vase:{glaze:'sage'}}), two=step('two daisies'), three=step('two tulips');
+const back=resumeHistory(packHistory(two,[one],[three]),two);
+assert.deepEqual(back.undo,[normalizeBuilder(one)]);assert.equal(back.undo[0].occasion,'love');assert.deepEqual(back.redo,[normalizeBuilder(three)]);
+assert.deepEqual(resumeHistory(packHistory(two,[one],[]),one),{undo:[],redo:[]},'an unsaved sent bouquet is not in its own past');
+assert.equal(resumeHistory(packHistory(two,[one],[]),three).undo.length,2,'opening another bouquet keeps the last one within Undo');
+assert.equal(JSON.parse(packHistory(two,Array(90).fill(one),[])).undo.length,HISTORY_MAX);
+for(const bad of [null,'oops','{}','{"now":{"flowers":[]},"undo":[{}],"redo":[]}'])assert.deepEqual(resumeHistory(bad,one),{undo:[],redo:[]});
+assert.ok(alike(one,{...one,said:'x',name:'y',occasion:''}));assert.ok(!alike(one,{...one,vase:{}}));assert.ok(!alike(null,one));
+assert.equal(normalizeBuilder({...two,occasion:'nonsense'}).occasion,'');
+
+// The shelf drops what it can't read and never loads a picture from elsewhere.
+const entry=(id,saved,more={})=>({id,name:id,saved,picture:'data:image/webp;base64,AA',bouquet:normalizeBuilder(one),...more});
+assert.deepEqual(readShelf(JSON.stringify([entry('a',1),{id:'b',bouquet:{flowers:[{}]}},null,{},entry('',2)])),[entry('a',1)]);
+assert.equal(readShelf(JSON.stringify([entry('a',1,{picture:'https://example.com/x.png'})]))[0].picture,'');
+assert.deepEqual([readShelf(null),readShelf('oops'),readShelf('{}')],[[],[],[]]);
+assert.deepEqual(shelve([entry('b',3),entry('a',1)],entry('a',2)).map(e=>e.id),['b','a']);
+assert.equal(shelfName(one),'Love roses');assert.equal(shelfName({flowers:one.flowers}),'Red roses');assert.equal(shelfName({flowers:start()}),'Mixed bouquet');
+assert.equal(shelfName({flowers:one.flowers},['Red roses','Red roses 2']),'Red roses 3');assert.equal(shelfName({flowers:start('two lavender')}),'Lavender');
+
+// Edits from the flower tag: limits hold, the rest of the bouquet and its order stay put, and every result is a valid bouquet.
+const mix=start('three red roses, two white daisies and one lavender'), roses=mix.filter(f=>f.species==='rose').map(f=>f.id), valid=flowers=>{normalizeBuilder({flowers});return flowers;};
+for(const species of Object.keys((await import('./model.js')).SPECIES)){
+  const next=valid(editFlowers(mix,mix.map(f=>f.id),{species}));
+  assert.deepEqual(next.map(f=>[f.id,f.color]),mix.map(f=>[f.id,f.color]),'a swap keeps color and place');assert.ok(next.every(f=>f.species===species));
+}
+let big=mix;for(let i=0;i<12;i++)big=valid(editFlowers(big,roses,{mm:10,width:.25}));
+assert.ok(big.filter(f=>f.species==='rose').every(f=>f.mm===110&&f.width===1.5));assert.deepEqual(big.slice(3),mix.slice(3));
+assert.deepEqual(editFlowers(mix,[mix[3].id],{width:.25}),mix,'daisy petals keep their width');
+assert.equal(editFlowers(mix,roses,{remove:true}).length,3);assert.equal(editFlowers(mix,[roses[0]],{color:'pink'}).filter(f=>f.color==='pink').length,1);
+const twin=valid(duplicateFlower(mix,mix[1].id));assert.deepEqual({...twin[2],id:0},{...mix[1],id:0});assert.equal(twin.length,7);
+const full=start('40 roses');assert.equal(duplicateFlower(full,full[0].id),full);
+console.log('Undo history, My bouquets and flower-tag edits: reloads, limits, names and unreadable entries pass.');

@@ -13,7 +13,7 @@
 <body>
 <header class="top">
   <a class="logo" href="./?resume=export" aria-label="Petal, back to your bouquet"><svg viewBox="0 0 260 100" aria-hidden="true"><g transform="rotate(-3 130 50)"><path class="logo-string" d="M2 6C10 26 22 42 34 50M14 2C16 24 24 40 34 50"/><path class="logo-card" d="M44 10H232Q240 10 240 18V82Q240 90 232 90H44L14 62V38ZM40.5 50a6.5 6.5 0 1 0-13 0a6.5 6.5 0 1 0 13 0Z"/><circle class="logo-eyelet" cx="34" cy="50" r="9"/><text x="62" y="71">Petal</text></g></svg></a>
-  <a id="back-bouquet" class="back" href="./?resume=export"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Back to bouquet</a>
+  <a id="back-bouquet" class="back" href="./?resume=export"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Edit bouquet</a>
 </header>
 <div class="awning" aria-hidden="true"><div></div></div>
 
@@ -43,16 +43,15 @@
 
     <section id="digital-panel" class="view" hidden aria-labelledby="digital-title">
       <div class="view-stage">
-        <article class="gift-preview" aria-label="Your digital card preview"><img id="gift-image" alt="Your bouquet"><div class="gift-words" hidden><p id="preview-to" hidden></p><h2 id="preview-message" hidden></h2><p id="preview-from" hidden></p></div></article>
+        <article class="gift-preview" aria-label="Your digital card preview"><img id="gift-image" alt="Your bouquet"><div class="gift-words"><p id="preview-to" hidden></p><h2 id="preview-message" hidden></h2><p id="preview-from" hidden></p></div></article>
       </div>
       <form id="card-form" class="sheet">
-        <button class="back-link" data-choose type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Share options</button>
         <h1 id="digital-title">Your digital card</h1>
         <label>For<input id="gift-to" maxlength="60" placeholder="Someone lovely" autocomplete="off"></label>
         <label>Your message<textarea id="gift-message" rows="5" maxlength="400" placeholder="A little something to brighten your day."></textarea></label>
-        <details id="message-ideas"><summary>Message ideas</summary><label>Occasion<select id="idea-occasion"></select></label><div id="idea-list"></div></details>
         <label>From<input id="gift-from" maxlength="60" placeholder="Your name" autocomplete="off"></label>
-        <fieldset class="wrap-options"><legend>Wrapping</legend>
+        <details id="message-ideas"><summary>Message ideas</summary><label>Occasion<select id="idea-occasion"></select></label><div id="idea-list"></div></details>
+        <fieldset class="wrap-options" aria-label="Wrapping">
           <label class="wrap-choice"><input type="radio" name="gift-wrap" value="kraft" checked><span class="wrap-thumb" data-wrap-art="kraft"></span><span>Kraft</span></label>
           <label class="wrap-choice"><input type="radio" name="gift-wrap" value="cream"><span class="wrap-thumb" data-wrap-art="cream"></span><span>Cream</span></label>
           <label class="wrap-choice"><input type="radio" name="gift-wrap" value="newspaper"><span class="wrap-thumb" data-wrap-art="newspaper"></span><span>Newspaper</span></label>
@@ -75,10 +74,8 @@
     <section id="print-panel" class="view print-view" hidden aria-labelledby="print-title">
       <div class="view-stage">
         <div class="plate-paper"><div id="plates" aria-label="Estimated plate layouts"></div></div>
-        <details class="stage-note" id="plan-assumptions" hidden><summary>Layout details</summary><p>A planning estimate, not sliced print files. Measured part bounds, 5 mm plate edges and 6 mm gaps; parts can turn 90°. Automatic plates reserve a provisional 40 × 70 mm tower area. Adjust brims, tower size and placement in your slicer. Vase and fit-test plates stay separate.</p><p>Filament is counted as PLA with a 1 mm skin and 15% infill inside each part, and the vase as one 0.45 mm wall on its solid bottom. Print time assumes 8 to 20 g an hour. Small upright parts print slowly, and that range is what Petal’s parts came to in a slicer at an older printer’s speeds and a fast one’s. Brims, color-change waste, failed prints and the time to swap plates are extra.</p></details>
       </div>
       <div class="sheet">
-        <button class="back-link" data-choose type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Share options</button>
         <div class="sheet-head" id="plan-summary">
           <h1 id="print-title">Prepare your print</h1>
           <div class="burst"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 0L60.4 11.4L75 6.7L78.3 21.7L93.3 25L88.6 39.6L100 50L88.6 60.4L93.3 75L78.3 78.3L75 93.3L60.4 88.6L50 100L39.6 88.6L25 93.3L21.7 78.3L6.7 75L11.4 60.4L0 50L11.4 39.6L6.7 25L21.7 21.7L25 6.7L39.6 11.4Z"/></svg><div class="burst-text"><strong id="piece-count">—</strong><span>pieces</span></div></div>
@@ -88,10 +85,11 @@
           <div><dt>Filament colors</dt><dd id="color-count">—</dd></div>
           <div class="estimate" hidden><dt>Filament</dt><dd id="filament-total"></dd></div>
           <div class="estimate" hidden><dt>Print time</dt><dd id="print-time"></dd></div>
-          <div class="estimate" hidden><dt><label class="price">Filament cost at $<input id="filament-price" type="number" min="0" max="1000" step="any" value="20" inputmode="decimal" aria-label="Filament price in dollars per kilogram"> per kg</label></dt><dd id="filament-cost"></dd></div>
+          <div class="estimate" hidden><dt><label class="price">Cost, at $<input id="filament-price" type="number" min="0" max="1000" step="any" value="20" inputmode="decimal" aria-label="Filament price in dollars per kilogram"> per kg</label></dt><dd id="filament-cost"></dd></div>
         </dl>
-        <p id="estimate-note" class="note estimate" hidden>These are estimates from the shapes of the parts. Your slicer has the real numbers. The $20 is only a starting guess, so put in what you pay.</p>
-        <p id="plan-status" class="note" role="status">Choose your printer to see the plate estimate.</p>
+        <p id="estimate-note" class="note estimate" hidden>These are estimates from the shapes of the parts. Your slicer has the real numbers. Put in what you pay for filament; $20 is only a guess.</p>
+        <details id="plan-assumptions" hidden><summary>How this is worked out</summary><p>A planning estimate, not sliced print files. Measured part bounds, 5 mm plate edges and 6 mm gaps; parts can turn 90°. Automatic plates reserve a provisional 40 × 70 mm tower area. Adjust brims, tower size and placement in your slicer. Vase and fit-test plates stay separate.</p><p>Filament is counted as PLA with a 1 mm skin and 15% infill inside each part, and the vase as one 0.45 mm wall on its solid bottom. Print time assumes 8 to 20 g an hour. Small upright parts print slowly, and that range is what Petal’s parts came to in a slicer at an older printer’s speeds and a fast one’s. Brims, color-change waste, failed prints and the time to swap plates are extra.</p></details>
+        <p id="plan-status" class="note">Choose your printer to see the plate estimate.</p>
         <div id="blocked" class="fit-warning" role="status" hidden></div>
 
         <section class="block" aria-labelledby="printer-heading"><h2 id="printer-heading">Printer</h2>
@@ -103,27 +101,29 @@
           <label id="slots-label" hidden>Loaded color slots<input id="color-slots" type="number" min="2" max="16" step="1" value="4"></label>
           <p class="note" id="color-explanation">No multicolor upgrade needed. Every piece is a single color; change spools between plates, then assemble.</p>
           <label class="check" id="include-vase-label"><input id="include-vase" type="checkbox" checked> Print the vase too</label>
-          <label class="check" id="include-fit-label"><input id="include-fit-test" type="checkbox"> Add a joint fit test: a fit coupon and test peg, on their own plate</label>
         </section>
 
-        <section class="block calibration" aria-labelledby="fit-heading"><h2 id="fit-heading">Fit test first</h2>
-          <p class="note">Use the same printer, filament, layer height and cooling as your kit. The fit coupon has holes 1 to 5, from loosest to tightest. Pick the hole that holds the peg firmly by hand without forcing it.</p>
-          <label>Best-fitting test hole<select id="joint-fit"><option value="0.1">1 · loosest</option><option value="0.2">2 · looser</option><option value="0.3">3 · less grip</option><option value="0.4" selected>4 · standard</option><option value="0.5">5 · more grip</option></select></label>
-          <label>Filament used for this test<input id="test-filament" maxlength="80" placeholder="For example, green PLA · 0.2 mm layers"></label>
-          <label class="check"><input type="checkbox" id="joint-tested"> I tested this joint fit by hand</label>
-          <div id="vase-calibration"><p class="note">The test kit also includes a 12 mm sleeve of this vase’s neck. Print it alone in spiral-vase mode, with zero top/bottom layers and no infill. Check the opening with calipers; it tests the neck, not the vase’s stability.</p><label>Measured inner neck diameter · mm<input id="neck-measured" type="number" step="0.1" min="1" max="200" placeholder="After printing the sleeve"></label><p id="neck-result" class="note" role="status"></p></div>
-          <button class="button outline" id="download-calibration" type="button">Get small calibration kit</button>
-          <p id="calibration-status" class="note" role="status">Physical fit has not been tested.</p>
-        </section>
-
-        <section class="block" aria-labelledby="colors-heading"><h2 id="colors-heading">Filament colors</h2><p class="note" id="palette-caption">Reading the colors in your bouquet…</p><ul id="print-colors" class="color-list"></ul>
-          <details class="filaments"><summary>A good place to start with filament</summary><p>Choose standard PLA for the first fit test, stems and keyed joints. A matte finish is a lovely option for the petals and vase; test that filament’s fit before printing the whole kit.</p><p>Two options to compare: <a href="https://prusament.com/materials/pla/" target="_blank" rel="noopener">Prusament PLA</a> and <a href="https://bambu-lab-global.myshopify.com/products/pla-basic-filament" target="_blank" rel="noopener">Bambu Lab PLA Basic</a>. Match the filament diameter and slicer profile to your printer. The swatches are color references, not exact brand matches.</p><p><a href="https://help.prusa3d.com/article/pla_2062" target="_blank" rel="noopener">Read the PLA material guide</a></p></details>
-        </section>
-
-        <p class="note kit-note">The kit holds STLs and a parts list for your slicer. Print the vase alone with spiral-vase settings. Physical fit still needs a small test print.</p>
-        <div class="download-area">
-          <button id="download-kit" class="button send" type="button" disabled>Download print kit</button>
+        <section class="block" aria-labelledby="files-heading"><h2 id="files-heading">Your print files</h2>
+          <p class="note kit-note"></p>
           <div id="print-brief" class="extra" hidden><h3>The brief</h3><p class="note">One page for whoever prints it: what it is, what it needs and what to ask them. It’s in the ZIP too.</p><div class="link-row"><button id="copy-brief" class="text-button" type="button">Copy brief</button><button id="save-brief" class="text-button" type="button">Save brief</button></div><details><summary>Read it</summary><p id="brief-text"></p></details></div>
+          <div class="small-test"><h3 id="fit-heading">Try a small test first <span class="tag">Recommended</span></h3>
+            <p class="note" id="fit-intro"></p>
+            <button class="button outline" id="download-calibration" type="button">Get the small test kit</button>
+            <label class="check" id="include-fit-label"><input id="include-fit-test" type="checkbox"><span></span></label>
+            <details id="test-howto"><summary>How to use it</summary><ol>
+              <li>Print the parts with the filament and settings you’ll use for the bouquet, at 100% scale.<span data-vase> Print the vase neck ring on its own in spiral vase mode, with no top or bottom layers and no infill.</span></li>
+              <li>Let them cool. Push the peg into holes 1 to 5, from loosest to tightest, and pick the one that takes firm thumb pressure, holds, and pulls out again without splitting.</li>
+              <li data-vase>Measure the opening of the vase neck ring in a few directions and note the smallest number.</li>
+              <li>Enter what you found below. Every joint in your full kit is made to match.</li>
+              <li>Picked a hole other than 4? Get the test kit again and print the short stem. It should feel like the hole you picked.</li>
+            </ol><p>If hole 1 is still too tight, or hole 5 still loose, adjust flow or horizontal expansion in your slicer and print the test again. Don’t scale the parts. Test again when you change filament, nozzle or settings.</p></details>
+            <details class="fit-results"><summary>Enter your results</summary>
+              <label>Best-fitting hole<select id="joint-fit"><option value="0.1">1 · loosest</option><option value="0.2">2 · looser</option><option value="0.3">3 · a little looser</option><option value="0.4" selected>4 · standard</option><option value="0.5">5 · tightest</option></select></label>
+              <div id="vase-calibration"><label>Opening of the vase neck ring, in mm<input id="neck-measured" type="number" step="0.1" min="1" max="200" inputmode="decimal"></label><p id="neck-result" class="note" role="status"></p></div>
+              <label>Filament you tested, optional<input id="test-filament" maxlength="80" placeholder="For example, green PLA"></label>
+              <label class="check"><input type="checkbox" id="joint-tested"> I tried this hole by hand</label>
+            </details>
+          </div>
           <div class="extra"><h3>Guides</h3><div class="link-row"><button id="download-plan" class="text-button" type="button" disabled>Save plate guide</button><button id="download-assembly" class="text-button" type="button">Save assembly guide (PDF)</button></div></div>
           <details id="gift-tag" class="extra"><summary>Make a gift tag</summary>
             <canvas id="tag-preview" role="img" aria-label="Your gift tag"></canvas>
@@ -134,8 +134,14 @@
             <button id="save-tag" class="button outline" type="button">Save gift tag (PDF)</button>
             <p id="tag-status" role="status" class="note"></p>
           </details>
-          <p id="download-status" role="status" class="note"></p><button id="retry-measure" class="text-button" type="button" hidden>Try measuring again</button>
-        </div>
+        </section>
+
+        <section class="block" aria-labelledby="colors-heading"><h2 id="colors-heading">Filament colors</h2><p class="note" id="palette-caption">Reading the colors in your bouquet…</p><ul id="print-colors" class="color-list"></ul>
+          <details class="filaments"><summary>A good place to start with filament</summary><p>Choose standard PLA for the first fit test, stems and keyed joints. A matte finish is a lovely option for the petals and vase; test that filament’s fit before printing the whole kit.</p><p>Two options to compare: <a href="https://prusament.com/materials/pla/" target="_blank" rel="noopener">Prusament PLA</a> and <a href="https://bambu-lab-global.myshopify.com/products/pla-basic-filament" target="_blank" rel="noopener">Bambu Lab PLA Basic</a>. Match the filament diameter and slicer profile to your printer. The swatches are color references, not exact brand matches.</p><p><a href="https://help.prusa3d.com/article/pla_2062" target="_blank" rel="noopener">Read the PLA material guide</a></p></details>
+        </section>
+
+        <div id="print-state"><div id="checking" hidden><progress id="checking-bar" aria-labelledby="checking-text"></progress><span id="checking-text"></span></div><p id="download-status" role="status" class="note"></p><button id="retry-measure" class="text-button" type="button" hidden>Try again</button></div>
+        <button id="download-kit" class="button send" type="button" disabled>Download print kit</button>
       </div>
     </section>
   </div>
