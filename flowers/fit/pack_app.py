@@ -28,6 +28,7 @@ PARTS = {
   'anemone-centre': ('anemone-whole-centre-core-60mm.stl', 'Anemone centre', 30000, CAP, 3.45, 8.45),
   'dahlia': ('dahlia-whole-70mm-core.stl', 'Dahlia', 50000, 'rib_hole();', 3.45, 8.45),
   'peony': ('peony-whole-70mm-core.stl', 'Peony', 70000, 'rib_hole();', 3.45, 8.45),
+  'ranunculus': ('ranunculus-whole-50mm-core.stl', 'Ranunculus', 60000, 'rib_hole();', 3.45, 8.45),
 }
 HEAD = ('//! {} by Nicholas Nguyen via Meshy 6 Lite, adapted for Petal (keyed joint, support-free base). CC BY 4.0 '
         'https://creativecommons.org/licenses/by/4.0/ https://www.meshy.ai/ Little-endian vertex and socket counts, '
@@ -68,7 +69,9 @@ for name in sys.argv[1:] or PARTS:
   a = manifold(m.vertices, m.faces)
   if cut == SLIDE:  # fill the slide hole so decimation can't bend it; it is cut again below
     a = a + md.Manifold.cylinder(2.0, 3.6, 3.6, 64)
-  o = fill(a).to_mesh(); v, f = o.vert_properties[:, :3], o.tri_verts
+  o = fill(a).simplify(0.03).to_mesh(); v, f = o.vert_properties[:, :3], o.tri_verts
+  # simplify(0.03) merges the fill's stair steps first: without it fs bends the 45 degree slopes or stops early. Parts
+  # packed before the ranunculus did without; repacking one changes its shape a little, so solve its layouts again.
   if len(f) > faces: v, f = fs.simplify(v, f, 1 - faces / len(f))
   core = manifold(v, f); assert core.status() == md.Error.NoError, name
   if unsupported(core) > 10:  # decimation ripples a wide flat underside: press the first 0.35 mm flat on the bed again

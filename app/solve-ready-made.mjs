@@ -11,8 +11,8 @@ import { layouts as saved } from './ready-made-layouts.js';
 
 // Picked by eye from pictures of each bouquet's best-scoring arrangements (settle.js look): 24 seeds each, and for a
 // crown the best of 80 (24 roses: 180) that pass density.test.mjs and dome.test.mjs.
-const SEEDS = { 'pink-crown': 19, 'red-dozen': 2, 'peach-cream': 14, 'garden-mix': 0, 'lilac-meadow': 13, 'sunny-day': 10, 'quiet-white': 9, 'bud-vase': 5,
-  'small-peonies': 9, 'peonies': 6, 'anemones': 1, 'large-peonies': 1, 'large-dahlias': 4, 'grand-peonies': 7, 'grand-dahlias': 1, 'small-sunflowers': 8, 'large-sunflowers': 7, 'grand-sunflowers': 0, 'small-roses': 7, 'small-garden': 9, 'small-tulips': 1, 'small-cosmos': 11, 'large-garden': 5, 'large-tulips': 0, 'large-daisies': 4, 'large-meadow': 3, 'grand-garden': 4, 'grand-lavender': 3, 'grand-daisies': 0 }, CROWNS = { 12: 68, 18: 0, 24: 175, 30: 4 };
+const SEEDS = { 'pink-crown': 19, 'red-dozen': 2, 'peach-cream': 14, 'garden-mix': 0, 'lilac-meadow': 13, 'sunny-day': 10, 'quiet-white': 3, 'bud-vase': 5,
+  'small-peonies': 9, 'peonies': 6, 'anemones': 1, 'large-peonies': 1, 'large-dahlias': 4, 'grand-peonies': 7, 'grand-dahlias': 1, 'small-sunflowers': 8, 'large-sunflowers': 7, 'grand-sunflowers': 0, 'small-roses': 7, 'small-garden': 9, 'small-tulips': 1, 'small-cosmos': 11, 'large-garden': 5, 'large-tulips': 0, 'large-daisies': 6, 'large-meadow': 3, 'grand-garden': 4, 'grand-lavender': 3, 'grand-daisies': 0 }, CROWNS = { 12: 68, 18: 0, 24: 175, 30: 4 };
 // One stem has no crown to settle into, and the solver cuts it down to the lip. This one leans on the rim by hand,
 // its bloom well clear of the vase and facing the front.
 const POSED = { 'single-rose': { x: 5, y: 6, sx: -0.26, sy: -0.06, length: 180, angle: 45, aim: [0.174, -0.696, 0.696], r: 2.4, collarLeaf: 20, collarLeafZ: 120 } };

@@ -909,18 +909,6 @@ const HEADS = {
       { n: 3, r: 4.5, h: 0, tilt: a, phase: 0, flat: false, petal: P(52, 34 * w, 0.55, { curl, tip, point: 0.35, root: 0.5, maxCurl: curl + 0.04 }) },
       { n: 3, r: 3.6, h: 0, tilt: b, phase: 60, flat: false, petal: P(inLen, 27 * w, 0.58, { curl: inCurl, tip, point: 0.35, root: 0.5, maxCurl: inCurl + 0.04 }) }];
   },
-  // Concentric rings of small, cupped, rounded petals around a tight heart: shorter rings climbing from the outer
-  // ring's tilt to 86° at the middle, so every shell stands steeper than the 48° print limit. No curl, even in the
-  // tight form (maxCurl 0), and fully rounded tips: any curl, or a partly pointed tip, folds the broad outer tips
-  // into overhang (bud 110 mm: 107 mm² with curl, 3.3 without). Outer petals stay at most 14 mm wide.
-  ranunculus: (w, stage, extra = 0) => {
-    const [t0, rings] = { open: [50, 7], half: [57, 6], bud: [68, 4] }[stage], n = rings + Math.round(extra / 2);
-    return Array.from({ length: n }, (_, k) => {
-      const t = k / (n - 1);
-      return { n: Math.round(11 - 3 * t), r: 9 - 6.5 * t, h: 5 * t, tilt: t0 + (86 - t0) * Math.pow(t, 0.8), phase: k * 17, flat: false,
-        petal: P(22 - 10 * t, (14 - 5 * t) * w, 0.3 + 0.2 * t, { maxCurl: 0 }) };
-    });
-  },
   // Eight wedge petals, broad and blunt at the end with three small teeth, around a small gold center.
   cosmos: (w, stage) => {
     const [len, curl, cup] = { open: [29, 0.05, 0.16], half: [27, 0.09, 0.22], bud: [21, 0.15, 0.3] }[stage];
@@ -1002,7 +990,7 @@ function spread(tiers) {
   return 2 * r;
 }
 
-const CORES = { rose: [[9.6, 0], [10.5, 3], [7.1, 10], [4.4, 16.8]], tulip: [[6, 0], [6.6, 3], [6.2, 8], [4, 11], [1.5, 13]], ranunculus: [[10, 0], [12.5, 3], [11, 8], [6, 13], [2, 16]] };
+const CORES = { rose: [[9.6, 0], [10.5, 3], [7.1, 10], [4.4, 16.8]], tulip: [[6, 0], [6.6, 3], [6.2, 8], [4, 11], [1.5, 13]] };
 // A printed center: the daisy's (DAISY_CENTER) unless sized. ring widens its foot into a ring of stamen nubs.
 export const centerSize = (piece) => ({ d: DAISY_CENTER.diameter, h: DAISY_CENTER.height, ring: 0, ...piece.dims });
 // What serve.py needs to print one design() piece.
@@ -1012,7 +1000,7 @@ export const pieceGeometry = (p) => ({ piece: p.piece, ...(p.tiers && { tiers: p
 const RINGED = { daisy: ['daisy-ring', 'daisy-centre', 'yellow', 55], sunflower: ['sunflower-ring', 'sunflower-disc', 'brown', 65],
   anemone: ['anemone-petals', 'anemone-centre', 'ink', 60] };
 // Full Meshy blooms of one colour, on a sepal star: the mesh and the bloom size it was fitted at.
-const ONE_PART = { dahlia: ['dahlia', 70], peony: ['peony', 70] };
+const ONE_PART = { dahlia: ['dahlia', 70], peony: ['peony', 70], ranunculus: ['ranunculus', 50] };
 // The pieces of one flower's head, bottom up, with each piece's height in the stack.
 export function design(f) {
   // The Meshy lavender spike (flowers/README.md): one size, as lavender has no bloom size; 15 mm across, 60 mm tall.
@@ -1050,10 +1038,9 @@ export function design(f) {
     z += LAYER;
   }
   out.push({ piece: 'head', role: 'bloom', color: f.color, tiers, scale, z,
-    // A flared support cup under upright petals holds up their roots (ranunculus prints without overhang).
+    // A flared support cup under upright petals holds up their roots.
     // The tulip's is slim and stays inside its petals: the wide one showed below them as a skirt.
-    // The tulip's only rounds the hub's shoulder (HUB_D 12, 10 high) inside its broad petal roots; the
-    // ranunculus's sits just inside its outer ring.
+    // The tulip's only rounds the hub's shoulder (HUB_D 12, 10 high) inside its broad petal roots.
     ...(tiers.some((t) => !t.flat) && { core: CORES[f.species] }) });
   if (s.center) out.push(s.center === true ? { piece: 'center', color: 'yellow', z: z + LAYER }
     : { piece: 'center', color: s.center.color, z: z + LAYER, dims: { d: s.center.d, h: s.center.h, ring: s.center.ring } });

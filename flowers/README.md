@@ -88,6 +88,8 @@ python -I flowers/fit/fit_daisy_whole.py flowers/out/Meshy_anemone_whole.stl flo
 python -I flowers/fit/fit_daisy_whole.py flowers/out/Meshy_dahlia_whole.stl flowers/out 70 2.5 0 --name=dahlia-whole --solid=8,11 --thick=0.5
 # peony: as the dahlia
 python -I flowers/fit/fit_daisy_whole.py flowers/out/Meshy_peony_whole.stl flowers/out 70 1.5 0 --name=peony-whole --solid=8,11 --thick=0.4
+# ranunculus: as the dahlia; thin upright petals thickened, hidden slots filled
+python -I flowers/fit/fit_daisy_whole.py flowers/out/Meshy_ranunculus_whole.stl flowers/out 49.7 1.5 0 --name=ranunculus-whole --solid=7,11 --widen=0.15 --groove=1.5,3
 # tulips: cups, then the stamens from their own sculpt
 python -I flowers/fit/fit_tulips.py flowers/out
 openscad -o ../out/tulip-half-36mm.stl tulip-half-joint.scad                         # run from flowers/scad
@@ -133,7 +135,7 @@ Then:
 2. Re-solve the ready-made layouts that use the species: `node app/solve-ready-made.mjs <id> ...`.
 3. Rebuild the gift runtime: `node app/build.mjs`.
 
-The daisy, both tulips, the lavender, the sunflower, the anemone, the dahlia and the peony are in the app.
+The daisy, both tulips, the lavender, the sunflower, the anemone, the dahlia, the peony and the ranunculus are in the app.
 
 ## Rules
 
@@ -197,6 +199,7 @@ pocket in the floor lets the cap sit down into the petal part.
 | **Anemone, whole** → petals + ink centre | `prompts/anemone-whole.txt` | 1 | 10 cr | `anemone-whole-ring-60mm.stl`, `anemone-whole-centre-core-60mm.stl` | petals 60 × 14.5 mm, 12.5 g sliced, 44 min; centre 22.1 × 11.4 mm, 2.4 g, 12 min | In the app, replacing the code-made one. 12 petals (asked for 8). Rims were about 1.0 mm, so `--thick` adds 0.5 mm underneath. 6.9 mm² unsupported. Slices with no warnings |
 | **Dahlia, whole** → one bloom | `prompts/dahlia-whole.txt` | 1 | 10 cr | `dahlia-whole-70mm-core.stl` | 70 × 18.4 mm, 21.1 g sliced, 84 min | In the app, replacing the code-made one, on the green sepal star. `--solid` keeps the heart and gives it the rib hole. Its flat underside is pressed flat again after simplifying, or 206 mm² of the first layer floats. 1.6 mm² unsupported. Slices with no warnings |
 | **Peony, whole** → one bloom | `prompts/peony-whole.txt` | 2 | 10 cr | `peony-whole-70mm-core.stl` | 70 × 31.7 mm, 31.9 g sliced, 98 min | In the app, a new flower, on the green sepal star. The first image was rejected: dish petals lying apart looked like a lotus. Asking for "one big globe" and "never a deep gap or a hole" fixed it. Needs 70,000 faces: at 50,000 the 45° wedges under the petals bend past 45°. 5.9 mm² unsupported. Slices with no warnings |
+| **Ranunculus, whole** → one bloom | `prompts/ranunculus-whole.txt` | 1 | 10 cr | `ranunculus-whole-50mm-core.stl` | 50 × 31.8 mm, 21.3 g sliced, 65 min | In the app, replacing the code-made one, on the green sepal star. Petal walls came out 0.7 to 1.1 mm with deep narrow slots between them, so `--widen` adds 0.15 mm a side and `--groove` fills the slots from 3 mm below the rims. 0.0 mm² unsupported. Slices with no warnings |
 
 Slice check (Bambu Studio engine, `print_tests/round1/slice/slice.py`: X1C, 0.2 mm, PLA, supports off):
 every part slices with no warnings. Daisy ring 8.2 g / 31 min, daisy centre 1.9 g / 9 min, flare
@@ -211,6 +214,7 @@ Total to 2026-12-31: 14 images (about 8% of a weekly Gemini limit) and 80 Meshy 
 | Anemone | 1 | 10 | 1 | 240 |
 | Dahlia | 1 | 10 | 1 | 230 |
 | Peony | 1 | 10 | 2 | 220 |
+| Ranunculus | 1 | 10 | 1 | 210 |
 
 ## Lessons
 

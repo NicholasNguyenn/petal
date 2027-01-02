@@ -663,3 +663,13 @@ Known and not changed: a loose bouquet's preview lets flower heads overlap by up
 - **Sealed hollows.** The sculpt had 13 tiny closed hollows in its creases, 1.5 mm³ in all. `pack_app.py` fills them. It still refuses a second body or a hollow over 2 mm³.
 - **Cost to print.** It is the heaviest Meshy bloom made for this set: 32 g and 98 minutes at 70 mm.
 - **Not checked:** no physical print yet.
+
+## 2027-01-01 — The ranunculus is one Meshy sculpt
+
+- **Why.** The code-made one was a cone of blunt tiles. A real ranunculus is a ball of thin petals wrapped tight round a button, and nine ready-made bouquets use it.
+- **What.** One Meshy job, 10 credits, one image. One printed part, 50 mm, on the green sepal star. Open, half-open and bud are the same sculpt at different sizes, and petal width no longer changes it.
+- **Made to print.** The petals were 0.7 to 1.1 mm thick and stood apart with deep, narrow slots between them. They are now 0.3 mm thicker, and the slots are filled from 3 mm below the rims, where nobody sees it.
+- **Simplifying.** `pack_app.py` now merges the fill's stair steps before it simplifies. That keeps 45° slopes at 45° with fewer faces. Parts already in the app were not repacked, so saved bouquets keep their shapes.
+- **Head weights.** `HEAD_GRAMS` for the ranunculus and the peony comes from the slicer. The volume estimate used before says 40 to 60% too much for solid blooms.
+- **Ready-made bouquets.** Every one with a ranunculus or a peony was settled again and looked at. Quiet white and large-daisies got new seeds. The same seed settles differently in Node and in Chrome, so pick seeds from Node's results, as `solve-ready-made.mjs` makes them.
+- **Not checked:** no physical print yet.
