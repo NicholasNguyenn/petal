@@ -611,3 +611,12 @@ Known and not changed: a loose bouquet's preview lets flower heads overlap by up
 - **The problem.** Sweeping the mouse over 30 roses dropped the preview from 60 to about 15 frames a second. 86% of that time went on testing up to six rays a frame against the drawn flowers, 3.5 million triangles.
 - **The fix.** While the mouse moves, each head is an ellipsoid, each piece of stem a rod and the vase a coarse outline (`under` in `garden.js`, `hitBall` and `hitRod` in `app/sway.js`). These name the same flower as the drawn surfaces about 80 to 90% of the time. So a click, and a mouse at rest for 0.2 s, still test the surfaces of the few flowers near that point (`flowerAt`), which agreed at 99% or more of the points tried. A click on the vase no longer picks a stem hidden behind it.
 - **Checked.** In headless Chrome with a 100 Hz mouse, sweeps average 16.7 ms a frame on the 30 roses, against 64 to 76 ms before, and stems still stay inside the vase.
+
+## 2027-01-01 — A sentence you tap replaces the typing box
+
+- **The problem.** The box looked like it understood anything, but it matched words against built-in rules. Of 33 phrases written as a person might type them, it refused 22 and got 3 of the 11 it accepted wrong: "two more roses" replaced a 12-flower bouquet with 2 roses.
+- **The change.** Step 1 now reads "A medium bouquet of roses and tulips in red & berry". The sentence always describes the bouquet on show, so occasions, counters, colors and undo all update it. Tapping a word opens its choices, and a choice changes the bouquet at once (`sentenceOf` and `mixBouquet` in `builder-guide.js`).
+- **What stays when a word changes.** A new size keeps the proportions and a new kind takes an average share. Flowers that stay keep their own edits, and added ones follow the colors already there.
+- **Vase.** Becoming 12, 18 or 30 roses stands them as a crown in the tall vase. Leaving such a crown goes to the short vase, where small and mixed bunches look fuller.
+- **"Say the change" on the flower card is gone too.** It was the same box, and the card's buttons cover color, size, kind, petals, bloom, duplicate and remove.
+- **The phrase reader stays in `model.js`.** The counters, ready-mades and tests still use it. Its parts for editing by phrase (recolor, resize, remove) now have no screen, and can go if the sentence stays.

@@ -50,6 +50,34 @@ export function applyPalette(flowers,id){
   const palette=PALETTES.find(p=>p.id===id);if(!palette)throw new Error('Choose an available palette.');
   const counts={};return flowers.map(f=>{const i=counts[f.species]||0;counts[f.species]=i+1;const colors=palette.colors[f.species];return {...f,color:colors[i%colors.length]};});
 }
+// The bouquet as a sentence: "A large bouquet of roses and tulips in red & berry". A size is the count its button makes.
+export const SIZES=[['small',5,8],['medium',12,15],['large',18,24],['very large',30,LIMITS.flowers]];   // word, flowers made, most it names
+export const sizeOf=count=>SIZES.find(([,,most])=>count<=most)[0];
+export const kindsOf=flowers=>Object.keys(SPECIES).filter(s=>flowers.some(f=>f.species===s));
+export const paletteOf=flowers=>flowers.length?PALETTES.find(p=>applyPalette(flowers,p.id).every((f,i)=>f.color===flowers[i].color)):undefined;
+const listed=names=>names.join(', ').replace(/, ([^,]*)$/,' and $1');
+export function sentenceOf(flowers){
+  const kinds=kindsOf(flowers),names=kinds.map(s=>SPECIES[s].plural),colors=[...new Set(flowers.map(f=>f.color))],palette=paletteOf(flowers);
+  return {size:sizeOf(flowers.length||12),kinds:names.length>3?`${names.slice(0,2).join(', ')} and ${names.length-2} more`:listed(names),
+    colors:colors.length>1&&palette?palette.name.toLowerCase().replace(/autumn|garden$/,'$& colors'):colors.length>3?'mixed colors':listed(colors)};
+}
+// The same bouquet made of these kinds and about this many flowers. Kinds it has keep their proportions and their own
+// flowers, a new kind gets an average share, and flowers added follow the colors already there.
+export function mixBouquet(flowers,kinds,total){
+  const have=kinds.map(s=>flowers.filter(f=>f.species===s).length),held=have.filter(Boolean),share=held.length?held.reduce((a,b)=>a+b)/held.length:1;
+  const weight=have.map(n=>n||share),sum=weight.reduce((a,b)=>a+b),size=Math.min(LIMITS.flowers,Math.max(total,kinds.length)),ideal=weight.map(w=>size*w/sum),count=ideal.map(n=>Math.max(1,Math.floor(n)));
+  for(let left=size-count.reduce((a,b)=>a+b);left;left-=Math.sign(left)){   // the rounding goes to whichever kind is furthest off
+    const off=ideal.map((n,i)=>left<0&&count[i]===1?-Infinity:(n-count[i])*Math.sign(left));count[off.indexOf(Math.max(...off))]+=Math.sign(left);
+  }
+  const old=new Set(flowers.map(f=>f.id)),palette=paletteOf(flowers),colors=[...new Set(flowers.map(f=>f.color))];
+  let next=flowers.filter(f=>kinds.includes(f.species));
+  for(const grow of [false,true])kinds.forEach((s,i)=>{if(grow===count[i]>have[i])next=setFlowerCount(next,s,count[i]);});   // shrink first: 40 is the most
+  if(palette)return applyPalette(next,palette.id);
+  const added={};return next.map(f=>{
+    if(old.has(f.id))return f;
+    const own=flowers.filter(x=>x.species===f.species).map(x=>x.color),from=own.length?own:colors.length<4?colors:[],k=added[f.species]=(added[f.species]??-1)+1;
+    return from.length?{...f,color:from[k%from.length]}:f;});
+}
 export const supportsCrown=flowers=>flowers.length>0&&flowers.every(f=>f.species==='rose')&&[12,18,24,30].includes(flowers.length);
 export function crownFlowers(flowers){
   if(canRound(flowers))return flowers;
@@ -71,10 +99,12 @@ export function createBuilderGuide({snapshot,commit,onPick=()=>{},restored=false
   const navButtons=labels.map((text,i)=>{const b=el('button');b.type='button';b.append(el('span',String(i+1),'step-n'),el('span',text));b.onclick=()=>go(i);nav.append(b);return b;});
   const total=el('p',undefined,'builder-total'),heading=el('div',undefined,'builder-heading');
   const groups=BUILDER_STEPS.map(name=>{const s=el('section',undefined,'builder-step');s.dataset.builderStep=name;return s;});
+  // The sentence reads out the bouquet on show; its words are buttons, and each opens its choices underneath.
+  const sentence=el('div',undefined,'sentence'),line=el('p',undefined,'sentence-line'),blanks={},panels={};let openBlank='';
   const counts=el('div',undefined,'flower-choices'),inputs=new Map(),controls=new Map(),reply=$('reply'); // Found before its parent leaves the document.
-  groups[0].append($('occasions'),document.querySelector('.ask'),counts);
+  groups[0].append($('occasions'),sentence,counts);
   const error=el('p',undefined,'builder-error');error.setAttribute('role','alert');
-  // The controls already show what they did, so their own messages are only read out; typed changes show theirs.
+  // The controls already show what they did, so their own messages are only read out.
   const change=(next,caption,mode={})=>{if(next===snapshot().flowers&&!Object.keys(mode).length)return;commit(next,caption,mode);reply.classList.add('sr');};
   for(const species of ['rose','daisy','tulip','dahlia','ranunculus','anemone','cosmos','lavender']){
     const row=el('div',undefined,'flower-choice'),pick=el('button',undefined,'stall-pick'),picture=el('span',undefined,'stall-bunch');picture.innerHTML=stallFlower(species);pick.type='button';pick.setAttribute('aria-label',`Pick one ${species}`);pick.append(picture,el('span',cap(SPECIES[species].plural),'stall-label'));
@@ -87,10 +117,25 @@ export function createBuilderGuide({snapshot,commit,onPick=()=>{},restored=false
     stepper.append(minus,input,plus);row.append(pick,stepper);counts.append(row);inputs.set(species,input);controls.set(species,{minus,plus,pick});
   }
   const sets=el('details',undefined,'builder-presets');sets.append(el('summary','Rose sets'),$('pink-roses').parentElement);groups[0].append(sets);
-  const paletteChoices=el('div',undefined,'palette-choices'),paletteButtons=new Map();
-  for(const p of PALETTES){const b=el('button',undefined,'palette-choice');b.type='button';const swatches=el('span',undefined,'palette-dots');for(const c of p.swatches){const dot=el('span');dot.style.background=COLORS[c];swatches.append(dot);}b.append(swatches,el('span',p.name));b.onclick=()=>{chosenPalette=p.id;change(applyPalette(snapshot().flowers,p.id),p.name);};paletteChoices.append(b);paletteButtons.set(p.id,b);}
+  const paletteButtons=PALETTES.map(p=>[p.id,[]]);
+  const paletteGrid=()=>{const grid=el('div',undefined,'palette-choices');for(const [i,p]of PALETTES.entries()){const b=el('button',undefined,'palette-choice');b.type='button';const swatches=el('span',undefined,'palette-dots');for(const c of p.swatches){const dot=el('span');dot.style.background=COLORS[c];swatches.append(dot);}b.append(swatches,el('span',p.name));b.onclick=()=>{chosenPalette=p.id;change(applyPalette(snapshot().flowers,p.id),p.name);};grid.append(b);paletteButtons[i][1].push(b);}return grid;};
+  const paletteChoices=paletteGrid();
   // Each kind and color in the bouquet is a row; opening one shows the colors to change it to, right there.
   const dots=colors=>{const d=el('span',undefined,'palette-dots');d.append(...colors.slice(0,4).map(c=>{const s=el('span');s.style.background=COLORS[c];return s;}));return d;};
+  // The sentence's blanks. A bouquet that becomes a set of 12, 18 or 30 roses stands as its rounded crown in the tall vase,
+  // as the rose sets do, and one that stops being such a crown goes to the short vase. A height chosen for anything else stays.
+  const remix=(kinds,total,caption)=>{const s=snapshot(),next=mixBouquet(s.flowers,kinds,total),was=supportsCrown(s.flowers),crown=supportsCrown(next)&&(s.rounded||!was);error.textContent='';change(crown?crownFlowers(next):next,caption,crown||was&&s.rounded?{rounded:crown,earlier:false}:{});};
+  const choices=()=>el('div',undefined,'vase-sides sentence-choices');panels.size=choices();panels.kinds=choices();panels.colors=paletteGrid();
+  for(const [word,n]of SIZES){const b=el('button',`${cap(word)} · ${n}`);b.type='button';b.dataset.size=word;b.onclick=()=>{const f=snapshot().flowers;if(f.length!==n)remix(f.length?kindsOf(f):['rose'],n,`${cap(word)} bouquet`);};panels.size.append(b);}
+  for(const s of inputs.keys()){const name=cap(SPECIES[s].plural),b=el('button',name);b.type='button';b.dataset.kind=s;b.onclick=()=>{const f=snapshot().flowers,kinds=kindsOf(f),on=kinds.includes(s);remix(on?kinds.filter(k=>k!==s):[...kinds,s],f.length||12,`${on?'No':'With'} ${SPECIES[s].plural}`);};panels.kinds.append(b);}
+  for(const [key,label]of [['size','Size'],['kinds','Flowers'],['colors','Colors']]){
+    const b=blanks[key]=el('button',undefined,'blank'),panel=panels[key];b.type='button';panel.hidden=true;panel.id=`sentence-${key}`;panel.setAttribute('role','group');panel.setAttribute('aria-label',label);
+    b.setAttribute('aria-controls',panel.id);b.setAttribute('aria-expanded','false');b.onclick=()=>openWord(openBlank===key?'':key);
+  }
+  const openWord=key=>{openBlank=key;for(const k of Object.keys(blanks)){panels[k].hidden=k!==key;blanks[k].setAttribute('aria-expanded',String(k===key));}};
+  sentence.addEventListener('keydown',e=>{if(e.key==='Escape'&&openBlank){e.stopPropagation();const b=blanks[openBlank];openWord('');b.focus();}});
+  const inColors=el('span');inColors.append(' in ',blanks.colors);line.append('A ',blanks.size,' bouquet of ',blanks.kinds,inColors);
+  sentence.append(line,el('p','Tap a word to change it.','builder-note'),...Object.values(panels));
   const groupRows=el('div',undefined,'color-groups');let openKey='',openRow=null,held=new Set();
   const swatches=el('div',undefined,'builder-swatches');swatches.setAttribute('role','group');for(const [name,hex]of Object.entries(COLORS)){const b=el('button');b.type='button';b.dataset.color=name;b.style.setProperty('--color',hex);b.setAttribute('aria-label',cap(name));b.title=cap(name);b.onclick=()=>{if(b.getAttribute('aria-pressed')==='true')return;chosenPalette='';change(colorBouquet(snapshot().flowers,name,openRow.scope),`${cap(openRow.kind)} in ${name}`);};swatches.append(b);}
   const drawGroups=()=>{
@@ -156,7 +201,10 @@ export function createBuilderGuide({snapshot,commit,onPick=()=>{},restored=false
     if(signature!==lastSignature){
       if(chosenPalette&&f.some((x,i)=>x.color!==applyPalette(f,chosenPalette)[i].color))chosenPalette='';lastSignature=signature;drawGroups();
     }
-    for(const [id,b]of paletteButtons)b.setAttribute('aria-pressed',String(chosenPalette===id));
+    const saying=sentenceOf(f);for(const [key,b]of Object.entries(blanks))b.textContent=saying[key]||'pick flowers';line.lastChild.hidden=!f.length;
+    for(const b of panels.size.children)b.setAttribute('aria-pressed',String(f.length>0&&b.dataset.size===saying.size));
+    for(const b of panels.kinds.children){const on=f.some(x=>x.species===b.dataset.kind);b.setAttribute('aria-pressed',String(on));b.disabled=on&&kindsOf(f).length===1;}
+    for(const [id,both]of paletteButtons)for(const b of both)b.setAttribute('aria-pressed',String((chosenPalette||paletteOf(f)?.id)===id));
     for(const [id,b]of arrangementButtons)b.setAttribute('aria-pressed',String((s.presentation||'vase')===id));
     const base=s.baseVase,vase=base?styledVase(base,s.vaseStyle):{},glaze=vase.color||'cream',ribbed=vase.flutes>0,vaseShape=s.vaseStyle?.shape||(base&&designedShape(base));vaseBox.hidden=(s.presentation||'vase')!=='vase'||!base;
     glazeRow.value.textContent=cap(glaze);

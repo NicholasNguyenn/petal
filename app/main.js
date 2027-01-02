@@ -1,5 +1,5 @@
 import { createBuilderGuide, supportsCrown, crownFlowers } from './builder-guide.js';
-import { readRequest, start, pinkRoses, naturalRoses, EXAMPLE, COLORS, SPECIES, LIMITS, STAGES, STAGE_NAME, vaseFor } from './model.js';
+import { start, pinkRoses, naturalRoses, EXAMPLE, COLORS, SPECIES, LIMITS, STAGES, STAGE_NAME, vaseFor } from './model.js';
 import { looseArrangement, looseKit, rememberLoose, withSprigs, bouquetSize } from './settle.js';
 import { handTieArrangement } from './hand-tie.js';
 import { loadLayout, saveLayout } from './layout-cache.js';
@@ -70,7 +70,6 @@ const deviceStore = (() => { try { return localStorage; } catch { return null; }
 const $ = (id) => document.getElementById(id);
 const stage = $('stage');
 const CARD_COLORS = ['yellow', 'pink', 'cream'];
-const THINK_MS = 550;  // scripted replies still show the arranging state the real AI will need
 
 const rosePreset = new URLSearchParams(location.search).has('roses');
 const roseCount = { 18: 18, 24: 24, 30: 30 }[new URLSearchParams(location.search).get('roses')] || 12;
@@ -215,13 +214,12 @@ function select(id) {
   garden?.select(id);
   document.querySelectorAll('.dot').forEach((d) => d.setAttribute('aria-pressed', Number(d.dataset.fid) === id));
   const f = flowers.find((x) => x.id === id);
-  $('say').placeholder = f ? 'Say the change' : 'Try “a dozen red roses”';
   tagFlower(f);
-  if (f && moved && wideStage.matches && !matchMedia('(pointer: coarse)').matches) $('say').focus({ preventScroll: true });
+  if (f && moved && wideStage.matches && !matchMedia('(pointer: coarse)').matches) $('tag-name').focus({ preventScroll: true });
 }
 
-// A selected bloom gets a paper tag on the stage, tied to it by the string: the request box and its reply move
-// onto the tag, and go back to their places in the sheet when the flower is let go. On narrow screens the tag takes
+// A selected bloom gets a paper tag on the stage, tied to it by the string: the reply moves
+// onto the tag, and goes back to its place in the sheet when the flower is let go. On narrow screens the tag takes
 // the place of the sheet's content instead, under the stage, so the flower stays in view while it changes.
 const tagMarks = new Map();
 let taggedId = null, scrollBack = 0;
@@ -231,9 +229,9 @@ function tagFlower(f) {
   if (low && !was) scrollBack = scrollY;
   const home = low ? sheet : stage;
   if (tag.parentElement !== home) { if (low) sheet.prepend(tag); else stage.insertBefore(tag, $('bloom')); }
-  for (const el of [$('reply'), document.querySelector('.ask')]) {
-    const on = f && !(low && el.id === 'reply');   // under the stage, the sheet's own bar below the tag says what a change did
-    if (on && !tag.contains(el)) { const mark = document.createComment('tagged'); el.replaceWith(mark); tagMarks.set(el, mark); tag.append(el); if (el.id === 'reply') el.hidden = true; }
+  {
+    const el = $('reply'), on = f && !low;   // under the stage, the sheet's own bar below the tag says what a change did
+    if (on && !tag.contains(el)) { const mark = document.createComment('tagged'); el.replaceWith(mark); tagMarks.set(el, mark); tag.append(el); el.hidden = true; }
     else if (!on && tagMarks.has(el)) { tagMarks.get(el).replaceWith(el); tagMarks.delete(el); }
   }
   tag.hidden = !f; stage.dataset.tagged = String(!!f); sheet.classList.toggle('tagging', low); $('tag-done').hidden = !low;
@@ -268,14 +266,6 @@ function edit(edits, say) {
   change(editFlowers(flowers, group.map((x) => x.id), edits), say(what, group.length), !!(edits.remove || edits.species));
 }
 const removeTagged = () => edit({ remove: true }, (what) => `Removed ${what}`);
-// A typed change follows the tag too: one that would touch only the selected flower is made to every flower the tag is set to.
-function readForTag(text) {
-  const result = readRequest(text, flowers, selected), f = flowers.find((x) => x.id === selected), group = f ? tagged(f) : [];
-  const left = new Set(result.flowers?.map((x) => JSON.stringify(x)));
-  if (!result.ok || result.fresh || group.length < 2 || result.flowers.length > flowers.length || flowers.some((x) => x.id !== selected && !left.has(JSON.stringify(x)))) return result;
-  const next = group.reduce((now, x) => { const r = x.id === selected ? null : readRequest(text, now, x.id); return r?.ok ? r.flowers : now; }, result.flowers);
-  return { ...result, flowers: next, message: `Changed ${groupName(f, group.length)}.` };
-}
 const svgIcon = (d) => `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${d}"/></svg>`;
 const makeEl = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
 let tagMoreOpen = false;
@@ -426,14 +416,6 @@ const replate = () => showPlate(flowers.find((x) => x.id === selected) || null);
 wideStage.addEventListener('change', () => tagFlower(flowers.find((x) => x.id === selected) || null));
 addEventListener('resize', () => { if ((stage.dataset.plate === 'true') !== wideStage.matches && selected !== null) replate(); });
 
-// Tap an example under "What can I type?" to send it.
-for (const idea of ['a dozen red roses', 'pastel spring bouquet', 'flowers for a birthday', 'add two tulips', 'make the roses peach', 'make it smaller']) {
-  const b = makeEl('button', 'idea', idea);
-  b.type = 'button';
-  b.addEventListener('click', () => { $('say').value = idea; submit(); });
-  $('ideas').append(b);
-}
-
 function reply(message, kind = '') {
   const el = $('reply');
   el.hidden = false;
@@ -446,7 +428,7 @@ function reply(message, kind = '') {
 }
 
 function apply(next, message, text, fresh, mode={}) {
-  const refit = fresh || next.length !== flowers.length;
+  const refit = fresh || next.length !== flowers.length || (mode.rounded ?? rounded) !== rounded;   // a new vase height too
   history.push(state()); if (history.length > HISTORY_MAX) history.shift();
   undone.length = 0; untouchedDesign = false;
   presentation=normalizePresentation(mode.presentation??presentation);vaseStyle=mode.vase??vaseStyle;filler=mode.filler??filler;rounded=mode.rounded??rounded;earlier=mode.earlier??earlier;
@@ -577,7 +559,7 @@ function readyButton(pick, box, open, ...text) {
   return b;
 }
 for (const pick of READY_MADE) readyButton(pick, $('ready-made'), () => openReadyMade(pick), makeEl('strong', '', pick.name), makeEl('small', '', pick.note), makeEl('small', '', `about ${pick.pieces} pieces`));
-// The occasion picked or typed is remembered, so the card page can offer fitting messages.
+// The occasion picked is remembered, so the card page can offer fitting messages.
 function chooseOccasion(id) {
   occasion = id || '';
   try { if (id) deviceStore?.setItem('petal:occasion', id); else deviceStore?.removeItem('petal:occasion'); } catch { /* storage blocked: the card page offers no ideas */ }
@@ -590,35 +572,7 @@ for (const { id, name, pick } of OCCASIONS) {
 if (exportDraft) chooseOccasion(occasion);
 for (const [id, { url, shape }] of Object.entries(thumbs)) if ($('ready-made').querySelector(`[data-id="${id}"]`)?.dataset.shape === shape) showThumb(id, url);
 
-let busy = false;
-function submit() {
-  if (busy) return;
-  const input = $('say'), text = input.value.trim();
-  if(!text){input.focus();return;}
-  busy = true;
-  $('send').disabled = true;
-  $('send').textContent = 'Arranging';
-  reply('Arranging your flowers', 'busy');
-  setTimeout(() => {
-    const result = readForTag(text);
-    busy = false;
-    $('send').disabled = false;
-    $('send').textContent = 'Make it';
-    if (result.ok) {
-      if (result.pick) openReadyMade(READY_MADE.find((r) => r.id === result.pick), result.occasion);
-      else if (result.fresh) {
-        // A new bouquet starts in the short vase; a plain rose set of 12, 18, 24 or 30 as its solved crown.
-        const next = supportsCrown(result.flowers) && !result.sized ? crownFlowers(result.flowers) : result.flowers;
-        apply(next, result.message, text, true, { rounded: canRound(next), earlier: false, occasion: result.occasion });
-      } else apply(result.flowers, result.message, text, false, { occasion: result.occasion });
-      input.value = '';
-    } else {
-      reply(result.message, 'no');
-    }
-  }, THINK_MS);
-}
 
-$('form').addEventListener('submit', (e) => { e.preventDefault(); submit(); });
 // The header menus: one open at a time. Escape closes an open menu (back to its button), and otherwise lets go
 // of the selected flower; a press anywhere outside a menu closes it.
 const menus = [$('bouquet-tools'), $('ready-tools')];
@@ -902,16 +856,16 @@ import('./garden.js').then(({ createGarden, createPlate }) => {
     garden.setView(button.dataset.view);
   });});
   // Keep the whole bouquet, crown to vase base, between the colour cards (a row over the crown in the rounded view)
-  // and the message area, which grows with a reply or the selected-flower chip.
-  const cards = document.querySelector('.cards'), ask = document.querySelector('.ask');
+  // and the stage's bottom edge.
+  const cards = document.querySelector('.cards');
   const frame = () => {
     const box = stage.getBoundingClientRect();
     // In the guided builder the colour cards live in the sheet, so only the awning's scallops cover the stage's top.
     const top = document.body.classList.contains('guided-builder') ? document.querySelector('.awning').offsetHeight + 4 : document.body.classList.contains('rounded') ? 76 : 52;
-    garden.setInsets(top,ask.parentElement === stage ? Math.max(0,box.bottom-ask.getBoundingClientRect().top) : 24);
+    garden.setInsets(top,24);
   };
   const watch = new ResizeObserver(frame);
-  [cards, ask, stage].forEach((el) => watch.observe(el));
+  [cards, stage].forEach((el) => watch.observe(el));
 }).catch(() => {
   $('preview-loading').hidden=true;
   const note = document.createElement('p');

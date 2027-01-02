@@ -1,6 +1,6 @@
 ---
 name: Petal
-description: Type a bouquet, turn it in 3D, take away the kit — set at a flower-market stall.
+description: Describe a bouquet by tapping words, turn it in 3D, take away the kit — set at a flower-market stall.
 colors:
   awning: "#0f4a3b"
   awning-deep: "#0a3328"
