@@ -60,7 +60,7 @@ const layout = f => arranged(f).at;
 // A finished settle worker stays for the next change, keeping its warm code and the head shapes it has built;
 // one still settling is stopped instead.
 let settlingWorker = null, idleWorker = null, drawVersion = 0, settleTimer=null;
-// The loose layout on screen: the next edit settles from it (settle.js warm start) instead of from scratch.
+// The layout on screen, a rose crown's included: the next edit settles from it (settle.js warm start) instead of from scratch.
 let shownLayout = null;
 const previewCache = new Map();
 // Solved layouts depend on each flower's shape, not its colour, so recolouring reuses the layout instantly.
@@ -496,7 +496,7 @@ function draw({ refit = false, flag = true } = {}) {
   if(!previewCache.has(previewKey)&&!rounded){const shipped=storedLayout(flowers);if(shipped)previewCache.set(previewKey,shipped);}
   // "More" baby's breath is fitted to the settled bouquet once, in the worker, and kept with its layout.
   const solved=previewCache.get(previewKey),more=filler==='more'&&flowers.length>0;
-  if(solved&&(!more||solved.more)){rememberLoose(flowers,previewCache.get(previewKey));shownLayout=rounded&&canRound(flowers)?null:previewCache.get(previewKey);return ready();}
+  if(solved&&(!more||solved.more)){rememberLoose(flowers,previewCache.get(previewKey));shownLayout=previewCache.get(previewKey);return ready();}
   $('download').disabled = true;
   $('clash').textContent=loose?'Settling the loose stems…':'Arranging the stems…';
   stage.setAttribute('aria-busy','true');bloom(solved?.9:0, solved?'fill':'seed');
@@ -512,10 +512,10 @@ function draw({ refit = false, flag = true } = {}) {
     if(data.error){failed(`Couldn’t arrange this bouquet: ${data.error}`);return;}
     if(previewCache.size>=8)previewCache.clear();
     previewCache.set(previewKey,data.result);if(deviceStore)saveLayout(deviceStore,previewKey,data.result);
-    rememberLoose(flowers,data.result);shownLayout=rounded&&canRound(flowers)?null:data.result;ready();
+    rememberLoose(flowers,data.result);shownLayout=data.result;ready();
   };
   settlingWorker.onerror=()=>failed('The preview could not load. Retry it or choose a smaller bouquet.');
-  settlingWorker.postMessage({ flowers, rounded, previous: rounded && canRound(flowers) ? null : shownLayout, layout: solved, more });
+  settlingWorker.postMessage({ flowers, rounded, previous: shownLayout, layout: solved, more });
 }
 
 for(const [id,count] of [['pink-roses',12],['full-roses',18],['wide-roses',24],['jar-roses',30]])$(id).addEventListener('click',()=>{

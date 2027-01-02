@@ -598,7 +598,7 @@ A second review, this time of using Petal step by step on a desktop and a phone:
 - **Part checks start when the share page opens**, up to six at once, and are saved beside the STLs. They are redone when the checking code or printer profile changes. Thirty new roses went from 24 to 9 seconds.
 - **The server lets 128 connections wait, not 5.** With Python's default, Windows refused some of a page's files and about half of first loads lost the 3D view (6 of 12; after the change, 0 of 20).
 
-Known and not changed: a loose bouquet's preview lets flower heads overlap by up to about 7 mm, and swapping one flower in a 30-rose crown settles for about 25 seconds.
+Known and not changed: a loose bouquet's preview lets flower heads overlap by up to about 7 mm.
 
 ## 2027-01-01 — A swaying stem only moves above the vase's mouth
 
@@ -625,7 +625,7 @@ Known and not changed: a loose bouquet's preview lets flower heads overlap by up
 
 - **What it does.** Under the sentence, one press shows three finished bouquets of the size on show, each of other flowers in other colors. Picking one opens it at once. **Three more** moves on, and **More like this** keeps the flowers in two other palettes and the palette with other flowers.
 - **Why it is instant.** Every recipe's layout is solved ahead (`RECIPES` in `ready-made.js`, `solve-ready-made.mjs`), and colors don't move stems. Three pictures take about 0.3 s and opening one about 0.1 s in headless Chrome. Settling a new mix live took 2 to 7 s.
-- **Recipes.** 18, four or five to a size, picked by eye from about twenty tried. Mixed ones stand in the short vase: in the tall one the vase dwarfed the flowers. In eight palettes that makes 32 to 40 bouquets a size before any repeats.
+- **Recipes.** 21, five or six to a size, picked by eye from about thirty tried. Mixed ones stand in the short vase: in the tall one the vase dwarfed the flowers. In eight palettes that makes 40 to 48 bouquets a size before any repeats.
 
 ## 2027-01-01 — Sunflower, the first flower added from the new ranking
 
@@ -642,3 +642,8 @@ Known and not changed: a loose bouquet's preview lets flower heads overlap by up
 - **Stamens** keep their sculpted tops and stand on solid columns, so nothing thin can snap.
 - **What changes for saved bouquets.** Anemones keep their place, size and colour but take the new shape, and petal width no longer applies. `bud-vase` was re-solved.
 - **Checked:** one watertight body each, no slicer warnings (12.5 g and 2.4 g), no overlap in three bouquets. Not printed.
+
+## 2027-01-01 — A rose crown takes an edit in place
+
+- **The problem.** Changing one rose of a 12, 18, 24 or 30-rose crown threw the crown away and settled a new dome from scratch. That was up to 25 s for 30 roses, on the bouquet the app opens with.
+- **The fix.** The crown on screen is now the starting point, as any other layout already was (`shownLayout` in `main.js`). In headless Chrome one swapped rose takes about 2 s, and a bigger flower in its place 2 to 5 s. In Node, the other flowers moved 5 mm or less for most edits. Adding a stem to a full crown can still rearrange it.

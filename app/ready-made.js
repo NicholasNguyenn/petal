@@ -17,7 +17,7 @@ export const READY_MADE = [
   { id: 'peach-cream', name: 'Peach & cream', note: '18 roses', pieces: 120, rounded: true, make: () => applyPalette(pinkRoses(18), 'sunshine') },
   { id: 'garden-mix', name: 'Garden mix', note: '13 mixed stems', pieces: 85, make: () => numbered(start()) },
   { id: 'lilac-meadow', name: 'Lilac meadow', note: '14 mixed stems', pieces: 55, make: () => numbered(applyPalette(start('five tulips, four daisies and five lavender'), 'lilac')) },
-  { id: 'sunny-day', name: 'Sunny day', note: '12 mixed stems', pieces: 65, make: () => numbered(start('three yellow roses, four daisies, three yellow tulips and two peach ranunculus')) },
+  { id: 'sunny-day', name: 'Sunny day', note: '12 mixed stems', pieces: 55, make: () => numbered(start('five sunflowers, four peach roses and three white lavender')) },
   { id: 'quiet-white', name: 'Quiet white', note: '12 mixed stems', pieces: 65, make: () => numbered(start(MIX)).map((f) => ({ ...f, color: f.species === 'ranunculus' ? 'cream' : 'white' })) },
   // Small first prints.
   { id: 'bud-vase', name: 'Bud vase', note: '3 mixed stems', pieces: 15, make: () => numbered(start('one peach ranunculus, one anemone and one lavender')) },
@@ -25,20 +25,23 @@ export const READY_MADE = [
 ];
 
 // "Show me three" (builder-guide.js) offers these recipes in any palette: some ready-mades, and the ones below, picked
-// by eye from about twenty. Their layouts come from solve-ready-made.mjs too.
+// by eye from about thirty. Their layouts come from solve-ready-made.mjs too.
 export const RECIPES = [
   { id: 'small-roses', size: 'small', make: () => numbered(start('four roses and one lavender')) },
   { id: 'small-garden', size: 'small', make: () => numbered(start('two roses, two ranunculus and one tulip')) },
   { id: 'small-tulips', size: 'small', make: () => numbered(start('three tulips and two lavender')) },
   { id: 'small-cosmos', size: 'small', make: () => numbered(start('three cosmos and two lavender')) },
-  ...['garden-mix', 'red-dozen', 'lilac-meadow', 'quiet-white', 'sunny-day'].map((id) => ({ ...READY_MADE.find((r) => r.id === id), size: 'medium' })),
+  { id: 'small-sunflowers', size: 'small', make: () => numbered(start('three sunflowers and two lavender')) },
+  ...['garden-mix', 'red-dozen', 'lilac-meadow', 'sunny-day', 'quiet-white'].map((id) => ({ ...READY_MADE.find((r) => r.id === id), size: 'medium' })),
   { id: 'large-garden', size: 'large', make: () => numbered(start('eight roses, six ranunculus and four tulips')) },
   { ...READY_MADE.find((r) => r.id === 'peach-cream'), size: 'large' },
+  { id: 'large-sunflowers', size: 'large', make: () => numbered(start('six sunflowers, seven roses and five lavender')) },
   { id: 'large-tulips', size: 'large', make: () => numbered(start('ten tulips and eight ranunculus')) },
   { id: 'large-daisies', size: 'large', make: () => numbered(start('seven roses, five daisies, four ranunculus and two lavender')) },
   { id: 'large-meadow', size: 'large', make: () => numbered(start('seven tulips, six daisies and five lavender')) },
   { id: 'grand-garden', size: 'very large', make: () => numbered(start('twelve roses, ten ranunculus and eight tulips')) },
   { ...READY_MADE.find((r) => r.id === 'pink-crown'), size: 'very large' },
+  { id: 'grand-sunflowers', size: 'very large', make: () => numbered(start('nine sunflowers, twelve roses and nine tulips')) },
   { id: 'grand-lavender', size: 'very large', make: () => numbered(start('twelve roses, eight ranunculus, six tulips and four lavender')) },
   { id: 'grand-daisies', size: 'very large', make: () => numbered(start('ten roses, eight daisies, seven tulips and five ranunculus')) },
 ];
