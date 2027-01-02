@@ -158,7 +158,7 @@ function bloom(f) {
       const m = shadow(new THREE.Mesh(gardenGeo(piece.dims), plastic(COLORS[piece.color] || LEAF, .52, true)));
       m.position.z = piece.z;
       m.userData.petal = true;
-      const name = MESH_NAMES[piece.dims.mesh] || ({half: 'Pink Rose Bloom', bud: 'Pink Blooming Heart'})[f.stage] || 'Pink Rose Spiral';
+      const name = MESH_NAMES[piece.dims.mesh] || ({half: 'Half-open rose', bud: 'Rose bud'})[f.stage] || 'Open rose';
       g.add(printed(m, { name, detail: (f.mm ? f.mm + ' mm ' + (f.stage || 'open') + ' bloom, ' : '60 mm spike, ') + piece.color }));
       continue;
     }

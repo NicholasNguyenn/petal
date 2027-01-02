@@ -15,7 +15,7 @@
   "three/addons/":"./vendor/addons/"
 }}
 </script>
-<!-- The 3D view and its flower meshes (10 MB) load after main.js asks for them; start them now. -->
+<!-- The 3D view and its flower meshes (20 MB) load after main.js asks for them; start them now. -->
 <link rel="modulepreload" href="garden.js">
 <link rel="modulepreload" href="vendor/three.module.js">
 <link rel="modulepreload" href="garden-rose.js">
@@ -27,6 +27,16 @@
 <link rel="modulepreload" href="garden-tulip-open.js">
 <link rel="modulepreload" href="garden-tulip-stamens.js">
 <link rel="modulepreload" href="garden-tulip-half.js">
+<link rel="modulepreload" href="garden-lavender-spike.js">
+<link rel="modulepreload" href="garden-sunflower-ring.js">
+<link rel="modulepreload" href="garden-sunflower-disc.js">
+<link rel="modulepreload" href="garden-anemone-petals.js">
+<link rel="modulepreload" href="garden-anemone-centre.js">
+<link rel="modulepreload" href="garden-cosmos-petals.js">
+<link rel="modulepreload" href="garden-cosmos-centre.js">
+<link rel="modulepreload" href="garden-dahlia.js">
+<link rel="modulepreload" href="garden-peony.js">
+<link rel="modulepreload" href="garden-ranunculus.js">
 </head>
 <body>
 <a class="skip-link" href="#kit-title">Skip to bouquet choices</a>
@@ -126,6 +136,7 @@
 <section class="help-card" id="help-card" role="dialog" aria-labelledby="help-title" hidden>
   <h2 id="help-title">How Petal works</h2>
   <ul class="help-steps">
+    <li><b>Short on ideas?</b> Show me three offers finished bouquets. Tap one to start from it.</li>
     <li><b>Add flowers</b> by picking a bunch or using its + button<span class="fine-pointer">, or drag a bunch onto the stage</span>.</li>
     <li><b>Change one flower</b> by clicking it in the bouquet. Its tag sets color, size and bloom, swaps it for another kind, or changes all of its kind at once.</li>
     <li><b>Keep the ones you like</b> under Menu, My bouquets. They stay in this browser.</li>

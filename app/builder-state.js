@@ -90,9 +90,8 @@ export function shelfName({ flowers, occasion }, taken = []) {
 
 // Edits from the flower tag, to the flowers with these ids: { color }, { stage }, { mm } and { width } steps, { species } or { remove }.
 // A step stops at its limit, so a group keeps moving until all of it is there.
-const KEEPS_WIDTH = ['daisy', 'tulip', 'lavender', 'sunflower', 'peony', 'anemone', 'dahlia'];   // sculpted heads
 const within = (n, low, high) => Math.min(high, Math.max(low, n));
-export const hasPetalWidth = species => !KEEPS_WIDTH.includes(species);
+export const hasPetalWidth = species => species === 'rose';   // the other sculpts keep their petals' shape
 function asSpecies(f, species) {
   const from = SPECIES[f.species].bloomMm, to = SPECIES[species].bloomMm;
   return { ...f, species, mm: to && within(Math.round(to * (from ? f.mm / from : 1) / 5) * 5, LIMITS.minMm, LIMITS.maxMm), width: hasPetalWidth(species) ? f.width : 1,

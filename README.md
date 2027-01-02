@@ -2,7 +2,7 @@
 
 An account-free bouquet studio: choose flowers, colors and an arrangement in 3D, then give an animated digital card or prepare a modular 3D-print kit. It is for people making a personal gift, without needing to know CAD.
 
-The core workflow is built: eight flower types, selected-flower edits and undo, rose presets, loose stems, assembly animation, saved designs, digital cards, and measured printer-aware STL export. Step 1 is a sentence whose words you tap to change size, flowers and colors, and **Show me three** offers finished bouquets to pick from; **no AI service** is involved. There is no paid API, login, email service or order fulfillment.
+The core workflow is built: ten flower types, selected-flower edits and undo, rose presets, loose stems, assembly animation, saved designs, digital cards, and measured printer-aware STL export. Step 1 is a sentence whose words you tap to change size, flowers and colors, and **Show me three** offers finished bouquets to pick from; **no AI service** is involved. There is no paid API, login, email service or order fulfillment.
 
 ## Run locally
 
@@ -73,8 +73,8 @@ A generated gift file was opened straight from disk in desktop Chrome and unwrap
 
 The approved scope is summarized in [PLAN.md](PLAN.md). What changed, and why:
 
-- **No LLM generates flowers.** The proposal had a model write OpenSCAD for each requested flower. Petal instead uses a library of eight designed flowers, each in three stages (open, half-open, bud) with bounded sizes and petal widths. Looks were the top priority and could only be judged by printing: print test 1 passed every mesh and slicer check and still looked bad ([print_tests/round1](print_tests/round1/README.md)). Printability then had to be solved for each species ([flower verification](docs/flower-redesign-2026-11-30.md)). The October model test produced no design at all (HTTP 429, [agent log](docs/agent-log.md)). Because no model runs, the planned replay fixture isn't needed.
-- **Eight flower types instead of two:** rose, daisy, tulip, dahlia, lavender, ranunculus, anemone and cosmos.
+- **No LLM generates flowers.** The proposal had a model write OpenSCAD for each requested flower. Petal instead uses a library of ten designed flowers, each in three stages (open, half-open, bud) with bounded sizes and petal widths. Looks were the top priority and could only be judged by printing: print test 1 passed every mesh and slicer check and still looked bad ([print_tests/round1](print_tests/round1/README.md)). Printability then had to be solved for each species ([flower verification](docs/flower-redesign-2026-11-30.md)). The October model test produced no design at all (HTTP 429, [agent log](docs/agent-log.md)). Because no model runs, the planned replay fixture isn't needed.
+- **Ten flower types instead of two:** rose, daisy, tulip, dahlia, lavender, ranunculus, anemone, cosmos, sunflower and peony.
 - **A digital card was added** alongside the print kit, so a bouquet can be given without a printer.
 - **No printed, assembled bouquet yet.** The proposal's demo included one. Individual test pieces were printed ([photos](print_tests/round1/photos/)), but joint fit, stem strength and vase stability for a full bouquet remain untested.
 
