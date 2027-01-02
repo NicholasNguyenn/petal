@@ -87,7 +87,6 @@ const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefine
 const cap=s=>s[0].toUpperCase()+s.slice(1);
 export function createBuilderGuide({snapshot,commit,ideas,onPick=()=>{},restored=false}){
   const $=id=>document.getElementById(id),sheet=document.querySelector('aside.sheet'),stage=$('stage'),title=$('kit-title');
-  document.body.classList.add('guided-builder');
   const storageKey='petal:builder-journey';let saved={};try{saved=JSON.parse(localStorage.getItem(storageKey))||{};}catch{}
   let step=restored?Math.max(0,BUILDER_STEPS.indexOf(new URL(location.href).searchParams.get('builderStep')||saved.step)):0;
   if(!PALETTES.some(p=>p.id===saved.palette))saved.palette='';

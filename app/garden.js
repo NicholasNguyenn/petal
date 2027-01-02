@@ -1518,7 +1518,14 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
   const turn = deg => { wake(); controls.autoRotate = false; orbitTo = null; const off = camera.position.clone().sub(controls.target).applyAxisAngle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(deg)); camera.position.copy(controls.target).add(off); controls.update(); };
   // Slide the bouquet left by px (the open specimen card covers the stage's right side).
   const setShift = px => { shiftTo = px; };
-  return { previewFlower, previewBouquet, pickFlower, zoom, turn, setShift, setFlowers, setMode, screenOf, select, setInsets, setView, replayAssembly, finishAssembly, reset: place,
+  // The stage as it looks now, small: the page opens on it, out of focus, next time.
+  const look = () => {
+    const w = 480, h = Math.round(w * stage.clientHeight / Math.max(1, stage.clientWidth)), small = Object.assign(document.createElement('canvas'), { width: w, height: h }), pen = small.getContext('2d');
+    pen.fillStyle = '#dde7d7'; pen.fillRect(0, 0, w, h);
+    renderer.render(scene, camera); pen.drawImage(renderer.domElement, 0, 0, w, h);
+    return small.toDataURL('image/webp', 0.7);
+  };
+  return { look, previewFlower, previewBouquet, pickFlower, zoom, turn, setShift, setFlowers, setMode, screenOf, select, setInsets, setView, replayAssembly, finishAssembly, reset: place,
     // The exported picture also lies on cream paper (the card preview), so its ground shadow is lightened
     // to a soft paper-weight shadow for the capture, then restored for the stage.
     snapshot: () => {

@@ -168,47 +168,24 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .sheet { padding: 24px 16px 20px; box-shadow: none; }
 }
 
-/* The loader, in the middle of the stage: a pale ghost of the bouquet on its way, over a faded scene. Its blooms take their
-   colors one by one as the work goes on. */
-.bloom { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 48px 0 20px; pointer-events: none; animation: ghost-in .3s .12s ease both; }
-@keyframes ghost-in { from { opacity: 0; } }
-.ghost { flex: 0 1 500px; min-height: 0; max-width: 84%; overflow: visible; transform-origin: 50% 96%; animation: ghost-sway 3.6s ease-in-out infinite alternate; filter: drop-shadow(0 10px 18px rgb(4 28 22 / .22)); }
-@keyframes ghost-sway { from { rotate: -1.4deg; } to { rotate: 1.4deg; } }
-.ghost-stems path { fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; opacity: .55; }
-.ghost-vase { fill: rgb(255 255 255 / .62); stroke: #fff; stroke-width: 2; }
-.ghost-bloom > :first-child { fill: rgb(255 255 255 / .5); stroke: #fff; stroke-width: 1.5; }
-.ghost-color { opacity: 0; scale: .4; transition: opacity .4s ease, scale .6s cubic-bezier(.2,1.5,.4,1); }
-.ghost-bloom.in .ghost-color { opacity: 1; scale: 1; }
-.ghost-color > :first-child { stroke: rgb(255 255 255 / .8); stroke-width: 1.5; }
-/* The page's own ghost colors in by the clock: one bloom after another, then it waits. */
-.bloom.first .ghost-color { animation: ghost-color .7s cubic-bezier(.2,1.5,.4,1) both; }
-@keyframes ghost-color { from { opacity: 0; scale: .4; } to { opacity: 1; scale: 1; } }
-.bloom.first .ghost-bloom:nth-of-type(2) .ghost-color { animation-delay: 0.25s; }
-.bloom.first .ghost-bloom:nth-of-type(3) .ghost-color { animation-delay: 0.70s; }
-.bloom.first .ghost-bloom:nth-of-type(4) .ghost-color { animation-delay: 1.15s; }
-.bloom.first .ghost-bloom:nth-of-type(5) .ghost-color { animation-delay: 1.60s; }
-.bloom.first .ghost-bloom:nth-of-type(6) .ghost-color { animation-delay: 2.05s; }
-.bloom.first .ghost-bloom:nth-of-type(7) .ghost-color { animation-delay: 2.50s; }
-.bloom.first .ghost-bloom:nth-of-type(8) .ghost-color { animation-delay: 2.95s; }
-.bloom.first .ghost-bloom:nth-of-type(9) .ghost-color { animation-delay: 3.40s; }
-.bloom.first .ghost-bloom:nth-of-type(10) .ghost-color { animation-delay: 3.85s; }
-.bloom-pct:empty { display: none; }
-body:not(.guided-builder) :is(.sheet > *, .drag) { visibility: hidden; }   /* main.js rearranges these first */
-.ghost-fold { fill: rgb(255 255 255 / .28); }
-.scene canvas { transition: opacity .35s ease; }
-.stage.ghosted .scene canvas { opacity: .12; }
-.stage.ghosted :is(.drag, .string, .zoom-tools) { visibility: hidden; }
-.bloom p { margin: 0; padding: 9px 18px; border-radius: 999px; background: var(--paper); color: var(--ink); font: 700 16px/1.2 Figtree, system-ui, sans-serif; box-shadow: 0 3px 2px rgb(4 28 22 / .2), 0 12px 22px -8px rgb(4 28 22 / .5); }
-.bloom-pct { display: inline-block; min-width: 3.2ch; text-align: right; font-variant-numeric: tabular-nums; color: var(--ink-soft); }
-/* A change to the bouquet on show keeps that in view, so there it is one line with a flower that opens, petal by petal. */
-.bloom-flower { display: none; width: 44px; height: 44px; overflow: visible; }
-.bloom-petal { fill: var(--pink); stroke: var(--ink); stroke-width: 2; transform: rotate(var(--turn)) scale(var(--open, 0)); transition: transform .45s var(--ease); }
-.bloom-heart { fill: var(--marigold); stroke: var(--ink); stroke-width: 2; }
-.bloom.small { inset: auto auto 12% 50%; translate: -50% 0; flex-direction: row; gap: 10px; width: max-content; padding: 6px 20px 6px 8px; border-radius: 99px; background: var(--paper); box-shadow: 0 3px 2px rgb(4 28 22 / .25), 0 12px 22px -8px rgb(4 28 22 / .55); }
-.stage:has(> .flower-tag:not([hidden])) .bloom.small { left: calc((100% - 356px) / 2); }   /* beside the flower's card */
-@media (max-width: 780px) { .bloom { gap: 8px; padding: 36px 0 12px; } .bloom p { padding: 7px 14px; font-size: 14px; } .bloom.small { bottom: 54px; } .bloom.small .bloom-flower { width: 32px; height: 32px; } }
-.bloom.small p { padding: 0; background: none; box-shadow: none; }
-.bloom.small .ghost { display: none; } .bloom.small .bloom-flower { display: block; }
+/* Waiting: the real bouquet out of focus, sharpening as its stems settle, over a small paper label with a line that fills.
+   The page itself opens on a soft picture (.look) that dissolves into the 3D view. */
+.look { position: absolute; inset: -24px; z-index: 2; width: calc(100% + 48px); height: calc(100% + 48px); object-fit: cover; filter: blur(9px); pointer-events: none; opacity: 0; transition: opacity .8s ease; }
+.stage.arriving .look { opacity: 1; transition: none; }
+.scene canvas { transition: filter .7s ease-out, scale .7s ease-out; }
+.stage.soft .scene canvas { filter: blur(var(--soft, 13px)); scale: 1.04; }
+.stage:is(.soft, .arriving) :is(.drag, .string, .zoom-tools) { visibility: hidden; }
+.bloom { position: absolute; left: 50%; bottom: 9%; z-index: 3; translate: -50% 0; display: grid; gap: 9px; min-width: 232px; padding: 13px 22px 14px; border-radius: 6px; background: var(--paper); color: var(--ink); text-align: center; box-shadow: 0 1px 2px rgb(4 28 22 / .18), 0 14px 28px -12px rgb(4 28 22 / .45); pointer-events: none; animation: label-in .35s .15s ease both; }
+.sheet:not(:has(.builder-progress)) { min-height: 100svh; }
+.sheet:not(:has(.builder-progress)) > * { visibility: hidden; }   /* the choices are still being laid out */
+@keyframes label-in { from { opacity: 0; transform: translateY(6px); } }
+.bloom p { margin: 0; font: 600 16px/1.25 Figtree, system-ui, sans-serif; white-space: nowrap; }
+.bloom-line { height: 3px; border-radius: 3px; overflow: hidden; background: rgb(15 74 59 / .14); }
+.bloom-line::after { content: ""; display: block; height: 100%; border-radius: 3px; background: var(--awning); transform-origin: 0 50%; transform: scaleX(var(--done, 0)); transition: transform .4s ease-out; }
+.bloom.first .bloom-line::after { animation: first-line 6s cubic-bezier(.1,.7,.3,1) both; }   /* no count to show yet: it slows towards the end */
+@keyframes first-line { from { transform: scaleX(0); } to { transform: scaleX(.92); } }
+.stage:has(> .flower-tag:not([hidden])) .bloom { left: calc((100% - 356px) / 2); }   /* beside the flower's card */
+@media (max-width: 780px) { .stage[aria-busy="true"] .zoom-tools { visibility: hidden; } .bloom { bottom: 14px; min-width: 200px; padding: 9px 16px 10px; gap: 7px; } .bloom p { font-size: 14px; } .stage:has(> .flower-tag:not([hidden])) .bloom { left: 50%; } }
 /* A note about the last change, on paper over the stage, with its own Undo. */
 /* Phones: the note is about the vase, so it sits under the awning and leaves the vase in view. */
 
@@ -399,7 +376,7 @@ body.rounded .demo { display: none; }
 @media(max-width:780px){.guided-builder .stage{height:clamp(210px,34svh,330px)}.guided-builder .sheet{padding-top:10px}.guided-builder .stage .drag{display:none}.guided-builder .sheet h2{font-size:23px}}
 @media(prefers-reduced-motion:reduce){.builder-step:not([hidden]){animation:none}}
 
-.stall-bunch img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 0;scale:1.25;transform-origin:50% 0}.stall-loading{display:grid;place-items:center;height:100%;color:var(--ink-soft)}img.picked-flower{object-fit:fill;filter:drop-shadow(0 6px 5px #143b3020)}
+.stall-bunch img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 0;scale:1.25;transform-origin:50% 0}.stall-loading{display:block;width:58%;aspect-ratio:1;margin:12px auto;border-radius:50%;font-size:0;background:radial-gradient(#e9e2cd,#e9e2cd00 70%)}img.picked-flower{object-fit:fill;filter:drop-shadow(0 6px 5px #143b3020)}
 
 /* Polish pass: menus, steps, the sheet's footer, labelled vase rows, readable small print, phones. */
 .drag { transition: opacity .8s ease; }

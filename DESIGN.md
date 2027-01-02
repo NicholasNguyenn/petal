@@ -297,7 +297,7 @@ Selecting a flower draws a curve from its card to the bloom in 3D: a 2.5px marig
 Step 1 is one plain sentence ("A medium bouquet of roses and tulips in red & berry"). Each word you can change is a button; tapping it opens its choices below, and a choice changes the bouquet at once. There is no text box: never add one that only matches fixed words. Above it, six **occasion** buttons: pressing one shows a small, a medium and a large bouquet for it on pale cards, each with its piece count; "Three more" swaps them. With no occasion picked, **Show me three** draws three bouquets of the sentence's size. The one on show has a green edge.
 
 ### Loading
-A pale paper cut-out of the bouquet being made (`ghost.js`) stands in the middle of the stage, and its blooms color in one by one as the work goes on. It is in the page itself, so it shows from the first paint. A change to a few flowers keeps the bouquet in view and shows only a small centred pill. Don't put progress in a corner.
+The wait shows the real bouquet, out of focus, and sharpens as the work goes on. The page opens on a soft picture of the last bouquet (or `first-look.webp`), which dissolves into the 3D view. A new bouquet stands in the vase from the first second, its stems shifting into place. A small paper label low on the stage names the step over a thin line that fills. An edit keeps the bouquet sharp and shows only the label. Never draw a cartoon stand-in for the flowers, and don't show a percentage.
 
 ### Reply
 A cream bubble (6px) centred above the chips, in Figtree 600. It is pink when Petal refuses a request and marigold while busy. It rises 8px into place.

@@ -5,7 +5,6 @@ import { handTieArrangement } from './hand-tie.js';
 import { loadLayout, saveLayout } from './layout-cache.js';
 import { canRound, roundedArrangement, canStandTall, tallVase } from './dome.js';
 import { storedLayout, threeIdeas, ideasLike, occasionIdeas } from './ready-made.js';
-import { ghostBouquet } from './ghost.js';
 import { OCCASIONS } from './occasions.js';
 
 import { decodeGift } from './gift-data.js';
@@ -65,7 +64,7 @@ let settlingWorker = null, idleWorker = null, drawVersion = 0, settleTimer=null;
 let shownLayout = null;
 const previewCache = new Map();
 // Solved layouts depend on each flower's shape, not its colour, so recolouring reuses the layout instantly.
-const layoutKey = (fs, isRounded) => JSON.stringify([loose, isRounded, fs.map(({ color, ...shape }) => shape)]);
+const layoutKey = (fs, isRounded) => JSON.stringify([loose, isRounded, fs.map(({ color, heart, ...shape }) => Object.entries(shape).sort())]);   // sorted: a reopened flower lists its fields in another order
 const deviceStore = (() => { try { return localStorage; } catch { return null; } })();
 
 const $ = (id) => document.getElementById(id);
@@ -448,30 +447,29 @@ function apply(next, message, text, fresh, mode={}) {
   reply(message);
 }
 
-// The loader, in the middle of the stage: a ghost of the bouquet on its way, its blooms coloring in as the work goes on.
-// A change to the bouquet on show keeps that in view instead, under a small flower that opens.
-const PHASES = { seed: 'Placing the stems', settle: 'Letting the stems settle', fill: "Tucking in baby's breath", finish: 'Final touches' };
-$('bloom-petals').innerHTML = Array.from({ length: 8 }, (_, k) => `<path class="bloom-petal" style="--turn:${k * 45}deg" d="M0 -8C14 -18 14 -42 0 -54C-14 -42 -14 -18 0 -8Z"/>`).join('');
-let loading = true, ghostOf = -1;   // loading: the 3D view isn't here yet, and index.html's own ghost stays up
+// The wait for a new layout. A new bouquet is on the stage from the start, out of focus, its stems finding their places
+// (the worker's drafts), and the picture sharpens as the work goes on. A change to the one on show keeps it sharp.
+const PHASES = { seed: 'Placing the stems', settle: 'Letting the stems settle', fill: "Tucking in baby's breath", finish: 'Final touches', pick: 'Choosing the best arrangement' };
+let loading = true, waitFor = -1;   // loading: the 3D view isn't here yet, and index.html's own picture stays up
 function bloom(progress, phase) {
   if (loading) return;
   const box = $('bloom');
-  if (progress === null) { box.hidden = true; ghostOf = -1; stage.classList.remove('ghosted'); return; }
-  if (ghostOf !== drawVersion) {
-    ghostOf = drawVersion;
-    const edit = shownLayout && flowers.filter((f) => shownLayout.at.has(f.id)).length >= 0.8 * flowers.length;
-    box.classList.remove('first'); box.classList.toggle('small', !!edit); stage.classList.toggle('ghosted', !edit);
-    $('ghost').innerHTML = edit ? '' : ghostBouquet(flowers);
+  if (progress === null) { box.hidden = true; waitFor = -1; stage.classList.remove('soft'); return; }
+  if (waitFor !== drawVersion) {
+    waitFor = drawVersion;
+    const edit = pendingPicks.size || (shownLayout && flowers.filter((f) => shownLayout.at.has(f.id)).length >= 0.8 * flowers.length);
+    box.classList.remove('first'); stage.classList.toggle('soft', !edit);
   }
   box.hidden = false;
-  const blooms = $('ghost').querySelectorAll('.ghost-bloom');
-  blooms.forEach((g, k) => g.classList.toggle('in', k < progress * blooms.length));
-  [...$('bloom-petals').children].forEach((petal, k) => petal.style.setProperty('--open', Math.min(1, Math.max(0, progress * 8 - k)).toFixed(2)));
+  stage.style.setProperty('--soft', `${(13 - 9 * progress).toFixed(1)}px`);
+  box.style.setProperty('--done', progress);
   $('bloom-phase').textContent = PHASES[phase] || PHASES.settle;
-  $('bloom-pct').textContent = `${Math.round(progress * 100)}%`;
   box.setAttribute('aria-valuenow', Math.round(progress * 100));
   box.setAttribute('aria-valuetext', `${$('bloom-phase').textContent}, ${Math.round(progress * 100)}%`);
 }
+// The page opens on a soft picture of the bouquet (index.html): yours as you left it, kept here when you leave.
+const arrived = () => { if (!stage.classList.contains('arriving')) return; stage.classList.remove('arriving'); firstHelp(); };
+addEventListener('pagehide', () => { try { if (layoutReady && garden) deviceStore?.setItem('petal:look', garden.look()); } catch { /* no room: the page's own picture shows */ } });
 const loaded = () => { loading = false; bloom(null); };
 
 // Keeps the bouquet and its undo steps in this browser. A bouquet someone sent leaves the visitor's own draft alone until it is changed.
@@ -501,12 +499,13 @@ function draw({ refit = false, flag = true } = {}) {
   tagFlower(flowers.find((f) => f.id === selected) || null);  // rename or drop the tag now, not after settling
   for (const [id, count] of [['pink-roses', 12], ['full-roses', 18], ['wide-roses', 24], ['jar-roses', 30]]) $(id).setAttribute('aria-pressed', loose && flowers.length === count && flowers.every((f) => f.species === 'rose'));
   const version = ++drawVersion;
+  let drafted = false;
   settlingWorker?.terminate(); settlingWorker = null; clearTimeout(settleTimer); bloom(null);
   const ready = () => {
     if (version !== drawVersion) return;
     $('retry-preview').hidden=true;stage.setAttribute('aria-busy','false');layoutReady=true;
     renderKit({ flag }); select(selected);builderGuide?.refresh();
-    if (garden) { garden.setMode(loose); garden.setFlowers(flowers, layout(flowers), { refit, fillers: arranged(flowers).fillers, vase: arranged(flowers).vase, presentation, arrivals:pendingPicks }); pendingPicks.clear(); }
+    if (garden) { garden.setMode(loose); garden.setFlowers(flowers, layout(flowers), { refit, fillers: arranged(flowers).fillers, vase: arranged(flowers).vase, presentation, arrivals:pendingPicks }); pendingPicks.clear(); arrived(); }
     pictureShelf();
   };
   const previewKey=layoutKey(flowers,rounded);
@@ -526,6 +525,10 @@ function draw({ refit = false, flag = true } = {}) {
   settlingWorker.onmessage = ({ data }) => {
     if (version !== drawVersion) return;
     if (data.progress !== undefined) return bloom(data.progress, data.phase);
+    if (data.draft) {
+      if (garden && stage.classList.contains('soft')) { garden.setMode(loose); garden.setFlowers(flowers, data.draft.at, { refit: refit && !drafted, vase: data.draft.vase, presentation }); drafted = true; arrived(); }
+      return;
+    }
     if (data.error) settlingWorker.terminate(); else idleWorker = settlingWorker;
     settlingWorker = null; clearTimeout(settleTimer); bloom(null);
     if(data.error){failed(`Couldn’t arrange this bouquet: ${data.error}`);return;}
@@ -616,7 +619,8 @@ if (/Mac|iPhone|iPad/.test(navigator.platform)) for (const k of help.querySelect
 $('help-done').addEventListener('click', () => showHelp(false));
 $('open-help').addEventListener('click', () => { $('bouquet-tools').open = false; helpReturn = $('bouquet-tools').querySelector('summary'); showHelp(true); });
 // On a phone the card would cover the flower picker, so there it only opens from the Menu.
-if (!deviceStore?.getItem('petal:hint-seen') && !matchMedia('(max-width: 780px)').matches) { help.classList.add('brief'); showHelp(true, false); }
+// It waits for the bouquet, so the two don't arrive on top of each other.
+function firstHelp() { if (!deviceStore?.getItem('petal:hint-seen') && !matchMedia('(max-width: 780px)').matches) { help.classList.add('brief'); showHelp(true, false); } }
 // Undo and redo step through whole bouquets: flowers, vase, arrangement, occasion and name.
 function step(from, to, message) {
   const next = from.pop();
@@ -859,7 +863,7 @@ import('./garden.js').then(({ createGarden, createPlate }) => {
   const watch = new ResizeObserver(frame);
   [cards, stage].forEach((el) => watch.observe(el));
 }).catch(() => {
-  loaded();
+  loaded(); arrived();
   const note = document.createElement('p');
   note.className = 'no3d';
   note.textContent = 'The 3D view couldn\'t load, so your kit list is still here. Check your connection and refresh to see the bouquet.';

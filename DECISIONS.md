@@ -702,5 +702,14 @@ Known and not changed: a loose bouquet's preview lets flower heads overlap by up
 ## 2027-01-01 — The wait shows the bouquet being made
 
 - **Why.** Progress was a small note that was easy to miss, so a few seconds felt long.
-- **What.** A pale cut-out of the actual bouquet in the middle of the stage, coloring in bloom by bloom (`ghost.js`). It shows when under 80% of the flowers stay; smaller edits keep the bouquet in view with a small pill. It feels shorter but is not faster: 30 new flowers still take 3 to 4 s.
+- **What.** A pale cut-out of the actual bouquet in the middle of the stage, coloring in bloom by bloom (`ghost.js`). It shows when under 80% of the flowers stay; smaller edits keep the bouquet in view with a small pill. It feels shorter but is not faster. (Replaced the same day, see below. The 3 to 4 s first written here left out part of the wait: 30 new flowers take about 6 s.)
 - **A picked flower always turns to the front.** The camera stopped 70° round, so clicking a flower at the back swung it out of sight.
+
+## 2027-01-01 — The wait is the real bouquet, out of focus
+
+- **Why.** The user found the cut-out ugly. It was flat clip art with sticker outlines, its see-through blooms piled into mush, and it matched nothing else on the page.
+- **What.** `settle()` hands over where the stems are every 30 steps (`onDraft`). The 3D scene shows them under a blur that lessens with progress, and the stems glide on to their final places. `ghost.js` is gone.
+- **Page load** opens on a small picture of the bouquet as it was left (`petal:look`, about 15 KB), or `first-look.webp` the first time.
+- **Progress counts every try.** The line used to reach 100% and sit there for two seconds while the other tries finished.
+- **No slower.** 30 new flowers take 6 to 7 s before and after.
+- **Reloading no longer settles again.** The saved layout's key depended on the order of a flower's fields, which a reload changes. The key is sorted now, and leaves out the inside color, so changing that doesn't move a stem.

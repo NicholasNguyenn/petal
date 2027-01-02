@@ -358,8 +358,9 @@ export const startsWarm = (flowers, previous, vase = vaseFor(flowers)) => Boolea
 export const triesFor = (flowers) => (flowers.length < 3 ? 1 : flowers.length > 14 ? 4 : flowers.length > 8 ? 6 : 8);
 export const better = (a, b) => (((b.residual <= 0.05) - (a.residual <= 0.05) || b.look - a.look) > 0 ? b : a);
 
+// onDraft({at, vase}) hands over where the stems are so far, a few times on the way, for a preview of the bouquet settling.
 // onProgress(fraction, phase) reports along the way (the app's blooming loader): seed, settle, fill, finish.
-export function settle(flowers, { iterations, initial = seedPegs(flowers), polish = false, onProgress = () => {}, previous = null, vase: chosen = null, seed, tries = triesFor(flowers) } = {}) {
+export function settle(flowers, { iterations, initial = seedPegs(flowers), polish = false, onProgress = () => {}, onDraft = () => {}, previous = null, vase: chosen = null, seed, tries = triesFor(flowers) } = {}) {
   onProgress(0, 'seed');
   // Requested flowers settle first; optional fillers are fitted into real remaining gaps afterwards.
   const entries = flowers.map((f) => [f, initial.at.get(f.id)]);
@@ -427,6 +428,7 @@ export function settle(flowers, { iterations, initial = seedPegs(flowers), polis
         s.length = target < 135 + s.lift ? 120 + s.lift : Math.min(300 + s.lift, Math.max(150 + s.lift, Math.round(target / 3) * 3));
       } else chooseLengths(stems, step >= iterations - 70);
     }
+    if (!warm && step % 30 === 1) onDraft({ at: new Map(stems.map((s) => [s.item.id, world(s).p])), vase });
     // Head weight lowers its centre of mass by increasing lean; taper to zero for final contact cleanup.
     // A packed rose is pulled toward its spot instead.
     if (step < iterations * 0.55) for (const s of stems) {
