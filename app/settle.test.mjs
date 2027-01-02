@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { start, addFlowers, pinkRoses, VASE, HOLDER, SLIM, bodyOf, headShapes, design, stemShapes, leafPoint, connectorOffset, connectorPoint, LAYER, vaseFor, slimPieces } from './model.js';
+import { start, addFlowers, pinkRoses, naturalRoses, VASE, HOLDER, SLIM, bodyOf, headShapes, design, stemShapes, leafPoint, connectorOffset, connectorPoint, LAYER, vaseFor, slimPieces } from './model.js';
 import { segDist, overlap } from './geometry.js';
 import { domeMetrics, crownCoverage } from './silhouette.js';
 import { settle, rememberLoose, looseKit, innerRadius, vaseContact, crown, domeNormal, WARM_STEPS, ballast, moreSprigs, withSprigs, needsSprigs, bouquetSize } from './settle.js';
 import { readyMade } from './ready-made.js';
+import { roundedArrangement } from './dome.js';
 
 for (const request of ['one tulip', 'two daisies and one tulip', 'three roses and two dahlias', '12 lavender', undefined]) {
   const flowers = start(request), before = JSON.stringify(flowers), result = settle(flowers);
@@ -149,6 +150,15 @@ assert.equal(bouquetSize([], { at: new Map(), fillers: [] }), null);
   const more = addFlowers(flowers, 'tulip', 1), added = settle(more, { previous: shown });
   assert.equal(added.at.size, more.length);
   assert.ok(added.residual < 0.1, `warm add residual ${added.residual}`);
+  // The opening crown with two roses taken out takes them and one more back among the others, without starting over.
+  const all = naturalRoses(), crowned = roundedArrangement(all);
+  let list = all.slice(0, 28), now = settle(list, { previous: crowned, vase: crowned.vase });
+  for (let n = 29; n <= 31; n++) {
+    const before = now; list = addFlowers(list, 'rose', 1); now = settle(list, { previous: before, vase: crowned.vase });
+    const p = now.at.get(list.at(-1).id), tops = [...before.at.values()].map((q) => q.z);
+    assert.equal(now.iterations, WARM_STEPS, `rose ${n} finds room`); assert.ok(now.residual < 0.1);
+    assert.ok(p.z < Math.max(...tops) + 15 && p.z > Math.min(...tops) - 15, `rose ${n} sits level with the others`);
+  }
   const roses = pinkRoses(12);
   assert.deepEqual(settle(roses, { previous: settle(pinkRoses(12).slice(1)) }), settle(roses), 'a rose edit that changes the bowl settles from scratch');
   console.log(`ok warm start (removal ${warm.residual.toFixed(3)} mm in ${warm.iterations} passes, add ${added.residual.toFixed(3)} mm in ${added.iterations})`);

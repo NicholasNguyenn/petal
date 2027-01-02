@@ -26,17 +26,17 @@ Three.js and the built gift runtime are included, so normal use needs no Node in
 - Pick baby's breath like a flower. Its sprigs go into the gaps between the others, so there is room for a few.
 - Tap a word in the sentence, such as “A **medium** bouquet of **roses and tulips** in **red & berry**”, to change the size, flowers or colors. The sentence always describes the bouquet on show. Select a bloom or its card dot to edit just that flower. Petal has roses, daisies, tulips, dahlias, ranunculus, anemones, cosmos and lavender: up to 40 flowers, with 40–110 mm blooms.
 - Follow Flowers → Colors → Arrangement, with one active section and a live preview. Click bunches rendered from the actual 3D flowers to pick one stem at a time. The whole stem lifts from the bucket and flies into its solved bouquet position. Counters and number fields support precise quantities. Choose a palette, or tap a row to recolor one kind or color, then choose In a vase or Loose bouquet. Any step can be reopened from the steps at the top.
-- Menu contains New bouquet, My bouquets (a named shelf kept in this browser), saving or opening a bouquet file, view angles and help. A flower's tag changes just that flower or every flower of its kind, swaps the kind, or duplicates it. Undo and redo cover the whole design and survive a reload and a trip to the share page.
+- Menu contains New bouquet, My bouquets (a named shelf kept in this browser), saving or opening a bouquet file, and help. View angles are a button beside the zoom. A flower's tag changes just that flower or every flower of its kind, swaps the kind, or duplicates it. Undo and redo cover the whole design and survive a reload and a trip to the share page.
 - Edits autosave on this device. Saving as a file downloads a versioned JSON design that can be opened on another device. Empty designs and invalid files have explicit handling. No design or message is uploaded.
 - Export bouquet keeps the exact editing draft for the return trip.
 
 ## Give a digital card
 
-Choose Digital delivery, add optional names/message and choose kraft, cream or newspaper. The recipient gets a wrapped bouquet on a table and unwraps it. Preview card opens the animated receiving experience; its back arrow returns to the editor. Blank messages leave the flowers centered.
+Choose Digital delivery, add optional names/message and choose kraft, cream or newspaper. The recipient gets a wrapped bouquet on a table and unwraps it. See it full screen opens the animated receiving experience; its back arrow returns to the editor. Blank messages leave the flowers centered.
 
 **Save video** is the easiest way to send a card: a portrait MP4 of the unwrapping, made on your device, that chat apps accept. **Download gift file** is for email. It produces `petal-gift.html`: a standalone card containing its renderer, styles and bouquet. Recipients open the attachment in a browser; it needs no running Petal server, account or network request. Some mail/messaging apps restrict HTML attachments or only show a preview; the recipient should open the file in a full browser. Reduced motion, keyboard opening, replay and Save image are supported.
 
-Copy local preview link is deliberately labeled on localhost: it only works on this computer. If the contents of `app/` are publicly hosted, ordinary gift links work for recipients too; their data is in the URL fragment. Petal does not send messages itself. Static hosting supports the editor and gifts; checked STL export still requires the Python/OpenSCAD service.
+A gift link made on localhost would only work on this computer, so the Send step offers the video and the gift file there. If the contents of `app/` are publicly hosted, ordinary gift links work for recipients too; their data is in the URL fragment. Petal does not send messages itself. Static hosting supports the editor and gifts; checked STL export still requires the Python/OpenSCAD service.
 
 ## Prepare a print
 

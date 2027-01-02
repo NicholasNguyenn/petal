@@ -1,5 +1,5 @@
 import { createBuilderGuide, supportsCrown, crownFlowers } from './builder-guide.js';
-import { start, pinkRoses, naturalRoses, EXAMPLE, COLORS, SPECIES, LIMITS, LAYERED, STAGES, STAGE_NAME, vaseFor } from './model.js';
+import { start, pinkRoses, naturalRoses, EXAMPLE, COLORS, SPECIES, LIMITS, GLAZES, LAYERED, STAGES, STAGE_NAME, vaseFor } from './model.js';
 import { looseArrangement, looseKit, rememberLoose, needsSprigs, withSprigs, bouquetSize } from './settle.js';
 import { handTieArrangement } from './hand-tie.js';
 import { loadLayout, saveLayout } from './layout-cache.js';
@@ -21,7 +21,7 @@ try {
   if(!exportDraft && (params.get('resume')==='draft' || !['loose','roses','dome','earlier'].some(k=>params.has(k)))) {
     const raw=localStorage.getItem(DRAFT_KEY);if(raw)exportDraft=decodeBuilder(raw);
   }
-} catch { draftError='The saved bouquet could not be restored. You can open a saved bouquet file or start again.'; }
+} catch (e) { if(e.name!=='SecurityError')draftError='The saved bouquet could not be restored. You can open a saved bouquet file or start again.'; }
 // "Make this bouquet" on a gift opens its flowers here (?design=1#packet). The visitor's own bouquet is one Undo away, for as
 // long as this tab is open, and its saved draft is left alone until they change the one they were sent.
 let ownDraft=null, designNote='', sent=false, untouchedDesign=false;
@@ -119,7 +119,9 @@ function silhouette(row) {
   else if (row.part === 'center') shape('M11 14a8 8 0 1 0 16 0a8 8 0 1 0-16 0Z', COLORS[row.color] || COLORS.yellow);
   else if (row.part === 'sepals') shape('M10 14L20 9L30 14L20 19Z', green);
   else if (row.part === 'leaf' || row.part === 'foliage') shape('M2 14C12 3 26 5 36 14C26 23 12 25 2 14Z', green);
-  else if (row.part === 'lavender' || row.part === 'sprig') shape('M4 14C8 8 12 8 16 10C20 7 26 7 29 10C32 9 35 11 36 14C35 17 32 19 29 18C26 21 20 21 16 18C12 20 8 20 4 14Z', COLORS[row.color]);
+  else if (row.part === 'vase') shape('M15 2H23V7C27 10 29 14 27 20L25 26H13L11 20C9 14 11 10 15 7Z', GLAZES[row.color]);
+  else if (row.part === 'sprig_puff') shape('M13 14a6 6 0 1 0 12 0a6 6 0 1 0-12 0Z', COLORS.white);
+  else if (row.part === 'lavender' || row.part === 'sprig') shape('M4 14C8 8 12 8 16 10C20 7 26 7 29 10C32 9 35 11 36 14C35 17 32 19 29 18C26 21 20 21 16 18C12 20 8 20 4 14Z', COLORS[row.color] || COLORS.white);
   else shape('M2 12.5H36V15.5H2Z', green);
   return svg;
 }
@@ -127,6 +129,7 @@ function silhouette(row) {
 function renderKit({ flag = true } = {}) {
   const { rows, total } = kit(flowers);
   const list = $('parts');
+  flag = flag && list.checkVisibility();   // what changed is only news to someone watching the list
   list.replaceChildren();
   for (const r of rows) {
     const li = document.createElement('li');
@@ -167,7 +170,7 @@ function renderKit({ flag = true } = {}) {
   $('total').textContent = total;
   $('download').disabled = total === 0;
   const clash = collisions(flowers);
-  $('clash').textContent = !flowers.length ? '' : clash.length ? `${clash.length} ${clash.length === 1 ? 'place' : 'places'} where pieces may touch. Try a small print first.` : 'Nothing should touch in this arrangement.';
+  $('clash').textContent = !flowers.length ? '' : clash.length ? `Pieces may touch in ${clash.length} ${clash.length === 1 ? 'place' : 'places'}. Print the small fit test first.` : 'Nothing should touch in this arrangement.';
 }
 
 function renderCards() {
@@ -183,10 +186,7 @@ function renderCards() {
     li.style.animationDelay = `${i * 45}ms`;
     const count = document.createElement('div');
     count.className = 'card-count';
-    count.textContent = `${members.length} ${members.length === 1 ? f.species : s.plural}`;
-    const color = document.createElement('span');
-    color.className = 'card-color';
-    color.textContent = f.color;
+    count.textContent = `${members.length}${f.color === f.species ? '' : ` ${f.color}`} ${members.length === 1 ? f.species : s.plural}`;
     const dots = document.createElement('div');
     dots.className = 'dots';
     members.forEach((m, n) => {
@@ -200,19 +200,19 @@ function renderCards() {
       dot.addEventListener('click', () => select(m.id === selected ? null : m.id));
       dots.append(dot);
     });
-    li.append(count, color, dots);
+    li.append(count, dots);
     list.append(li);
   });
   $('empty').hidden = flowers.length > 0;
   $('drag').hidden = flowers.length === 0;
 }
 
-const wideStage = matchMedia('(min-width: 781px)');
+const wideStage = matchMedia('(min-width: 1000px)');   // room for the tag beside the bouquet
 function select(id) {
   const moved = id !== selected;
   if (moved) tagGroup = null;
   selected = id;
-  garden?.select(id);
+  garden?.select(id);   // turns to it; tagFlower() outlines it
   document.querySelectorAll('.dot').forEach((d) => d.setAttribute('aria-pressed', Number(d.dataset.fid) === id));
   const f = flowers.find((x) => x.id === id);
   tagFlower(f);
@@ -223,11 +223,11 @@ function select(id) {
 // onto the tag, and goes back to its place in the sheet when the flower is let go. On narrow screens the tag takes
 // the place of the sheet's content instead, under the stage, so the flower stays in view while it changes.
 const tagMarks = new Map();
-let taggedId = null, scrollBack = 0;
+let taggedId = null, scrollBack = [0, 0];
 function tagFlower(f) {
   const tag = $('flower-tag'), sheet = document.querySelector('aside.sheet'), low = !!f && !wideStage.matches, was = sheet.classList.contains('tagging');
   const focused = document.activeElement, held = tag.contains(focused) || focused?.id === 'tag-done';
-  if (low && !was) scrollBack = scrollY;
+  if (low && !was) scrollBack = [scrollY, sheet.scrollTop];
   const home = low ? sheet : stage;
   if (tag.parentElement !== home) { if (low) sheet.prepend(tag); else stage.insertBefore(tag, $('bloom')); }
   {
@@ -237,9 +237,10 @@ function tagFlower(f) {
   }
   tag.hidden = !f; stage.dataset.tagged = String(!!f); sheet.classList.toggle('tagging', low); $('tag-done').hidden = !low;
   renderTagControls(f);
+  garden?.mark(f ? tagged(f).map((x) => x.id) : []);
   showPlate(f);
-  if (low && !was) { scrollTo({ top: Math.min(scrollBack, stage.parentElement.offsetTop), behavior: 'instant' }); $('tag-name').focus({ preventScroll: true }); }
-  else if (was && !low) scrollTo({ top: scrollBack, behavior: 'instant' });
+  if (low && !was) { scrollTo({ top: Math.min(scrollBack[0], stage.parentElement.offsetTop), behavior: 'instant' }); sheet.scrollTop = 0; $('tag-name').focus({ preventScroll: true }); }
+  else if (was && !low) { scrollTo({ top: scrollBack[0], behavior: 'instant' }); sheet.scrollTop = scrollBack[1]; }
   // Letting go of a flower puts the keyboard back where the tag was opened from, or at the top of the sheet.
   if (!f && taggedId !== null && held) { const dot = document.querySelector(`.dot[data-fid="${taggedId}"]`); (dot?.offsetParent ? dot : $('kit-title')).focus({ preventScroll: true }); }
   taggedId = f ? f.id : null;
@@ -269,21 +270,20 @@ function edit(edits, say) {
 const removeTagged = () => edit({ remove: true }, (what) => `Removed ${what}`);
 const svgIcon = (d) => `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${d}"/></svg>`;
 const makeEl = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
-let tagMoreOpen = false;
+const PETALS = ['Narrow', 'Regular', 'Wide', 'Extra wide'];   // petal widths, a quarter apart from LIMITS.minWidth
 function renderTagControls(f) {
-  const box = $('tag-controls'), scope = $('tag-scope'), group = f ? tagged(f) : [], many = group.length > 1;
+  const box = $('tag-controls'), scope = $('tag-scope'), acts = $('tag-acts'), group = f ? tagged(f) : [], many = group.length > 1;
   // Settling redraws the bouquet twice; the controls (an open list included) stay as they are unless something on them changed.
   const key = f ? JSON.stringify([group, kin(f).length, flowers.length, rounded && canRound(flowers)]) : '';
   if (key === tagKey) return;
-  const focused = document.activeElement, at = box.contains(focused) || scope.contains(focused) ? focused.dataset.k : null;
-  tagKey = key; box.replaceChildren(); scope.replaceChildren();
+  const focused = document.activeElement, at = $('flower-tag').contains(focused) ? focused.dataset.k : null;
+  tagKey = key; box.replaceChildren(); scope.replaceChildren(); acts.replaceChildren();
   if (!f) return;
-  $('flower-tag').classList.toggle('group', many);   // the pieces are one flower's, so they show for one
-  $('tag-name').textContent = many ? capital(groupName(f, group.length)) : f.color === f.species ? capital(f.species) : `${capital(f.color)} ${f.species}`;
+  $('tag-name').textContent = many ? capital(SPECIES[f.species].plural) : f.color === f.species ? capital(f.species) : `${capital(f.color)} ${f.species}`;
   const button = (cls, text, k, act) => { const b = makeEl('button', cls, text); b.type = 'button'; b.dataset.k = k; b.addEventListener('click', act); return b; };
-  const row = (label, control) => { box.append(makeEl('span', 'tag-label', label), control); };
+  const row = (label, control) => { if (control.tagName === 'DIV') { control.setAttribute('role', 'group'); control.setAttribute('aria-label', label); } box.append(makeEl('span', 'tag-label', label), control); };
   const all = kin(f).length;
-  scope.hidden = all < 2; $('tag-only').hidden = all > 1;
+  scope.hidden = all < 2;
   if (all > 1) for (const [on, name] of [[false, 'Just this one'], [true, many ? capital(groupName(f, group.length)) : `All ${all} ${SPECIES[f.species].plural}`]]) {
     const b = button('', name, `scope-${on}`, () => { if (on === many) return; tagGroup = on ? new Set(kin(f).map((x) => x.id)) : null; tagFlower(f); });
     b.setAttribute('aria-pressed', String(on === many)); scope.append(b);
@@ -310,49 +310,41 @@ function renderTagControls(f) {
     down.disabled = atMin; up.disabled = atMax;
     s.append(down, out, up); return s;
   };
-  const range = (list, unit) => { const low = Math.min(...list), high = Math.max(...list); return low === high ? `${low}${unit}` : `${low}–${high}${unit}`; };
-  if (f.mm) row('Size', stepper('size', range(group.map((x) => x.mm), ' mm'), () => edit({ mm: -10 }, (what) => `Made ${what} smaller`), () => edit({ mm: 10 }, (what) => `Made ${what} bigger`),
+  const sizes = group.map((x) => x.mm / 10), low = Math.min(...sizes), high = Math.max(...sizes);
+  if (f.mm) row('Size', stepper('size', `${low === high ? low : `${low}–${high}`} cm`, () => edit({ mm: -10 }, (what) => `Made ${what} smaller`), () => edit({ mm: 10 }, (what) => `Made ${what} bigger`),
     many ? 'Smaller blooms' : 'Smaller bloom', many ? 'Bigger blooms' : 'Bigger bloom', whole((x) => x.mm <= LIMITS.minMm), whole((x) => x.mm >= LIMITS.maxMm)));
-  const kinds = makeEl('select', 'tag-kind'); kinds.dataset.k = 'kind'; kinds.setAttribute('aria-label', `Swap ${target} for another kind`);
-  for (const species of Object.keys(SPECIES)) kinds.append(new Option(capital(many ? SPECIES[species].plural : species), species, false, species === f.species));
-  kinds.addEventListener('change', () => edit({ species: kinds.value }, (what, n) => `Changed ${what} to ${n > 1 ? SPECIES[kinds.value].plural : withArticle(kinds.value)}`));
-  row('Flower', kinds);
-  // Petal width and bloom stage fold away (open once opened, for every flower) so color and size lead.
   if (f.mm) {
-    const more = makeEl('details', 'tag-more'), rows = makeEl('div', 'tag-more-rows'), stageName = (s) => STAGE_NAME[f.species][s], petals = hasPetalWidth(f.species), widths = range(group.map((x) => Math.round(x.width * 100)), '%');
-    more.open = tagMoreOpen; more.addEventListener('toggle', () => { tagMoreOpen = more.open; });
-    const summary = makeEl('summary', '', petals ? 'Petals and bloom' : 'Bloom'); summary.dataset.k = 'more';
-    summary.append(makeEl('span', 'tag-more-now', `${whole((x) => x.stage === f.stage) ? capital(stageName(f.stage)) : 'Mixed'}${petals ? `, ${widths} petals` : ''}`)); more.append(summary, rows);
-    const inner = (label, control) => { rows.append(makeEl('span', 'tag-label', label), control); };
-    if (petals) inner('Petals', stepper('petals', widths, () => edit({ width: -0.25 }, (what) => `Made the petals narrower on ${what}`), () => edit({ width: 0.25 }, (what) => `Made the petals wider on ${what}`),
-      'Narrower petals', 'Wider petals', whole((x) => x.width <= LIMITS.minWidth), whole((x) => x.width >= LIMITS.maxWidth)));
-    const stages = makeEl('div', 'tag-stages');
+    const stages = makeEl('div', 'tag-stages'), stageName = (s) => STAGE_NAME[f.species][s];
     for (const s of [...STAGES].reverse()) {
       const on = whole((x) => x.stage === s), b = button('', capital(stageName(s)), `stage-${s}`, () => { if (!on) edit({ stage: s }, (what) => `Made ${what} ${stageName(s)}`); });
       b.setAttribute('aria-pressed', String(on)); stages.append(b);
     }
-    inner('Bloom', stages);
-    box.append(more);
+    row('Bloom', stages);
   }
-  if (rounded && canRound(flowers)) box.append(makeEl('p', 'tag-note', 'Anything but color takes these roses out of their rounded crown and settles them afresh.'));
-  const acts = makeEl('div', 'tag-acts'), remove = button('tag-remove', '', 'remove', removeTagged);
-  remove.innerHTML = svgIcon('M3 4.5h10M6.5 4.5V3h3v1.5M5 4.5l.7 8.5h4.6l.7-8.5'); remove.append(makeEl('span', '', many ? `Remove ${groupName(f, group.length)}` : `Remove this ${f.species}`));
+  const petals = (x) => PETALS[Math.round((x.width - LIMITS.minWidth) / 0.25)];
+  if (hasPetalWidth(f.species)) row('Petals', stepper('petals', whole((x) => petals(x) === petals(f)) ? petals(f) : 'Mixed', () => edit({ width: -0.25 }, (what) => `Made the petals narrower on ${what}`), () => edit({ width: 0.25 }, (what) => `Made the petals wider on ${what}`),
+    'Narrower petals', 'Wider petals', whole((x) => x.width <= LIMITS.minWidth), whole((x) => x.width >= LIMITS.maxWidth)));
+  const kinds = makeEl('select', 'tag-kind'); kinds.dataset.k = 'kind'; kinds.setAttribute('aria-label', `Swap ${target} for another kind`);
+  for (const species of Object.keys(SPECIES)) kinds.append(new Option(capital(many ? SPECIES[species].plural : species), species, false, species === f.species));
+  kinds.addEventListener('change', () => edit({ species: kinds.value }, (what, n) => `Changed ${what} to ${n > 1 ? SPECIES[kinds.value].plural : withArticle(kinds.value)}`));
+  row('Flower', kinds);
+  if (rounded && canRound(flowers)) box.append(makeEl('p', 'tag-note', 'Changing anything but color also rearranges the bouquet.'));
+  const remove = button('tag-remove', '', 'remove', removeTagged);
+  remove.innerHTML = svgIcon('M3 4.5h10M6.5 4.5V3h3v1.5M5 4.5l.7 8.5h4.6l.7-8.5'); remove.append(makeEl('span', '', many ? `Remove ${groupName(f, group.length)}` : 'Remove'));
   if (!many) {
     const twin = button('tag-twin', '', 'twin', () => change(duplicateFlower(flowers, f.id), `Added another ${f.color === f.species ? '' : `${f.color} `}${f.species}`, true));
-    twin.innerHTML = svgIcon('M8 3v10M3 8h10'); twin.append(makeEl('span', '', 'Add one like it'));
-    twin.disabled = flowers.length >= LIMITS.flowers; if (twin.disabled) twin.title = `A bouquet holds up to ${LIMITS.flowers} flowers`;
+    twin.disabled = flowers.length >= LIMITS.flowers; if (!twin.disabled) twin.innerHTML = svgIcon('M8 3v10M3 8h10'); twin.append(makeEl('span', '', twin.disabled ? `Full at ${LIMITS.flowers} flowers` : 'Add one like it'));
     acts.append(twin);
   }
-  acts.append(remove); box.append(acts);
+  acts.append(remove);
   // Keep the keyboard on the control just used; at its limit, on the one beside it.
   const again = at && $('flower-tag').querySelector(`[data-k="${at}"]`);
   (again?.disabled ? again.parentElement.querySelector('button:not(:disabled)') : again)?.focus({ preventScroll: true });
 }
 $('tag-close').addEventListener('click', () => select(null));
 
-// The specimen plate on wide screens: the selected flower's printed pieces laid apart in its tag, numbered from the
-// top with hairline leaders to their labels. Clicking a piece or its label picks it. The bouquet slides left so the
-// tag, now on the stage's right, doesn't cover it.
+// The specimen plate, folded at the tag's foot on wide screens: the selected flower's printed pieces laid apart, numbered
+// from the top with hairline leaders to their labels. Clicking a piece or its label picks it.
 let makePlate = null, plate = null, plateKey = '', plateParts = [], labelsPlaced = false, layoutReady = false;
 // The plate keeps the printed kit's names; clicking a piece also says what it does, in plain words.
 function plainPiece(name) {
@@ -369,12 +361,15 @@ function pickPiece(i) {
   const part = plateParts[i];
   const plain = part && plainPiece(part.name);
   $('plate-detail').textContent = part ? `${i + 1}. ${part.name}${plain ? `: ${plain}` : ''}${part.detail ? ` (${part.detail})` : ''}.` : '';
+  $('plate-detail').scrollIntoView({ block: 'nearest' });
 }
+const pieces = $('tag-pieces');
 function showPlate(f) {
-  const on = !!(f && makePlate && wideStage.matches);
-  stage.dataset.plate = String(on);
-  garden?.setShift(on ? ($('flower-tag').offsetWidth + 24) / 2 : 0);
-  if (!on) { if (plateKey) { plate?.stop(); plateKey = ''; } return; }
+  const wide = wideStage.matches, one = !!f && tagged(f).length === 1;
+  // The bouquet slides left, clear of the tag on the stage's right; on a phone the picture closes in on the flower instead.
+  garden?.setShift(f && wide ? ($('flower-tag').offsetWidth + 24) / 2 : 0, one && !wide && stage.clientHeight < 460);
+  pieces.hidden = !one || !wide || !makePlate;
+  if (pieces.hidden || !pieces.open) { if (plateKey) { plate?.stop(); plateKey = ''; } return; }
   if (!layoutReady) return;  // the plate catches up in ready()
   const pose = layout(flowers).get(f.id);
   const key = JSON.stringify([f, pose?.x, pose?.y, pose?.z, pose?.bend]);
@@ -390,13 +385,13 @@ function showPlate(f) {
   const list = $('plate-labels'), lines = $('plate-lines');
   list.replaceChildren(); lines.replaceChildren();
   plateParts.forEach((part, i) => {
-    const li = document.createElement('li'), b = document.createElement('button'), n = document.createElement('span'), name = document.createElement('span'), detail = document.createElement('small');
-    b.type = 'button'; b.setAttribute('aria-pressed', 'false'); n.className = 'n'; n.textContent = i + 1; name.textContent = part.name; detail.textContent = part.detail;
-    b.title = part.detail ? `${part.name}: ${part.detail}` : part.name; b.append(n, name, detail); b.addEventListener('click', () => { plate.select(i); pickPiece(i); });
+    const li = document.createElement('li'), b = document.createElement('button'), n = document.createElement('span'), name = document.createElement('span');
+    b.type = 'button'; b.setAttribute('aria-pressed', 'false'); n.className = 'n'; n.textContent = i + 1; name.textContent = part.name;
+    b.append(n, name); b.addEventListener('click', () => { plate.select(i); pickPiece(i); });
     li.append(b); list.append(li);
     lines.append(document.createElementNS('http://www.w3.org/2000/svg', 'line'));
   });
-  $('plate-detail').textContent = `${plateParts.length} printed ${plateParts.length === 1 ? 'piece' : 'pieces'}. Click one to see what it is.`;
+  $('plate-detail').textContent = `${plateParts.length} printed ${plateParts.length === 1 ? 'piece' : 'pieces'}. Pick one to see what it does.`;
   $('plate').style.minHeight = `${plateParts.length * 30 + 8}px`;   // room for every label
   labelsPlaced = false;
 }
@@ -422,12 +417,11 @@ function drawLeaders(anchors) {
 }
 const replate = () => showPlate(flowers.find((x) => x.id === selected) || null);
 wideStage.addEventListener('change', () => tagFlower(flowers.find((x) => x.id === selected) || null));
-addEventListener('resize', () => { if ((stage.dataset.plate === 'true') !== wideStage.matches && selected !== null) replate(); });
+pieces.addEventListener('toggle', () => { replate(); if (pieces.open) $('plate-detail').scrollIntoView({ block: 'nearest' }); });
 
 function reply(message, kind = '') {
   const el = $('reply');
   el.hidden = false;
-  $('drag').classList.add('answered');
   el.className = `reply ${kind}`;
   el.textContent = message;
   el.style.animation = 'none';
@@ -504,7 +498,7 @@ function draw({ refit = false, flag = true } = {}) {
   const ready = () => {
     if (version !== drawVersion) return;
     $('retry-preview').hidden=true;stage.setAttribute('aria-busy','false');layoutReady=true;
-    renderKit({ flag }); select(selected);builderGuide?.refresh();
+    renderKit({ flag }); select(selected);builderGuide?.refresh(); $('assembly').disabled = !garden || !flowers.length;
     if (garden) { garden.setMode(loose); garden.setFlowers(flowers, layout(flowers), { refit, fillers: arranged(flowers).fillers, vase: arranged(flowers).vase, presentation, arrivals:pendingPicks }); pendingPicks.clear(); arrived(); }
     pictureShelf();
   };
@@ -517,14 +511,14 @@ function draw({ refit = false, flag = true } = {}) {
   const solved=previewCache.get(previewKey);
   if(solved)show(solved);
   if(solved&&!needsSprigs(solved,filler))return;
-  if(!solved){$('download').disabled = true;
+  if(!solved){$('download').disabled = $('assembly').disabled = true;
   $('clash').textContent=loose?'Settling the loose stems…':'Arranging the stems…';
   stage.setAttribute('aria-busy','true');}
   bloom(solved?.9:0, solved?'fill':'seed');
   const failed=message=>{if(version!==drawVersion)return;if(layoutReady){settlingWorker?.terminate();settlingWorker=null;bloom(null);return;}for(const ticket of pendingPicks.values())ticket?.cancel();pendingPicks.clear();clearTimeout(settleTimer);settlingWorker?.terminate();settlingWorker=null;bloom(null);stage.setAttribute('aria-busy','false');$('clash').textContent=message;reply(message,'no');$('retry-preview').hidden=false;};
-  settleTimer=setTimeout(()=>failed('This arrangement is taking too long. Try fewer flowers or retry the preview.'),flowers.length>20?120000:60000);
+  settleTimer=setTimeout(()=>failed('This is taking too long. Try again, or use fewer flowers.'),flowers.length>20?120000:60000);
   try{settlingWorker=idleWorker||new Worker(new URL('./settle-worker.js',import.meta.url),{type:'module'});idleWorker=null;}
-  catch{failed('Your browser could not start the preview worker. Reload the page or try another browser.');return;}
+  catch{setTimeout(()=>failed('This browser couldn’t arrange the flowers. Reload the page, or try another browser.'));return;}   // after the change has said its own piece
   settlingWorker.onmessage = ({ data }) => {
     if (version !== drawVersion) return;
     if (data.progress !== undefined) return bloom(data.progress, data.phase);
@@ -541,7 +535,7 @@ function draw({ refit = false, flag = true } = {}) {
     previewCache.set(previewKey,data.result);if(deviceStore)saveLayout(deviceStore,previewKey,data.result);
     show(data.result); if (seeking) bloom(.9, 'fill');
   };
-  settlingWorker.onerror=()=>failed('The preview could not load. Retry it or choose a smaller bouquet.');
+  settlingWorker.onerror=()=>failed('The flowers couldn’t be arranged. Try again, or use fewer flowers.');
   settlingWorker.postMessage({ flowers, rounded, previous: shownLayout, layout: solved, filler });
 }
 
@@ -573,20 +567,23 @@ for (const { id, name } of OCCASIONS) {
 if (exportDraft) chooseOccasion(occasion);
 
 
-// Escape closes the open menu (back to its button), and otherwise lets go of the selected flower; a press anywhere
-// outside the menu closes it.
+// Escape closes the open menu (back to its button), and otherwise lets go of the selected flower; choosing anything in
+// it, a press outside or tabbing past it closes it too.
 const menu = $('bouquet-tools');
+const closeMenu = () => { menu.open = false; menu.querySelector('summary').focus({ preventScroll: true }); };
+menu.querySelector('.tools-paper').addEventListener('click', (e) => { if (e.target.closest('button')) closeMenu(); }, true);   // first, so a button that moves the focus on still can
+menu.addEventListener('focusout', (e) => { if (e.relatedTarget && !menu.contains(e.relatedTarget)) menu.open = false; });
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || $('shelf').open) return;
-  if (!help.hidden) { showHelp(false); return; }
-  if (menu.open) { menu.open = false; menu.querySelector('summary').focus(); }
+  if (menu.open) closeMenu();
+  else if (!help.hidden) showHelp(false);
   else if (selected !== null) select(null);
 });
 document.addEventListener('pointerdown', (e) => { if (menu.open && !menu.contains(e.target)) menu.open = false; });
 // Keyboard shortcuts. Ctrl+Z undoes, and Ctrl+Shift+Z or Ctrl+Y redoes, anywhere but a text box (which keeps its own undo). Delete, the arrows and
 // + / - act only when nothing that uses those keys has focus. ? opens the help card that lists them.
 const typing = (el) => el?.closest?.('input, textarea, select, [contenteditable=""], [contenteditable="true"]');
-const keyed = (el) => typing(el) || el?.closest?.('[role="tablist"], [role="radiogroup"], [role="slider"], [role="menu"]');
+const keyed = (el) => typing(el) || el?.closest?.('[role="tablist"], [role="radiogroup"], [role="slider"], .bouquet-tools[open]');
 document.addEventListener('keydown', (e) => {
   if (e.defaultPrevented || e.altKey || $('shelf').open) return;
   const k = e.key;
@@ -594,17 +591,17 @@ document.addEventListener('keydown', (e) => {
     if (typing(e.target)) return;
     e.preventDefault(); $(e.shiftKey || k === 'y' ? 'redo' : 'undo').click(); return;
   }
-  if (e.ctrlKey || e.metaKey || keyed(e.target)) return;
-  if (k === '?' || (k === '/' && e.shiftKey)) { e.preventDefault(); showHelp(true); return; }
+  if (e.ctrlKey || e.metaKey || typing(e.target)) return;
+  if (k === '?' || (k === '/' && e.shiftKey)) { e.preventDefault(); if (menu.open) closeMenu(); showHelp(true); return; }
+  if (keyed(e.target)) return;
   if ((k === 'Delete' || k === 'Backspace') && selected !== null) { e.preventDefault(); removeTagged(); return; }
   if (!garden) return;
   if (k === 'ArrowLeft' || k === 'ArrowRight') { e.preventDefault(); garden.turn(k === 'ArrowLeft' ? -15 : 15); }
   else if (k === '+' || k === '=') { e.preventDefault(); garden.zoom(1 / 1.2); }
   else if (k === '-' || k === '_') { e.preventDefault(); garden.zoom(1.2); }
 });
-// "Drag to turn" is said once: it fades after the first turn or tap on the stage (or nine seconds), for good.
+// What a phone's first visit is told over the stage: it fades at the first touch there, for good. Wider screens open the help card instead.
 const hint = $('drag');
-// A first visit opens the help card in its place; closing the card marks both as seen.
 hint.classList.add('faded');   // a class, since draw() sets .hidden
 const help = $('help-card');
 let helpReturn = null;
@@ -619,10 +616,15 @@ function showHelp(on, focus = true) {
 }
 if (/Mac|iPhone|iPad/.test(navigator.platform)) for (const k of help.querySelectorAll('.mod-key')) k.textContent = '⌘';
 $('help-done').addEventListener('click', () => showHelp(false));
-$('open-help').addEventListener('click', () => { $('bouquet-tools').open = false; helpReturn = $('bouquet-tools').querySelector('summary'); showHelp(true); });
+$('open-help').addEventListener('click', () => showHelp(true));
 // On a phone the card would cover the flower picker, so there it only opens from the Menu.
 // It waits for the bouquet, so the two don't arrive on top of each other.
-function firstHelp() { if (!deviceStore?.getItem('petal:hint-seen') && !matchMedia('(max-width: 780px)').matches) { help.classList.add('brief'); showHelp(true, false); } }
+function firstHelp() {
+  if (deviceStore?.getItem('petal:hint-seen')) return;
+  if (!matchMedia('(max-width: 780px)').matches) { help.classList.add('brief'); showHelp(true, false); return; }
+  hint.classList.remove('faded'); setTimeout(() => hint.classList.add('faded'), 12000);   // out of the way after a while, back next visit
+  stage.addEventListener('pointerdown', () => { hint.classList.add('faded'); try { deviceStore?.setItem('petal:hint-seen', '1'); } catch { /* storage blocked: it shows again next visit */ } }, { once: true });
+}
 // Undo and redo step through whole bouquets: flowers, vase, arrangement, occasion and name.
 function step(from, to, message) {
   const next = from.pop();
@@ -646,13 +648,14 @@ function placeRedo() {
 $('retry-preview').addEventListener('click',()=>{$('reply').hidden=true;draw({refit:true,flag:false});});
 $('save-bouquet').addEventListener('click',()=>{
   const url=URL.createObjectURL(new Blob([encodeBuilder(state())],{type:'application/json'}));
-  $('bouquet-tools').open=false;const a=document.createElement('a');a.href=url;a.download='petal-bouquet.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  const a=document.createElement('a'),name=bouquetName.replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'');
+  a.href=url;a.download=`petal-${name||'bouquet'}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);reply(`Saved as ${a.download}. Open it again from the Menu.`);
 });
 $('open-bouquet').addEventListener('click',()=>$('bouquet-file').click());
 $('bouquet-file').addEventListener('change',async e=>{
   const file=e.target.files[0];if(!file)return;
   try{if(file.size>100000)throw new Error('Choose a bouquet file smaller than 100 KB.');
-    const data=decodeBuilder(await file.text());$('bouquet-tools').open=false;openBouquet(data,`Opened “${data.name || file.name}”. Undo brings back the one before.`);
+    const data=decodeBuilder(await file.text());openBouquet(data,`Opened “${data.name || file.name}”. Undo brings back the one before.`);
   }catch(error){reply(error.name==='NotReadableError'?'The file could not be read. Select it again from a folder this browser can access.':error.message,'no');}finally{e.target.value='';}
 });
 function openBouquet(data, message) {
@@ -661,7 +664,7 @@ function openBouquet(data, message) {
 }
 // A new bouquet: the mixed example, or nothing yet.
 function startNew(next, said, message, mode = {}) {
-  $('bouquet-tools').open = false; selected = null;
+  selected = null;
   apply(next, message, said, true, { presentation: 'vase', rounded: false, earlier: false, filler: 'some', vase: {}, occasion: '', ...mode });
 }
 $('start-roses').addEventListener('click', () => { startNew(naturalRoses(), '30 roses in three pinks', 'Thirty pink roses. Undo brings back the bouquet before.', { rounded: true, filler: ROSES_SPRIGS }); builderGuide.go('flowers'); });
@@ -680,7 +683,7 @@ function keepShelf(list) {
 function shelfNote(text, undo = null, bad = false) {
   const note = $('shelf-note'), b = $('shelf-undo');
   note.textContent = text; note.classList.toggle('no', bad); b.hidden = !undo;
-  b.onclick = () => { if (keepShelf(undo(shelfList()))) { shelfNote('Undone.'); showShelf(); shelfField.focus(); } };
+  b.onclick = () => { if (keepShelf(undo(shelfList()))) { shelfNote('Undone.'); showShelf(); $('shelf-close').focus(); } };
 }
 const shelfPicture = () => garden.previewBouquet(flowers, { ...arranged(flowers), ...(presentation === 'bouquet' && { vase: false }) }, { width: 144, height: 176 });
 // A bouquet saved while it was still settling gets its picture once it has.
@@ -707,6 +710,7 @@ function showShelf() {
   const list = shelfList();
   shelfField.value = bouquetName || (flowers.length ? shelfName(state(), list.map((e) => e.name)) : '');
   shelfField.disabled = $('shelf-save').disabled = !flowers.length; shelfButton();
+  $('shelf-label').textContent = flowers.length ? 'Keep the bouquet you’re making' : 'Add a flower to your bouquet to keep it here';
   $('shelf-empty').hidden = list.length > 0;
   $('shelf-list').replaceChildren(...list.map((e) => {
     const li = makeEl('li'), open = makeEl('button', 'shelf-open'), picture = makeEl('span', 'shelf-picture'), words = makeEl('span'), n = e.bouquet.flowers.length;
@@ -738,12 +742,14 @@ function showShelf() {
     return li;
   }));
 }
-$('open-shelf').addEventListener('click', () => { $('bouquet-tools').open = false; shelfNote(flowers.length ? '' : 'Add a flower to this bouquet before saving it.'); showShelf(); shelfDialog.showModal(); if (flowers.length && !matchMedia('(pointer: coarse)').matches) shelfField.select(); });
-shelfDialog.addEventListener('close', () => $('bouquet-tools').querySelector('summary').focus({ preventScroll: true }));
+$('open-shelf').addEventListener('click', () => { shelfNote(''); showShelf(); shelfDialog.showModal(); if (flowers.length && !matchMedia('(pointer: coarse)').matches) shelfField.select(); });
 $('shelf-form').addEventListener('submit', (e) => { e.preventDefault(); const name = shelfField.value.trim(); if (name) saveToShelf(name); else shelfField.focus(); });
 shelfField.addEventListener('input', shelfButton);
 $('shelf-close').addEventListener('click', () => shelfDialog.close());
-shelfDialog.addEventListener('click', (e) => { if (e.target === shelfDialog) shelfDialog.close(); });   // a press beside the card
+// A press beside the card closes it; one that began on the card, such as selecting the name, doesn't.
+let besideShelf = false;
+shelfDialog.addEventListener('pointerdown', (e) => { besideShelf = e.target === shelfDialog; });
+shelfDialog.addEventListener('click', (e) => { if (besideShelf && e.target === shelfDialog) shelfDialog.close(); });
 // Export uses the same checked kit, with a return draft to preserve custom edits.
 $('download').addEventListener('click', () => {
   try {
@@ -760,27 +766,22 @@ $('download').addEventListener('click', () => {
   } catch { reply('This browser couldn’t keep the bouquet for export. Enable site storage, then try again.', 'no'); }
 });
 
-// The string ties the selected flower's tag (or, without one, its card dot) to its bloom.
+// The string ties the selected flower's tag to its bloom. With the tag under the stage, the bloom's outline does alone.
 function drawString() {
   const path = $('string'), casing = $('string-case'), tie = $('string-tie');
-  const eye = stage.dataset.tagged === 'true' && $('tag-eye');
-  const dot = selected !== null && (eye || document.querySelector(`.dot[data-fid="${selected}"]`));
-  let to = dot && garden?.screenOf(selected);
-  // No target yet, or not a finite position mid-resize: hide the string.
-  if (!to || !Number.isFinite(to.x) || !Number.isFinite(to.y)) { path.removeAttribute('d'); casing.removeAttribute('d'); tie.setAttribute('visibility', 'hidden'); return; }
-  const a = dot.getBoundingClientRect(), box = stage.getBoundingClientRect();
-  const x = a.left + a.width / 2 - box.left, y = a.top + a.height / 2 - box.top;
-  // Tie on at the bloom's eye, so there's no doubt which flower it is; arch over or round the others.
-  const tx = to.x, ty = to.y;
-  // From the tag's eyelet the string rises clear of the tag, then turns to the bloom.
-  const sideways = Math.abs(tx - x) > Math.abs(ty - y);
-  const cx = eye ? x : sideways ? (x + tx) / 2 : Math.min(x, tx) - 70, cy = eye ? ty : sideways ? Math.min(y, ty) - 90 : (y + ty) / 2;
-  to = { x: tx, y: ty };
-  const d = wideStage.matches ? `M${x} ${y}Q${cx} ${cy} ${tx} ${ty}` : '';   // with the tag under the stage, the knot alone marks the bloom
+  const to = selected !== null && wideStage.matches && garden?.bloomOf(selected);
+  const box = stage.getBoundingClientRect(), a = $('tag-eye').getBoundingClientRect(), edge = $('flower-tag').getBoundingClientRect().left - box.left;
+  // It ties on at the bloom's shoulder, so the bloom itself stays clear.
+  const tx = to && to.x + to.r * 0.7, ty = to && to.y - to.r * 0.7;
+  // No target yet, not a finite position mid-resize, or the bloom is turned behind the tag: hide the string.
+  if (!to || !Number.isFinite(tx) || !Number.isFinite(ty) || tx > edge - 12) { path.removeAttribute('d'); casing.removeAttribute('d'); tie.setAttribute('visibility', 'hidden'); return; }
+  // It leaves the eyelet straight over the tag's near edge, clear of the controls, and comes down on the bloom over the others.
+  const x = a.left + a.width / 2 - box.left, y = a.top + a.height / 2 - box.top, reach = Math.hypot(tx - x, ty - y) * 0.4;
+  const d = `M${x} ${y}C${x - reach} ${y} ${tx + reach * 0.6} ${ty - reach * 0.6} ${tx} ${ty}`;
   path.setAttribute('d', d);
   casing.setAttribute('d', d);
-  tie.setAttribute('cx', to.x);
-  tie.setAttribute('cy', to.y);
+  tie.setAttribute('cx', tx);
+  tie.setAttribute('cy', ty);
   tie.setAttribute('visibility', 'visible');
 }
 
@@ -837,23 +838,21 @@ import('./garden.js').then(({ createGarden, createPlate }) => {
   makePlate = createPlate;
   garden = createGarden(stage, { onPick: (id) => select(id === selected ? null : id), onFrame: drawString, onAssembly: active => {
     $('assembly').dataset.active = String(active);
-    $('assembly').title = active ? 'Skip build' : 'Replay build';
-    $('assembly-label').textContent = active ? 'Skip' : 'Replay';
-    $('assembly').setAttribute('aria-label', active ? 'Skip to the finished bouquet' : 'Replay the build');
+    $('assembly-label').textContent = active ? 'Skip' : 'Watch it build';
   } });
   builderGuide.setStallRenderer(garden.previewFlower);
   $('zoom-in').addEventListener('click', () => garden.zoom(1 / 1.2));
   $('zoom-out').addEventListener('click', () => garden.zoom(1.2));
   $('zoom-fit').addEventListener('click', () => garden.reset());
   document.querySelector('.zoom-tools').hidden = false;
-  $('assembly').disabled = false;
   $('assembly').addEventListener('click', () => stage.dataset.assembling === 'true' ? garden.finishAssembly() : garden.replayAssembly());
   loaded();
   draw({ refit: true, flag: false });
-  document.querySelectorAll('[data-view]').forEach(button => {button.setAttribute('aria-pressed',button.dataset.view===(new URLSearchParams(location.search).get('view')||'front'));button.addEventListener('click', () => {
-    document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed',b===button));
-    garden.setView(button.dataset.view);
-  });});
+  // One button steps round the bouquet, for anyone who can't drag it.
+  const views = [['front', 'front'], ['quarter', 'corner'], ['side', 'side'], ['top', 'top']], nextView = $('next-view');
+  let view = Math.max(0, views.findIndex(([id]) => id === params.get('view')));
+  const nameView = () => { nextView.title = `See it from the ${views[(view + 1) % 4][1]}`; nextView.setAttribute('aria-label', nextView.title); };
+  nextView.addEventListener('click', () => { view = (view + 1) % 4; garden.setView(views[view][0]); nameView(); }); nameView();
   // Keep the whole bouquet, crown to vase base, between the colour cards (a row over the crown in the rounded view)
   // and the stage's bottom edge.
   const cards = document.querySelector('.cards');
@@ -867,10 +866,8 @@ import('./garden.js').then(({ createGarden, createPlate }) => {
   [cards, stage].forEach((el) => watch.observe(el));
 }).catch(() => {
   loaded(); arrived();
-  const note = document.createElement('p');
-  note.className = 'no3d';
-  note.textContent = 'The 3D view couldn\'t load, so your kit list is still here. Check your connection and refresh to see the bouquet.';
-  stage.append(note);
-  $('drag').hidden = true;
-  const retry=document.createElement('button');retry.type='button';retry.textContent='Reload 3D preview';retry.className='mode';retry.addEventListener('click',()=>location.reload());note.append(document.createElement('br'),retry);
+  const note = makeEl('div', 'no3d'), retry = makeEl('button', 'send', 'Try again');
+  note.setAttribute('role', 'alert'); retry.type = 'button'; retry.addEventListener('click', () => location.reload());
+  note.append(makeEl('p', '', 'The picture of your bouquet didn’t load.'), makeEl('p', '', 'Your flowers are safe. Check your connection, then try again.'), retry);
+  stage.append(note); hint.remove(); $('empty').remove();
 });

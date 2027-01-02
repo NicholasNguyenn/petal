@@ -200,6 +200,9 @@ function wallContact(B, vase) {
   let hit = null;
   for (const s of B.shapes) {
     if (Math.min(s.a[2], s.b[2]) - s.r > lip || Math.max(s.a[2], s.b[2]) + s.r < vase.floor) continue;  // every sample would be skipped
+    // Well inside the wall at every height it spans: no sample of it can touch.
+    const reach = Math.max(Math.hypot(s.a[0], s.a[1]), Math.hypot(s.b[0], s.b[1])) + s.r + 1e-9, low = Math.min(s.a[2], s.b[2]) - s.r, high = Math.max(s.a[2], s.b[2]) + s.r;
+    if (wall.every(([, z0, , z1, tight]) => reach <= tight || high < z0 || low > z1)) continue;
     const steps = Math.max(1, Math.ceil(Math.hypot(...sub(s.a, s.b)) / 4));
     for (let k = 0; k <= steps; k++) {
       const p = add(s.a, mul(sub(s.b, s.a), k / steps)), rho = Math.hypot(p[0], p[1]);
@@ -358,6 +361,9 @@ export const startsWarm = (flowers, previous, vase = vaseFor(flowers)) => Boolea
 export const triesFor = (flowers) => (flowers.length < 3 ? 1 : flowers.length > 14 ? 4 : flowers.length > 8 ? 6 : 8);
 export const better = (a, b) => (((b.residual <= 0.05) - (a.residual <= 0.05) || b.look - a.look) > 0 ? b : a);
 
+// The sprays a bouquet of n flowers gets, where they fit.
+const fillerKinds = (n) => (n >= 4 ? [...Array(Math.min(4, Math.round(n / 4))).fill('sprig'), ...Array(LOW.foliage).fill('foliage')] : []);
+
 // onDraft({at, vase}) hands over where the stems are so far, a few times on the way, for a preview of the bouquet settling.
 // onProgress(fraction, phase) reports along the way (the app's blooming loader): seed, settle, fill, finish.
 export function settle(flowers, { iterations, initial = seedPegs(flowers), polish = false, onProgress = () => {}, onDraft = () => {}, previous = null, vase: chosen = null, seed, tries = triesFor(flowers) } = {}) {
@@ -390,11 +396,29 @@ export function settle(flowers, { iterations, initial = seedPegs(flowers), polis
     contain(s); return s;
   });
   if (stems.length && !warm) packSpots(stems, seed);
-  // Warm, a new flower starts where it touches least: its own peg's direction first, then every 15° around,
-  // at three distances out from the middle of the vase floor.
+  // Sprays settled along with the flowers would push heads off their dome aim, so every filler is fitted
+  // afterwards, into what room is left.
+  const kinds = fillerKinds(flowers.length);
+  // Warm, the old fillers settle with the flowers (as many of each kind as this bouquet takes): nudged aside
+  // they usually still fit, which saves fitting new ones. Any that still touch are dropped and refitted below.
+  if (warm) for (const f of previous.fillers || []) {
+    if (kinds.filter((k) => k === f.kind).length <= stems.filter((o) => o.item.kind === f.kind).length) continue;
+    const s = { item: { kind: f.kind }, index: stems.length, vase, thin: f.kind === 'sprig', lift: f.kind === 'sprig' ? LT : L, r: f.kind === 'sprig' ? 2.3 : SLIM.shaftD / 2, ...resume(f), settled: true, kept: true };
+    contain(s); stems.push(s);
+  }
+  // Warm, a new flower goes where there is room for it among the others (slotIn). Failing that it starts where it
+  // touches least: its own peg's direction first, then every 15° around, at three distances out from the middle.
   if (warm) {
-    const placed = stems.filter((s) => s.settled).map(world);
+    const placed = stems.filter((s) => s.settled && !s.kept).map(world), sprays = stems.filter((s) => s.kept).map(world);
     for (const s of stems.filter((o) => !o.settled)) {
+      let spot = slotIn(s, [...placed, ...sprays]);
+      if (sprays.length && (!spot || spot.depth)) spot = slotIn(s, placed) || spot;   // a spray gives way, and is fitted again below
+      if (spot) {
+        Object.assign(s, spot.s, { settled: true, hold: placement(spot.s).z, want: placement(spot.s).z });
+        const w = world(s); placed.push(w);
+        for (const o of stems.filter((o) => o.kept && contact(w.B, world(o).B))) { stems.splice(stems.indexOf(o), 1); sprays.splice(sprays.indexOf(world(o)), 1); }
+        continue;
+      }
       let best = null;
       for (let turn = 0; turn < 24 && best?.depth !== 0; turn++) for (const rho of [0.35, 0.65, 0.95]) {
         const a = s.az + rad(turn * 15), x = 36 * rho * Math.cos(a + 1.4), y = 36 * rho * Math.sin(a + 1.4);
@@ -407,16 +431,6 @@ export function settle(flowers, { iterations, initial = seedPegs(flowers), polis
       Object.assign(s, { x: best.c.x, y: best.c.y, sx: best.c.sx, sy: best.c.sy });
       placed.push(world(s));
     }
-  }
-  // Sprays settled along with the flowers would push heads off their dome aim, so every filler is fitted
-  // afterwards, into what room is left.
-  const kinds = flowers.length >= 4 ? [...Array(Math.min(4, Math.round(flowers.length / 4))).fill('sprig'), ...Array(LOW.foliage).fill('foliage')] : [];
-  // Warm, the old fillers settle with the flowers (as many of each kind as this bouquet takes): nudged aside
-  // they usually still fit, which saves fitting new ones. Any that still touch are dropped and refitted below.
-  if (warm) for (const f of previous.fillers || []) {
-    if (kinds.filter((k) => k === f.kind).length <= stems.filter((o) => o.item.kind === f.kind).length) continue;
-    const s = { item: { kind: f.kind }, index: stems.length, vase, thin: f.kind === 'sprig', lift: f.kind === 'sprig' ? LT : L, r: f.kind === 'sprig' ? 2.3 : SLIM.shaftD / 2, ...resume(f), settled: true, kept: true };
-    contain(s); stems.push(s);
   }
   for (let step = 0; step < iterations; step++) {
     if (step % 10 === 0) onProgress(0.05 + (0.75 * step) / iterations, 'settle');
@@ -471,7 +485,9 @@ export function settle(flowers, { iterations, initial = seedPegs(flowers), polis
   const kept = { sprig: 0, foliage: 0 };
   for (const s of stems) if (s.item.kind) kept[s.item.kind]++;
   onProgress(0.82, 'fill');
-  addFillers(stems, kinds.filter((k) => !(kept[k]-- > 0)));
+  // An edit tries again only for what it dropped or what a bigger bouquet adds: what didn't fit before still doesn't.
+  const missing = kinds.filter((k) => !(kept[k]-- > 0)), tried = warm ? missing.length - Math.max(0, fillerKinds(previous.at.size).length - previous.fillers.length) : missing.length;
+  addFillers(stems, missing.slice(0, Math.max(0, tried)));
   onProgress(0.9, 'finish');
   if (!warm) { trimLengths(stems); lowerHeads(stems); trimLengths(stems); }
   addCollarLeaves(stems);
@@ -657,19 +673,8 @@ export function moreSprigs(flowers, layout, { most = Math.max(4, Math.min(8, Mat
   const out = [], ready = () => out.map(({ p }, i) => ({ ...p, peg: flowers.length + layout.fillers.length + i }));
   for (const p of keep) { const fit = nudge({ ...base, ...resume(p), clock: [p.out.x, p.out.y, p.out.z] }, [...placed, ...out]); if (fit && fit.p.z > rimZ) out.push(fit); }
   if (out.length >= most) return ready();
-  const room = roomAround(placed), SLACK = 1.2, free = (z, r, step) => {
-    const out = [];
-    for (let x = -r; x <= r; x += step) for (let y = -r; y <= r; y += step) if (Math.hypot(x, y) <= r && room(x, y, z) > 2.3 - SLACK) out.push([x, y]);
-    return out;
-  };
-  const foot = free(VASE.floor + 9, innerRadius(VASE.floor + 9, vase) - 3, 7), mouth = free(rimZ, innerRadius(rimZ, vase) - 3, 4), h = rimZ - VASE.floor;
-  const found = [], full = new Set(), steepest = Math.tan(rad(rimZ > VASE.profile.at(-1)[1] ? LOW.tallLean : LOW.lean));
-  for (const [x, y] of foot) for (const [u, v] of mouth) {
-    const sx = (u - x) / h, sy = (v - y) / h, along = Math.hypot(sx, sy, 1);
-    if (Math.hypot(sx, sy) > steepest) continue;
-    let z = VASE.floor + 9;
-    const top = 270 + LT;
-    while (z < VASE.floor + top / along && room(x + sx * (z - VASE.floor), y + sy * (z - VASE.floor), z) > 2.3 - SLACK) z += 4;
+  const room = roomAround(placed), top = 270 + LT, found = [], full = new Set();
+  for (const { x, y, sx, sy, along, z } of freePaths(room, vase, top)) {
     for (let length = Math.min(top, Math.floor((z - VASE.floor) * along / 10) * 10); length >= 120 + LT && VASE.floor + length / along > rimZ + 4; length -= 10) {
       const dx = sx / along, dy = sy / along, dz = 1 / along, c = [x + dx * (length + 18), y + dy * (length + 18), VASE.floor + dz * (length + 18)];
       const spot = c.map((v) => Math.round(v / 12)).join();
@@ -697,18 +702,80 @@ export function moreSprigs(flowers, layout, { most = Math.max(4, Math.min(8, Mat
   }
   return ready();
 }
+// Straight paths for a stem from the vase floor out through its mouth, each with the height it is clear up to.
+const SLACK = 1.2;
+function* freePaths(room, vase, top) {
+  const rimZ = vase.profile.at(-1)[1], h = rimZ - VASE.floor, steepest = Math.tan(rad(rimZ > VASE.profile.at(-1)[1] ? LOW.tallLean : LOW.lean)), free = (z, r, step) => {
+    const out = [];
+    for (let x = -r; x <= r; x += step) for (let y = -r; y <= r; y += step) if (Math.hypot(x, y) <= r && room(x, y, z) > 2.3 - SLACK) out.push([x, y]);
+    return out;
+  };
+  const foot = free(VASE.floor + 9, innerRadius(VASE.floor + 9, vase) - 3, 7), mouth = free(rimZ, innerRadius(rimZ, vase) - 3, 4);
+  for (const [x, y] of foot) for (const [u, v] of mouth) {
+    const sx = (u - x) / h, sy = (v - y) / h, along = Math.hypot(sx, sy, 1);
+    if (Math.hypot(sx, sy) > steepest) continue;
+    let z = VASE.floor + 9;
+    while (z < VASE.floor + top / along && room(x + sx * (z - VASE.floor), y + sy * (z - VASE.floor), z) > 2.3 - SLACK) z += 4;
+    yield { x, y, sx, sy, along, z };
+  }
+}
+// Where one more flower fits in a settled bouquet while everything else stays put: a clear path whose bloom sits level
+// with the blooms around it and faces out of the dome, or one within `depth` mm of clear. Null when there is no room.
+function slotIn(s, placed) {
+  const vase = s.vase, rimZ = vase.profile.at(-1)[1], room = roomAround(placed), heads = placed.map((w) => w.p).filter((p) => !p.kind);
+  const dome = crown(heads, 200 + s.lift), up = headTall(s) / 2, wide = headWide(s.item) / 2, found = [], full = new Map();
+  const bloom = headShapes(s.item).flatMap(({ a, b, r }) => [a, b, mul(add(a, b), 0.5)].map((p) => [...p, r]));
+  for (const { x, y, sx, sy, along, z } of freePaths(room, vase, 300 + s.lift)) {
+    const c = { ...s, x, y, sx, sy, angle: 0 }, d = [sx / along, sy / along, 1 / along];
+    for (let length = 150 + s.lift; length <= 300 + s.lift && VASE.floor + (length - 12) / along < z; length += 6) {
+      if (slimPieces(length).some((n) => n < 30 || n > 120)) continue;
+      const cell = [x + sx * length / along, y + sy * length / along, length / along].map((v) => Math.round(v / 6)).join(), seen = full.get(cell) || 0;
+      if (seen > 2) continue;
+      full.set(cell, seen + 1);
+      c.length = length; c.angle = 0;
+      const n = domeNormal(placement(c), dome), turn = Math.acos(Math.min(1, n[0] * d[0] + n[1] * d[1] + n[2] * d[2])) * 180 / Math.PI;
+      for (const angle of [...turnsOf(s)].sort((a, b) => Math.abs(a - turn) - Math.abs(b - turn)).slice(0, 2)) {
+        const at = { ...c, angle, aim: n }, p = placement(at);
+        if (p.z < rimZ + 12) continue;
+        // How far the bloom would sit inside the others, roughly: each of its shapes against the room there.
+        const q = [p.x + p.head.x * up, p.y + p.head.y * up, p.z + p.head.z * up];
+        if (room(q[0], q[1], q[2]) < Math.min(FAR, up, wide)) continue;
+        const e = norm(Math.abs(p.head.z) < 0.9 ? [p.head.y, -p.head.x, 0] : [0, p.head.z, -p.head.y]), g = [p.head.y * e[2] - p.head.z * e[1], p.head.z * e[0] - p.head.x * e[2], p.head.x * e[1] - p.head.y * e[0]];
+        let into = 0;
+        for (const [u, v, w, r] of bloom) { into = Math.max(into, r - room(p.x + e[0] * u + g[0] * v + p.head.x * w, p.y + e[1] * u + g[1] * v + p.head.y * w, p.z + e[2] * u + g[2] * v + p.head.z * w)); if (into > 6) break; }
+        if (into > 6) continue;
+        const near = heads.map((h) => [Math.hypot(h.x - p.x, h.y - p.y), h.z]).sort((a, b) => a[0] - b[0]).slice(0, 3);
+        const level = near.reduce((m, h) => m + h[1], 0) / near.length;
+        if (p.z - level > 30) continue;   // it would stand out over the others
+        found.push({ at, p, cost: (into / 2) ** 2 + ((p.z - level) / 15) ** 2 + ((angle - turn) / 25) ** 2 + (Math.hypot(p.x, p.y) / 60) ** 2 });
+      }
+    }
+  }
+  found.sort((a, b) => a.cost - b.cost);
+  // The level spots first, and not the same one twice. With none clear, the one that is nearly so: its neighbours move over.
+  const failed = []; let near = null;
+  for (const { at, p } of found) {
+    if (failed.some((f) => Math.hypot(f.x - p.x, f.y - p.y, f.z - p.z) < 5)) continue;
+    const s = { ...at }, depth = clear(s, placed, 12);
+    if (!depth) return { s };
+    if (depth < (near?.depth ?? 3)) near = { s, depth };
+    if (failed.push(p) === 200) break;
+  }
+  return near;
+}
 // A stem moved off whatever it touches while everything else stays put, or null if it can't be cleared completely.
-function nudge(start, placed) {
-  const s = { ...start };
-  for (let step = 0; step < 40; step++) {
+function nudge(start, placed) { const s = { ...start }; return clear(s, placed) ? null : world(s); }
+// Moves a stem off the others, and says how deep it still is in them (0: clear).
+function clear(s, placed, steps = 40) {
+  for (let step = 0; step < steps; step++) {
     const w = world(s);
-    if (!deepest(w, placed)) return w;
+    if (!deepest(w, placed)) return 0;
     const wall = vaseContact(w.B);
     if (wall) push(s, wall.pa, wall.n, wall.depth + 0.05);
     for (const o of placed) { const c = contact(w.B, o.B); if (c) push(s, c.pa, c.n, c.depth + 0.05); }
     contain(s);
   }
-  return null;
+  return deepest(world(s), placed) || 1e-9;
 }
 // The share of a spray's puffs in plain sight from the front view (settle faces a bouquet's best side there) and around.
 // A puff over the face of a bloom turned to the viewer counts against it.

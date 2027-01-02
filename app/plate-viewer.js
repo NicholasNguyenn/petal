@@ -20,7 +20,7 @@ const PAPER='#f3ead6';
 export function createPlateViewer(host,colorHex) {
   host.className='plate-browser';
   const header=el('div',undefined,'plate-heading'),title=el('h3'),subtitle=el('p',undefined,'small');
-  const save=el('button','Save view','text-button');save.type='button';save.setAttribute('aria-label','Save plate image');header.append(title,save);
+  header.append(title);
   const arrow=(cls,label,d)=>{const b=el('button',undefined,`plate-nav ${cls}`);b.type='button';b.setAttribute('aria-label',label);b.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;return b;};
   const previous=arrow('prev','Previous plate','M15 6l-6 6 6 6'),next=arrow('next','Next plate','M9 6l6 6-6 6');
   const stage=el('div',undefined,'plate-stage'),view=el('div',undefined,'plate-view');
@@ -39,13 +39,13 @@ export function createPlateViewer(host,colorHex) {
     renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.5;
     view.append(renderer.domElement);renderer.domElement.setAttribute('role','img');
     renderer.domElement.addEventListener('webglcontextlost',event=>{
-      event.preventDefault();cancelAnimationFrame(frame);frame=0;renderer=null;save.hidden=true;disposeAll();
+      event.preventDefault();cancelAnimationFrame(frame);frame=0;renderer=null;disposeAll();
       status.textContent='3D preview interrupted. Measured footprints are shown; reload to retry the 3D view.';showFallback();
     });
     scene=new THREE.Scene();scene.fog=new THREE.Fog(PAPER,1,2);
     scene.add(new THREE.HemisphereLight('#ffffff','#607460',3));const light=new THREE.DirectionalLight('#fff7e5',3);light.position.set(-100,-200,400);scene.add(light);
     camera=new THREE.PerspectiveCamera(30,16/9,1,6000);camera.up.set(0,0,1);track=new THREE.Group();scene.add(track);
-  }catch{renderer=null;save.hidden=true;status.textContent='3D preview unavailable. Showing measured footprints instead.';}
+  }catch{renderer=null;status.textContent='3D preview unavailable. Showing measured footprints instead.';}
 
   function fallback(plate){
     const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox',`0 0 ${plan.printer.width} ${plan.printer.depth}`);svg.setAttribute('role','img');svg.setAttribute('aria-label','Measured part footprints');
@@ -120,7 +120,7 @@ export function createPlateViewer(host,colorHex) {
   }
   function describe(){
     const n=plan.plates.length,plate=plan.plates[selected];
-    save.disabled=!renderer;title.textContent=sampleMode?'Example plate':`Plate ${plate.number} of ${n}`;
+    title.textContent=sampleMode?'Example plate':`Plate ${plate.number} of ${n}`;
     subtitle.textContent=sampleMode?'An example, until your own parts are ready.':`${plate.kind==='fit'?'Fit test, print it first':plate.kind==='vase'?'Vase only':'Bouquet pieces'} · ${plate.parts.length} ${plate.parts.length===1?'piece':'pieces'} · ${plate.colors.join(', ')} · ${plan.printer.width} × ${plan.printer.depth} mm`;
     previous.disabled=selected===0;next.disabled=selected===n-1;previous.hidden=next.hidden=n<2;
     list.replaceChildren();const counts=new Map();for(const p of plate.parts){const key=`${p.name} · ${p.color}`;counts.set(key,(counts.get(key)||0)+1);}for(const [name,count]of counts)list.append(el('li',`${count} × ${name}`));
@@ -153,22 +153,13 @@ export function createPlateViewer(host,colorHex) {
   });
   view.addEventListener('pointercancel',()=>{if(!drag)return;drag=null;view.classList.remove('dragging');go(Math.round(pos));});
 
-  save.onclick=()=>{
-    if(!renderer||!plan?.plates[selected])return;const shown=pos;pos=selected;ensureWindow();place();for(const [i,g]of built)g.visible=i===selected;render();
-    const filename=sampleMode?'petal-model-plate.png':`petal-plate-${selected+1}.png`;
-    renderer.domElement.toBlob(blob=>{
-      if(!blob)return;const url=URL.createObjectURL(blob),a=el('a');a.href=url;a.download=filename;
-      document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
-    },'image/png');
-    pos=shown;place();render();prune();
-  };
   new ResizeObserver(()=>{if(!host.closest('[hidden]'))redraw();}).observe(view);
 
   async function show(nextPlan,nextRows,sample=false){
     const key=JSON.stringify([nextPlan.plates,nextPlan.printer,nextRows.map(r=>r.mesh),sample]);if(key===lastKey)return;lastKey=key;const own=++generation;
     cancelAnimationFrame(frame);frame=0;drag=null;
     plan=nextPlan;rows=nextRows;sampleMode=sample;selected=THREE.MathUtils.clamp(selected,0,Math.max(0,plan.plates.length-1));
-    if(!plan.plates.length){disposeAll();renderer?.clear();save.disabled=true;title.textContent='No parts fit this plate';subtitle.textContent='Adjust the build volume to see a layout.';previous.hidden=next.hidden=true;list.replaceChildren();return;}
+    if(!plan.plates.length){disposeAll();renderer?.clear();title.textContent='No parts fit this plate';subtitle.textContent='Check the bed size to see a layout.';previous.hidden=next.hidden=true;list.replaceChildren();return;}
     describe();status.textContent=renderer?'Loading the part shapes…':'3D preview unavailable. Showing measured footprints instead.';
     const needed=rows.filter(r=>r.mesh&&!assets.has(r.file+'|'+r.mesh));
     let cursor=0;await Promise.all(Array.from({length:Math.min(4,needed.length)},async()=>{while(cursor<needed.length){const r=needed[cursor++];let entry;try{

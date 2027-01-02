@@ -721,4 +721,22 @@ Known and not changed: a loose bouquet's preview lets flower heads overlap by up
 - **It still goes into gaps.** Sprigs never push a flower aside, so a bouquet has room for a few (1 to 12), and the tile says when it is full. It can't stand alone yet: the solver needs flowers to fit sprigs between.
 - **Instant.** Looking for room takes 2 to 20 s, so the built-in bouquets carry theirs (`solve-ready-made.mjs`). After an edit, sprigs that still fit stay; the bouquet shows at once and missing ones follow.
 - **The opening bouquet** is still the 30 roses, now with five sprigs. Its own two stood at the back, out of sight. Menu > New bouquet > Pink roses brings it back.
-- **Known slow spot, not new.** Adding a rose to that crown can take 11 to 17 s, because all the stems have to settle again.
+- **Known slow spot, not new.** Adding a rose to that crown can take 11 to 17 s, because all the stems have to settle again. (Fixed the same day, see below.)
+
+## 2027-01-02 — An added flower finds a gap instead of settling everything again
+
+- **Why.** Adding a rose to the 30-rose crown took 11 to 20 s. The new stem got 72 rough starting places, jammed, and the whole bouquet settled from nothing.
+- **What.** `slotIn()` in `settle.js` looks for a clear path with a bloom level with its neighbours while every other stem stays put. With none quite clear, it takes the nearest (within 3 mm) and the neighbours move over. Removing a flower no longer retries leaves that didn't fit before. Adding a rose now takes about 2 to 5 s, removing one about 1 s.
+- **Still starts over:** a big bloom added to a crown with no room for it, and a count that changes the vase's size. Settling a new bouquet gives exactly the same result as before.
+- **Added flowers take the colors already there.** A rose added to pink roses used to come out red.
+
+## 2027-01-02 — Every part of the interface reviewed
+
+Four reviews (menu, steps, stage, pages after the builder). The choices worth keeping:
+
+- **Menu** holds the bouquet's own actions: keep it, start another, help. View angles moved to one button by the zoom. Replay is "Watch it build".
+- **Flower tag.** Controls first; the pieces diagram folds at its foot. The picked flower is outlined, and shows through the ones in front. Sizes are in cm. Under 1000 px the tag uses the sheet.
+- **Typing a count** waits until you finish: "12" used to pass through 1 and lose flowers.
+- **Send** offers the video, the gift file and a full-screen look. The link shows only when Petal is hosted, since one made on localhost opens nowhere else.
+- **No printer?** The plan uses the smallest usual bed that fits the bouquet, and the brief says so.
+- **Open.** The flat baby's breath stems need a 227 mm bed, so an A1 mini or MK4S can't print the opening bouquet with them.

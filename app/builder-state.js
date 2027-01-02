@@ -44,7 +44,7 @@ export function normalizeBuilder(data) {
 export function encodeBuilder(data) { return JSON.stringify({ kind: 'petal-bouquet', version: 1, ...normalizeBuilder(data) }, null, 2); }
 export function decodeBuilder(source) {
   if (typeof source !== 'string' || source.length > 100000) throw new Error('Choose a Petal bouquet file smaller than 100 KB.');
-  let data; try { data = JSON.parse(source); } catch { throw new Error('This file is not valid bouquet JSON.'); }
+  let data; try { data = JSON.parse(source); } catch { throw new Error('That file isn’t a Petal bouquet. Choose one saved from the Menu.'); }
   if (data?.kind !== 'petal-bouquet' || data.version !== 1) throw new Error('This is not a supported Petal bouquet file.');
   return normalizeBuilder(data);
 }

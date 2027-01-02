@@ -672,7 +672,7 @@ function cropped(source) {
 }
 
 export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, stencil: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setClearColor(0x000000, 0);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -713,7 +713,7 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
   let vaseSpec = VASE, looseVase = vase(vaseSpec);
   looseVase.visible = false; root.add(looseVase);
   let loose = false, showVase = true;
-  const setMode = (on) => { if(loose===on)return; if (loose !== on) { finishAssembly(); assemblyKey = null; } loose = on; stage.dataset.loose = String(on); pail.visible = !on && live.size>0; looseVase.visible = on && showVase && live.size>0; root.position.y = on ? FLOOR-(showVase?0:vaseSpec.floor) : 0; controls.autoRotate = !on && !STILL; };
+  const setMode = (on) => { if(loose===on)return; if (loose !== on) { finishAssembly(); assemblyKey = null; } loose = on; stage.dataset.loose = String(on); pail.visible = !on && live.size>0; looseVase.visible = on && showVase; root.position.y = on ? FLOOR-(showVase?0:vaseSpec.floor) : 0; controls.autoRotate = !on && !STILL; };
 
   const camera = new THREE.PerspectiveCamera(30, 1, 1, 8000);   // far enough for the sky dome at any zoom
   const controls = new OrbitControls(camera, renderer.domElement);
@@ -723,7 +723,7 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
   controls.maxPolarAngle = 1.62;
   controls.autoRotate = !STILL;
   controls.autoRotateSpeed = 0.5;
-  let orbitTo = null, lift = 0, liftTo = 0, zoomTo = 1, topInset = 0, bottomInset = 0, shift = 0, shiftTo = 0;
+  let orbitTo = null, lift = 0, liftTo = 0, zoomTo = 1, topInset = 0, bottomInset = 0, shift = 0, shiftTo = 0, side = 0, closeUp = false, wholeZoom = 1;
   renderer.domElement.addEventListener('pointerdown', () => { controls.autoRotate = false; orbitTo = null; });
   // A loose bouquet left alone turns slowly, like one on a stall's turntable; touching, zooming, choosing a flower
   // or changing the bouquet stops it until the stage has been still for a while again.
@@ -823,28 +823,35 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
 
   // Keep the whole bouquet, crown top to vase base, clear of the awning that hangs over the stage, and between the cards over the stage's top (topInset px) and the
   // message area over its bottom (bottomInset px): when it doesn't fit, zoom out and shift as little as needed.
-  // Measured with an unshifted copy of the camera.
+  // With the flower's tag over the stage's right (setShift), it also stays within what the tag leaves free, however it is turned.
+  // Measured with an unshifted copy of the camera. A low stage (phones) has no room to spare, so there the bouquet fills it.
+  const unshifted = () => { const ref = camera.clone(); ref.zoom = 1; ref.clearViewOffset(); ref.lookAt(controls.target); ref.updateProjectionMatrix(); ref.updateMatrixWorld(); return ref; };
   function fitFrame() {
     let drop = 0, fit = 1;
     const h = stage.clientHeight;
     if (live.size) {
-      const ref = camera.clone();
-      ref.zoom = 1; ref.clearViewOffset(); ref.lookAt(controls.target); ref.updateProjectionMatrix(); ref.updateMatrixWorld();
+      const ref = unshifted();
       const screenY = (x, y, z) => ((1 - new THREE.Vector3(x, y, z).project(ref).y) / 2) * h;
       const yT = Math.min(...[...live.keys()].map((id) => { const s = screenOf(id, ref); return s ? s.y - s.r : Infinity; }));
       const box = new THREE.Box3().setFromObject(loose ? looseVase : pail);
       const yB = Math.max(...[box.min.x, box.max.x].flatMap((x) => [box.min.z, box.max.z].map((z) => screenY(x, box.min.y, z))));
-      const T = Math.max(topInset ? topInset + 16 : 0, (document.querySelector('.awning')?.offsetHeight || 0) + 22), B = h - bottomInset - 28, c = h / 2;
-      if (h < 460 && yB > yT) {
-        fit = Math.min(1.8, (0.94 * (B - T)) / (yB - yT));
-        drop = (T + B) / 2 - c - ((yT + yB) / 2 - c) * fit;
-      } else if (yT < T || yB > B) {
-        fit = Math.min(1, (B - T) / (yB - yT));
-        const lo = T - c - (yT - c) * fit, hi = B - c - (yB - c) * fit;
-        drop = Math.max(lo, Math.min(hi, 0));
-      }
+      const low = h < 460, awning = document.querySelector('.awning')?.offsetHeight || 0, c = h / 2;
+      const T = low ? awning + 10 : Math.max(topInset ? topInset + 16 : 0, awning + 22), B = h - (low ? 14 : bottomInset + 28);
+      const reach = Math.max(...vaseSpec.profile.map(([r]) => r), ...[...poses.values()].map((p) => Math.hypot(p.x, p.y) + 32)) / mmPerPx(ref);
+      fit = Math.min(low ? 1.8 : 1, (B - T) / Math.max(1, yB - yT), Math.max(0.3, (stage.clientWidth / 2 - side - 8) / reach));
+      const lo = T - c - (yT - c) * fit, hi = B - c - (yB - c) * fit;
+      drop = low ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, 0));
     }
-    liftTo = -drop; zoomTo = fit;
+    liftTo = -drop; zoomTo = wholeZoom = fit; shiftTo = side;
+    aimClose();
+  }
+  const mmPerPx = (cam) => (2 * cam.position.distanceTo(controls.target) * Math.tan(deg(cam.fov / 2))) / (Math.max(stage.clientHeight, 1) * cam.zoom);
+  // Under a low stage's tag the flowers are too small to judge, so the picture closes in on the chosen one and stays with it.
+  function aimClose() {
+    const at = closeUp && chosen !== null && bloomOf(chosen, unshifted());
+    if (!at) return;
+    zoomTo = Math.max(wholeZoom, Math.min(wholeZoom * 2, stage.clientHeight * 0.2 / at.r));
+    shiftTo = (at.x - stage.clientWidth / 2) * zoomTo; liftTo = (at.y - stage.clientHeight / 2) * zoomTo - 8;
   }
 
   // Shifts the picture up, so a taller message area under the bouquet doesn't cover it.
@@ -901,7 +908,7 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
     glides.set(g, m); poseAt(g, m, 0); g.visible = false;
   }
   function leave(g, p) {
-    if (marked === g) mark(null);
+    if (marked.has(g)) mark(markIds.filter((id) => live.get(id) !== g));
     if (hovered === g) hover(null);
     shed(headAt(g), g.userData.color, 5);
     sways.delete(g); joinStem(g);   // it lets go from wherever it leans
@@ -1111,7 +1118,7 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
     swayTurn.copy(root.quaternion).invert();
     swayRight.set(1, 0, 0).applyQuaternion(camera.quaternion).applyQuaternion(swayTurn);
     swayUp.set(0, 1, 0).applyQuaternion(camera.quaternion).applyQuaternion(swayTurn);
-    const mmPerPx = (2 * camera.position.distanceTo(controls.target) * Math.tan(deg(camera.fov / 2))) / (Math.max(renderer.domElement.clientHeight, 1) * camera.zoom);
+    const perPx = mmPerPx(camera);
     // Every stem that can sway now. A head that is growing, reshaping or turned to face you stays out of the bumps.
     const stems = [];
     let n = 0;
@@ -1129,7 +1136,7 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
       s.held = Boolean(at);
       if (!at) { stepSway(s, dt); continue; }
       const near = 0.3 + 0.7 * THREE.MathUtils.clamp(swayA.copy(at).sub(s.foot).dot(s.lever) / s.L2, 0, 1);
-      swayPush.copy(swayRight).multiplyScalar(brush.vx * mmPerPx).addScaledVector(swayUp, -brush.vy * mmPerPx);
+      swayPush.copy(swayRight).multiplyScalar(brush.vx * perPx).addScaledVector(swayUp, -brush.vy * perPx);
       stepSway(s, dt, turnFor(swayFollow, s.lever, swayPush), 10 * near);
     }
     // Heads bump their neighbours instead of passing through them. Only stems near a swaying one take part; a
@@ -1334,12 +1341,12 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
       root.remove(looseVase); looseVase.traverse((o) => { if (o.userData.disposable) o.geometry.dispose(); });
       vaseSpec = spec; looseVase = vase(spec); looseVase.visible = loose; root.add(looseVase);
     }
-    showVase=presentation!=='bouquet';pail.visible=!loose&&flowers.length>0;looseVase.visible=loose&&showVase&&flowers.length>0;groundShadow.visible=flowers.length>0;root.position.y=loose?FLOOR-(showVase?0:vaseSpec.floor):0;stage.dataset.presentation=showVase?'vase':'bouquet';
+    showVase=presentation!=='bouquet';pail.visible=!loose&&flowers.length>0;looseVase.visible=loose&&showVase;groundShadow.visible=looseVase.visible||flowers.length>0;root.position.y=loose?FLOOR-(showVase?0:vaseSpec.floor):0;stage.dataset.presentation=showVase?'vase':'bouquet';
     // Loose stems move between two loose layouts of a bouquet already on show, unless the whole assembly replays.
     const replay = !arrivals.size && !document.body.classList.contains('guided-builder');
     const moving = loose && wasLoose && live.size > 0 && !motion.matches && !replay;
     wasLoose = loose;
-    const seen = new Set(), entering = [];
+    const seen = new Set(), entering = [], stoodAt = poses.get(chosen);
     flowers.forEach((f, i) => {
       const p = at.get(f.id), sig = JSON.stringify([f.species, f.color, f.heart, f.width, f.mm, f.stage, f.form, p.x, p.y, p.z, p.collarLeaf, p.collarLeafZ, p.kink, p.bend, p.top, p.bendAt, p.domeRoute, p.socket, p.dir, p.out, p.head]);
       seen.add(f.id);
@@ -1386,36 +1393,60 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
     const reach = Math.max(120, ...[...at.values()].map((p) => Math.hypot(p.x, p.y, p.z)));
     if (refit || !flowers.length) { frameTo = reach; frameTop = Math.max(60, ...[...at.values()].map((p) => p.z + (loose ? FLOOR : 0))); if (shown && flowers.length) glideFrame(); else place(); }
     if (chosen !== null) turning.add(chosen);
-    if (chosen !== null && live.get(chosen) !== marked) mark(chosen);   // rebuilt or rejoined: glow again
+    // A change that stands the chosen flower somewhere else in the bouquet turns to it again; any other leaves the view alone.
+    const standsAt = poses.get(chosen);
+    if (stoodAt && standsAt && Math.hypot(stoodAt.x - standsAt.x, stoodAt.y - standsAt.y) > 40) faceChosen();
+    if (markIds.some((id) => !marked.has(live.get(id)))) mark(markIds);   // rebuilt or rejoined: outline again
     for(const [id,ticket]of arrivals)transferFlower(id,ticket);if(!arrivals.size&&!document.body.classList.contains('guided-builder'))replayAssembly();
   }
 
-  // The selected flower glows faintly (its meshes get their own copies of the shared materials), so the stage
-  // shows which bloom the tag is about, not only the string's tie.
-  let marked = null;
-  function mark(id) {
-    hover(null);
-    if (marked) marked.traverse((o) => { if (o.userData.shared) { o.material.dispose(); o.material = o.userData.shared; delete o.userData.shared; } });
-    marked = id === null ? null : live.get(id) || null;
-    marked?.traverse((o) => {
-      if (!o.isMesh || !o.material?.emissive) return;
-      o.userData.shared = o.material; o.material = o.material.clone();
-      o.material.emissiveIntensity += 0.25;   // in its own color, so a new color reads true while it is chosen
-    });
+  // The flowers the tag is about glow faintly (their meshes get their own copies of the shared materials) and their
+  // blooms are outlined like the string, marigold cased in ink. The outline is the bloom again, a little bigger, drawn
+  // only where the stencil says the bloom isn't; the part of a bloom behind others shows through them as a tint.
+  const outlines = [['#ffd83d', 0.3, 1], ['#ffd83d', 1, 1.07], ['#17211d', 0.75, 1.1]].map(([color, opacity, size], i) => ({ size, order: 2 + i,
+    material: new THREE.MeshBasicMaterial({ color, opacity, transparent: true, toneMapped: false, fog: false, side: THREE.DoubleSide, depthTest: false, depthWrite: false, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp }) }));
+  let marked = new Set(), markIds = [];
+  function outlineHead(g) {
+    const head = g.userData.head, ball = shapeOf(g).ball, c = new THREE.Vector3().setFromMatrixPosition(ball), meshes = [];
+    head.updateWorldMatrix(true, true);
+    const back = head.matrixWorld.clone().invert();
+    head.traverse((o) => { if (o.isMesh) meshes.push(o); });
+    for (const { size, order, material } of outlines) for (const o of meshes) {
+      const line = new THREE.Mesh(o.geometry, material);
+      line.userData.outline = true; line.raycast = () => {}; line.renderOrder = order; line.matrixAutoUpdate = false;
+      line.matrix.makeScale(size, size, size).setPosition(c.clone().multiplyScalar(1 - size)).multiply(back).multiply(o.matrixWorld);
+      head.add(line);
+    }
   }
+  function mark(ids) {
+    hover(null);
+    for (const g of marked) {
+      g.userData.head?.remove(...g.userData.head.children.filter((o) => o.userData.outline));
+      g.traverse((o) => { if (o.userData.shared) { o.material.dispose(); o.material = o.userData.shared; delete o.userData.shared; o.renderOrder = 0; } });
+    }
+    markIds = ids; marked = new Set(ids.map((id) => live.get(id)).filter(Boolean));
+    for (const g of marked) {
+      g.traverse((o) => {
+        if (!o.isMesh || !o.material?.emissive) return;
+        o.userData.shared = o.material; o.material = o.material.clone();
+        o.material.emissiveIntensity += 0.25;   // in its own color, so a new color reads true while it is chosen
+        Object.assign(o.material, { stencilWrite: true, stencilRef: 1, stencilZPass: THREE.ReplaceStencilOp }); o.renderOrder = 1;   // after the flowers in front, so only what shows counts
+      });
+      if (g.userData.head) outlineHead(g);
+    }
+  }
+  const unmarked = (draw) => { const ids = markIds; mark([]); try { return draw(); } finally { mark(ids); } };   // for pictures of the bouquet
   function select(id) {
+    if (id === chosen) return;   // an edit redraws the bouquet, but the view stays where it was turned to
     wake();
     if (chosen !== null) turning.add(chosen);
     chosen = id;
-    mark(id);
-    if (id === null) return;
-    turning.add(id);
-    // Swing the camera round to the side the flower faces; the root maps (x, y) to world (x, -z).
-    const base = live.get(id)?.userData.head?.userData.base;
-    if (base && Math.hypot(base.x, base.y) > 12) {
-      controls.autoRotate = false;
-      orbitTo = Math.atan2(base.x, -base.y);
-    }
+    if (id !== null) { turning.add(id); faceChosen(); }
+  }
+  // Swing the camera round to the side the chosen flower faces; the root maps (x, y) to world (x, -z).
+  function faceChosen() {
+    const p = poses.get(chosen);
+    if (p && Math.hypot(p.x, p.y) > 12) { controls.autoRotate = false; orbitTo = Math.atan2(p.x, -p.y); }
   }
 
   const tmp = new THREE.Vector3();
@@ -1433,13 +1464,25 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
     return { x, y, r: Math.hypot(((tmp.x + 1) / 2) * stage.clientWidth - x, ((1 - tmp.y) / 2) * stage.clientHeight - y) };
   };
 
-  // A drag rotates; only a still press picks a flower.
+  // The middle of a bloom on the stage and its radius, in pixels: where the string ties on.
+  const bloomOf = (id, cam = camera) => {
+    const g = live.get(id), head = g?.userData.head;
+    if (!head) return g ? screenOf(id, cam) : null;
+    const { ball } = shapeOf(g), at = new THREE.Vector3().setFromMatrixPosition(ball);
+    head.updateWorldMatrix(true, false);
+    at.applyMatrix4(head.matrixWorld).project(cam);
+    return { x: ((at.x + 1) / 2) * stage.clientWidth, y: ((1 - at.y) / 2) * stage.clientHeight, r: (Math.max(ball.elements[0], ball.elements[5], ball.elements[10]) * head.scale.x) / mmPerPx(cam) };
+  };
+
+  // A drag rotates; only a still press picks a flower. A fingertip that lands just beside one picks it too.
   let down = null;
   renderer.domElement.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
   renderer.domElement.addEventListener('pointerup', (e) => {
     if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
     const box = renderer.domElement.getBoundingClientRect();
-    onPick(flowerAt(e.clientX - box.left, e.clientY - box.top)?.userData.fid ?? null);
+    const x = e.clientX - box.left, y = e.clientY - box.top;
+    const g = flowerAt(x, y) || (e.pointerType === 'touch' && under(x, y, [...live.values()].filter((f) => f.visible), 1.5)[0]?.[0]);
+    onPick(g ? g.userData.fid : null);
   });
 
   const clock = new THREE.Clock();
@@ -1494,6 +1537,7 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
       if (Math.abs(aimTo - next) < 0.3) { camera.position.y += aimTo - next; controls.target.y = aimTo; aimTo = null; }
     }
     if (refitting && aimTo === null && dollyTo === null) { refitting = false; fitFrame(); }
+    if (closeUp) aimClose();
     if (Math.abs(liftTo - lift) > 0.3 || Math.abs(zoomTo - camera.zoom) > 0.001 || Math.abs(shiftTo - shift) > 0.3) {
       const k = STILL ? 1 : 1 - Math.exp(-dt * 8);
       lift += (liftTo - lift) * k;
@@ -1516,23 +1560,23 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
   const zoom = factor => { wake(); controls.autoRotate = false; dollyTo = THREE.MathUtils.clamp((dollyTo ?? camera.position.distanceTo(controls.target)) * factor, controls.minDistance, controls.maxDistance); };
   // Arrow keys: turn the view about the bouquet's upright axis by deg, like a short drag.
   const turn = deg => { wake(); controls.autoRotate = false; orbitTo = null; const off = camera.position.clone().sub(controls.target).applyAxisAngle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(deg)); camera.position.copy(controls.target).add(off); controls.update(); };
-  // Slide the bouquet left by px (the open specimen card covers the stage's right side).
-  const setShift = px => { shiftTo = px; };
+  // Slide the bouquet left by px (the flower's tag covers the stage's right side), or close in on the chosen flower.
+  const setShift = (px, close = false) => { if (px !== side || close !== closeUp) { side = px; closeUp = close; fitFrame(); } };
   // The stage as it looks now, small: the page opens on it, out of focus, next time.
   const look = () => {
     const w = 480, h = Math.round(w * stage.clientHeight / Math.max(1, stage.clientWidth)), small = Object.assign(document.createElement('canvas'), { width: w, height: h }), pen = small.getContext('2d');
     pen.fillStyle = '#dde7d7'; pen.fillRect(0, 0, w, h);
-    renderer.render(scene, camera); pen.drawImage(renderer.domElement, 0, 0, w, h);
+    unmarked(() => { renderer.render(scene, camera); pen.drawImage(renderer.domElement, 0, 0, w, h); });
     return small.toDataURL('image/webp', 0.7);
   };
-  return { look, previewFlower, previewBouquet, pickFlower, zoom, turn, setShift, setFlowers, setMode, screenOf, select, setInsets, setView, replayAssembly, finishAssembly, reset: place,
+  return { look, previewFlower, previewBouquet, pickFlower, zoom, turn, setShift, setFlowers, setMode, bloomOf, select, mark, setInsets, setView, replayAssembly, finishAssembly, reset: place,
     // The exported picture also lies on cream paper (the card preview), so its ground shadow is lightened
     // to a soft paper-weight shadow for the capture, then restored for the stage.
     snapshot: () => {
       // The picture is the bouquet alone on a clear background, so the stall's floor and wall stay out of it.
       const inStall = world.visible;
       finishAssembly(); calmStems(); hover(null); moveFades(1); shedMesh.visible = false; world.visible = false; groundShadow.material.opacity = 0.3; renderer.render(scene, camera);
-      try { return cropped(renderer.domElement).toDataURL('image/png'); }
+      try { return unmarked(() => { renderer.render(scene, camera); return cropped(renderer.domElement).toDataURL('image/png'); }); }
       finally { world.visible = inStall; shedMesh.visible = true; groundShadow.material.opacity = 1; renderer.render(scene, camera); }
     } };
 }

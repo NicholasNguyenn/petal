@@ -21,12 +21,15 @@ const saveFile = (content, type, filename) => {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 };
 
+// A server that has stopped answers with the browser's own "Failed to fetch".
+const why = error => error instanceof TypeError ? 'Petal’s server isn’t answering. Make sure it’s running, then try again.' : error.message;
+
 function init() {
   const bundle = read(sessionStorage, 'petal:export');
-  if (!bundle?.order?.rows?.length) { $('no-bouquet').hidden = false; return; }
+  if (!bundle?.order?.rows?.length) { $('no-bouquet').hidden = false; $('back-bouquet').hidden = true; return; }
   if(needsLooseKit(bundle.order)){
     if(read(sessionStorage,'petal:builder')?.flowers?.length)location.replace('./?resume=export&builderStep=arrangement');
-    else{$('no-bouquet').querySelector('h1').textContent='Reopen your bouquet.';$('no-bouquet').querySelector('p').textContent='Open your saved bouquet to prepare its loose stems for printing.';$('no-bouquet').hidden=false;}
+    else{$('no-bouquet').querySelector('h1').textContent='Reopen your bouquet.';$('no-bouquet').querySelector('p').textContent='It was made with an older Petal. Open it once in the builder, then come back to send it or print it.';$('no-bouquet').querySelector('a').textContent='Open the builder';$('no-bouquet').hidden=false;$('back-bouquet').hidden=true;}
     return;
   }
   const order = bundle.order;
@@ -59,10 +62,10 @@ function init() {
   function filesWords(){
     const none=noPrinter(),tested=$('joint-tested').checked&&!none,hole=$('joint-fit').selectedOptions[0].textContent[0];
     $('files-heading').textContent=none?'Files for whoever prints it':'Your print files';
-    document.querySelector('.kit-note').textContent=none?'One ZIP with every part as an STL file, a parts list and the brief.':`One ZIP with every part as an STL file, and a parts list. Open them in your slicer.${vaseRow?' Print the vase on its own, with spiral vase settings.':''}`;
+    document.querySelector('.kit-note').textContent=none?'One ZIP with every part as an STL file, a parts list and the brief.':`One ZIP with every part as an STL file, and a parts list. Open the parts in your slicer, the free program that goes with your printer, such as Bambu Studio or PrusaSlicer.${vaseRow?' Print the vase on its own, in its “spiral vase” mode.':''}`;
     $('fit-heading').firstChild.textContent=none?'Ask for the fit test first ':'Try a small test first ';
     $('fit-intro').textContent=tested?`You tried hole ${hole}, and the kit is made to match. Put one or two stems together before you print the rest.`:`No whole Petal bouquet has been printed yet, so how tightly the parts fit is untested. ${none?'The fit test is a block with five holes and a peg. If a hole other than 4 fits best, choose it here and download the kit again.':'A few small parts show what suits your printer before you print the rest.'}`;
-    $('include-fit-test').nextElementSibling.textContent=none?'Put the fit test in the kit, on its own plate':'Or add the test block and peg to the full kit, on their own plate';
+    $('include-fit-test').nextElementSibling.textContent='Put the fit test in the kit, on its own plate';$('include-fit-label').hidden=!none;  // with a printer of your own the small test kit does this
     for(const n of [$('download-calibration'),$('test-howto'),$('test-filament').parentElement,$('joint-tested').parentElement])n.hidden=none;
     $('vase-calibration').hidden=none||!vaseRow;for(const n of document.querySelectorAll('#test-howto [data-vase]'))n.hidden=!vaseRow;
     document.querySelector('.fit-results summary').textContent=none?'Did another hole fit better?':'Enter your results';
@@ -86,11 +89,12 @@ function init() {
     try{
       saveFile(await make('Making','api/calibration',printOrder()),'application/zip','petal-test-kit.zip');
       $('download-status').textContent=`Downloaded petal-test-kit.zip: a block with five holes, a peg, a short stem${vaseRow?' and a ring of the vase’s neck':''}.`;$('test-howto').open=true;
-    }catch(error){$('download-status').textContent=`Couldn’t make the test kit: ${error.message}`;}finally{track('Making');button.disabled=false;}
+    }catch(error){$('download-status').textContent=`Couldn’t make the test kit. ${why(error)}`;}finally{track('Making');button.disabled=false;}
   });
   $('export-content').hidden = false;
   try { const back = new URL(bundle.returnUrl, location.href); if (back.origin === location.origin) $('back-bouquet').href = back.pathname + back.search; } catch { /* Keep the builder link. */ }
-  $('bouquet-caption').textContent = `${bundle.flowerCount} ${bundle.flowerCount === 1 ? 'flower' : 'flowers'}, ${bundle.size ? `${sizeWords(bundle.size)}, ` : ''}arranged exactly as you left them, either way.`;
+  $('bouquet-caption').textContent = `${bundle.flowerCount} ${bundle.flowerCount === 1 ? 'flower' : 'flowers'}${bundle.size ? `, ${sizeWords(bundle.size)}` : ''}.`;
+  $('print-route-note').textContent = `${order.rows.reduce((n, r) => n + r.qty, 0)} small parts to print and press together, on your printer or someone else’s.`;
   const selectedRows = () => (measured?.rows || order.rows.map(r => ({ ...r, piece: r.geometry.piece }))).filter(r => $('include-vase').checked || r.piece !== 'vase');
   $('include-vase-label').hidden = !order.rows.some(r => r.geometry.piece === 'vase');
 
@@ -123,9 +127,9 @@ function init() {
   }
   function previewCard() {
     const to=$('gift-to').value.trim(), message=$('gift-message').value.trim(), from=$('gift-from').value.trim();
-    $('preview-to').textContent = to ? `For ${to}` : '';
+    $('preview-to').textContent = !to ? '' : message ? `Dear ${to},` : `For ${to}`;  // as the gift says it
     $('preview-message').textContent = message;
-    $('preview-from').textContent = from ? `— ${from}` : '';
+    $('preview-from').textContent = from;
     for (const id of ['preview-to','preview-message','preview-from']) $(id).hidden = !$(id).textContent;
     if (!to && !message && !from) { $('preview-message').textContent = 'Your note will appear here.'; $('preview-message').hidden = false; }
     $('preview-message').parentElement.toggleAttribute('data-empty', !to && !message && !from);
@@ -155,9 +159,9 @@ function init() {
     return url;
   }
   const localLinks = ['localhost', '127.0.0.1', '[::1]'].includes(new URL(GIFT_HOME || location.href).hostname);
-  if (localLinks) { $('copy-gift-link').textContent = 'Copy local preview link'; $('link-use').textContent = 'Opens on this computer only, so use it to check the card, not to send it.'; }
+  $('link-way').hidden = localLinks;  // such a link opens on this computer only, so it can't be sent
   // Phones and some desktops can hand the link straight to a messaging app.
-  $('share-gift-link').hidden = localLinks || !navigator.share;
+  $('share-gift-link').hidden = !navigator.share;
   $('share-gift-link').addEventListener('click', async () => {
     try { const url = await giftLink(); rememberCard(); await navigator.share({ title: 'A card for you', text: 'I made you a bouquet.', url: url.href }); $('gift-status').textContent = 'Gift link shared.'; }
     catch (error) { if (error.name !== 'AbortError') $('gift-status').textContent = error.message; }
@@ -228,16 +232,15 @@ function init() {
   });
   $('download-gift').addEventListener('click',async()=>{
     $('download-gift').disabled=true;$('gift-status').textContent='Preparing the card file…';
-    try{const url=await giftLink();rememberCard();await downloadGift(url.hash.slice(1));$('gift-status').textContent='Gift file downloaded. Attach petal-gift.html to an email; it opens in a browser without Petal running.';}
-    catch(error){$('gift-status').textContent=error.message;}finally{$('download-gift').disabled=false;}
+    try{const url=await giftLink();rememberCard();await downloadGift(url.hash.slice(1));$('gift-status').textContent='Saved as petal-gift.html. Attach it to an email; it opens in any browser.';}
+    catch(error){$('gift-status').textContent=`The gift file couldn’t be made. ${why(error)}`;}finally{$('download-gift').disabled=false;}
   });
   $('copy-gift-link').addEventListener('click', async () => {
     try {
       const url = await giftLink(); rememberCard();
-      const local = localLinks;
       $('gift-link-label').hidden = false; $('gift-link').value = url.href;
-      try { await navigator.clipboard.writeText(url.href); $('gift-status').textContent = local ? 'Local preview link copied. To send this gift, save the video or the gift file.' : 'Gift link copied. Anyone with the link can open this card.'; }
-      catch { $('gift-link').focus(); $('gift-link').select(); $('gift-status').textContent = local ? 'This link works on this computer only. Save the video or the gift file to send it to someone.' : 'Copy the selected link to share your card.'; }
+      try { await navigator.clipboard.writeText(url.href); $('gift-status').textContent = 'Gift link copied. Anyone with the link can open this card.'; }
+      catch { $('gift-link').focus(); $('gift-link').select(); $('gift-status').textContent = 'Copy the selected link to share your card.'; }
     } catch (error) { $('gift-status').textContent = error.message; }
   });
 
@@ -292,7 +295,7 @@ function init() {
       if (checking === mine) measured = answer;
     } catch (error) {
       if (checking !== mine) return;
-      $('download-status').textContent = `Couldn’t check the print parts. ${error instanceof TypeError ? 'Petal’s server isn’t answering. Make sure it’s running, then try again.' : error.message}`;
+      $('download-status').textContent = `Couldn’t check the print parts. ${why(error)}`;
       $('retry-measure').hidden = false;
     } finally { clearTimeout(late); if (checking === mine) { checking = null; track('Checking'); update(); } }
   }
@@ -308,10 +311,10 @@ function init() {
     $('printer-source').replaceChildren();
     if (selected?.source) {
       const a = node('a', 'Manufacturer’s dimensions'); a.href = selected.source; a.target = '_blank'; a.rel = 'noopener';
-      $('printer-source').append(a, ' · You can edit these to match your usable build volume.');
-    } else $('printer-source').textContent = selected ? 'Use your printer’s usable X, Y and Z dimensions.' : 'Pick a model or enter your own dimensions.';
+      $('printer-source').append(a, '. Make these smaller if yours can’t use the whole bed.');
+    } else $('printer-source').textContent = 'You’ll find these in your printer’s manual or in your slicer.';
     $('slots-label').hidden = !s.automatic; $('no-printer-note').hidden = !noPrinter();
-    $('color-explanation').textContent = s.automatic ? 'For a printer with a feeder or toolchanger. Each plate can share your loaded colors.' : noPrinter() ? 'Each piece is a single color, so any printer can make them.' : 'Each piece uses one color. Change spools between plates, then assemble.';
+    $('color-explanation').textContent = s.automatic ? 'One plate can hold as many colors as you have loaded.' : noPrinter() ? 'Each piece is a single color, so any printer can make them.' : 'Each piece is a single color, and so is each plate. Change the spool between plates.';
     const rows = selectedRows(), colors = palette(rows), weight = measured && estimate(rows, perKg());
     $('print-colors').replaceChildren();
     for (const c of colors) {
@@ -333,17 +336,22 @@ function init() {
       else if(!drawn)modelPlate();
       return;
     }
-    try { currentPlan = planPlates(rows, s); }
+    try {
+      currentPlan = planPlates(rows, s);
+      // For someone else's printer there is no size to keep to: the brief asks for the smallest usual bed that holds every part.
+      if (noPrinter()) for (const n of [256, 300, 350]) if (currentPlan.blocked.length) currentPlan = planPlates(rows, { ...s, width: n, depth: n, height: n });
+    }
     catch (error) { $('plan-status').textContent = error.message;modelPlate();return; }
     currentPlan.estimate = weight;
     $('plate-count').textContent = currentPlan.blocked.length ? `${currentPlan.plates.length}+` : currentPlan.plates.length;
-    $('plan-status').textContent = currentPlan.blocked.length ? 'This count covers the parts that fit. Resolve the items below before downloading this printer’s kit.' : `${currentPlan.plates.length} estimated plates${(apart => apart.length ? `, including a separate ${apart.join(' and ')}` : '')([rows.some(r => r.fit_test) && 'joint test', rows.some(r => r.piece === 'vase') && 'vase'].filter(Boolean))}. ${noPrinter() ? 'Planned for a 220 × 220 mm bed, a common size.' : 'Confirm the layout in your slicer.'}`;
+    $('plan-status').textContent = currentPlan.blocked.length ? '' : `Planned for ${noPrinter() || selected.id === 'custom' ? `a ${currentPlan.printer.width} × ${currentPlan.printer.depth} mm bed` : `the ${selected.name}`}. ${noPrinter() && currentPlan.printer.width > s.width ? 'Some parts are too long for smaller printers, so ask about that first.' : 'One plate is one print: clear it, then start the next.'}${rows.some(r => r.piece === 'vase') ? ' The vase gets a plate of its own.' : ''}`;
     $('plan-assumptions').hidden = false;
     if (currentPlan.blocked.length) {
-      $('blocked').hidden = false; $('blocked').replaceChildren(node('strong', 'A few parts need more room.'));
-      const problems = new Map(); for (const p of currentPlan.blocked) { if (!problems.has(p.file)) problems.set(p.file, { ...p, qty: 0 }); problems.get(p.file).qty++; }
+      $('blocked').hidden = false; $('blocked').replaceChildren(node('strong', noPrinter() ? 'Some parts are too big for most printers.' : 'Some parts are too big for this printer.'));
+      const problems = new Map(); for (const p of currentPlan.blocked) { if (!problems.has(p.name)) problems.set(p.name, { ...p, qty: 0 }); problems.get(p.name).qty++; }  // the largest of each comes first
       const list = node('ul'); for (const p of [...problems.values()].slice(0, 6)) list.append(node('li', `${p.name} × ${p.qty}: ${p.reason}`));
-      $('blocked').append(list, node('p', `${noPrinter() ? 'This is more than a common printer can hold.' : 'Try a larger build volume.'} If only the vase is too tall, untick “Print the vase too” and use one you already own. Keep the parts at their original scale so the joints fit.`));
+      const too = piece => currentPlan.blocked.some(p => p.piece === piece);
+      $('blocked').append(list, node('p', [too('vase') && 'Untick “Print the vase too” and use a vase you already own.', too('thin_sprig') && 'Press Edit bouquet and take out the baby’s breath.', !noPrinter() && 'Or choose “I don’t have a printer” to get files for someone with a bigger one.', 'Don’t shrink the parts: they wouldn’t fit together.'].filter(Boolean).join(' ')));
     }
     renderPlates(currentPlan);
     $('print-brief').hidden = !noPrinter() || currentPlan.blocked.length > 0;
@@ -382,7 +390,7 @@ function init() {
       const { assemblyGuidePdf } = await import('./assembly-guide.js');
       saveFile(await assemblyGuidePdf({ flowers, order, poses: bundle.poses }, text => { status.textContent = text; }), 'application/pdf', 'petal-assembly-guide.pdf');
       status.textContent = 'Assembly guide saved as petal-assembly-guide.pdf.';
-    } catch (error) { status.textContent = error.message; }
+    } catch (error) { status.textContent = `The assembly guide couldn’t be made. ${why(error)}`; }
     finally { assembly.disabled = false; }
   });
   $('download-kit').addEventListener('click', async () => {
@@ -391,8 +399,8 @@ function init() {
     const plan = currentPlan, rows = order.rows.filter(r => $('include-vase').checked || r.geometry.piece !== 'vase');
     try {
       saveFile(await make('Packing', 'api/build', { ...printOrder(), rows, print_plan: plan, ...(noPrinter() ? { brief: briefPage(brief()) } : {}) }), 'application/zip', 'petal-kit.zip');
-      $('download-status').textContent = `Downloaded petal-kit.zip. ${noPrinter() ? 'Send it to whoever is printing your bouquet.' : 'Unzip it and open the parts in your slicer.'}`;
-    } catch (error) { $('download-status').textContent = `Couldn’t make the kit: ${error.message}`; }
+      $('download-status').textContent = `Downloaded petal-kit.zip. ${noPrinter() ? 'Send it to whoever is printing your bouquet.' : 'Unzip it and open the parts in your slicer. Save the assembly guide for putting them together.'}`;
+    } catch (error) { $('download-status').textContent = `Couldn’t make the kit. ${why(error)}`; }
     finally { track('Packing'); building = false; update(); }
   });
   flow=createExportFlow({order,onRoute:show,getPlan:()=>currentPlan,isBusy:()=>building,saveCard:rememberCard});

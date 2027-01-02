@@ -4,7 +4,7 @@ export const PRINTERS = [
   { id: 'a1', name: 'Bambu Lab A1', size: [256, 256, 256], source: 'https://cdn1.bambulab.com/documentation/quick-start-a75adcb1d5d5e/Quick%20Start%20Guide%20for%20A1.pdf' },
   { id: 'mini', name: 'Bambu Lab A1 mini', size: [180, 180, 180], source: 'https://cdn1.bambulab.com/documentation/quick-start-f507128172bdf/Quick%20start%20guide%20-%20A1%20mini-EN.pdf' },
   { id: 'mk4s', name: 'Original Prusa MK4S', size: [250, 210, 220], source: 'https://www.prusa3d.com/product/original-prusa-mk4s-3d-printer/' },
-  { id: 'custom', name: 'Another printer / enter dimensions', size: [220, 220, 250] },
+  { id: 'custom', name: 'Another printer (enter its size)', size: [220, 220, 250] },
 ];
 export const EDGE = 5, GAP = 6;
 const intersects = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -87,7 +87,7 @@ export function planPlates(rows, { width, depth, height, automatic = false, slot
   for (const part of parts) {
     const kind = part.fit_test ? 'fit' : part.piece === 'vase' ? 'vase' : 'parts';
     const limit = kind === 'parts' && automatic ? slots : 1;
-    if (part.size_mm[2] > height - 1) { blocked.push({ ...part, reason: `${part.size_mm[2]} mm tall; this printer allows ${height - 1} mm with clearance.` }); continue; }
+    if (part.size_mm[2] > height - 1) { blocked.push({ ...part, reason: `${Math.ceil(part.size_mm[2])} mm tall, and the printer can go up to ${height - 1} mm.` }); continue; }
     const existing = plates.find(p => p.kind === kind && kind !== 'vase' && insert(p, part, p.singleColor ? 1 : limit));
     if (existing) continue;
     let fresh = newPlate(kind, width, depth, automatic);
@@ -97,7 +97,7 @@ export function planPlates(rows, { width, depth, height, automatic = false, slot
         fresh = newPlate(kind, width, depth, false); fresh.singleColor = true;
         if (insert(fresh, part, 1)) { plates.push(fresh); continue; }
       }
-      blocked.push({ ...part, reason: 'Does not fit the usable plate in its exported orientation, including spacing.' }); continue;
+      blocked.push({ ...part, reason: `needs a bed of ${part.size_mm.slice(0, 2).map(n => Math.ceil(n + 2 * EDGE)).join(' × ')} mm.` }); continue;
     }
     plates.push(fresh);
   }

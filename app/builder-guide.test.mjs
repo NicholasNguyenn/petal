@@ -9,6 +9,7 @@ const less=setFlowerCount(more,'rose',1);assert.deepEqual(less.map(f=>f.id),more
 assert.equal(setFlowerCount(input,'daisy',2),input,'no-op does not create an undo edit');
 for(const count of [-1,1.5,41,NaN])assert.throws(()=>setFlowerCount(input,'rose',count));
 assert.throws(()=>setFlowerCount(more,'daisy',40));assert.throws(()=>setFlowerCount(input,'toString',1));
+assert.deepEqual(setFlowerCount(start('two pink roses and one yellow rose'),'rose',7).map(f=>f.color),['pink','pink','yellow','pink','pink','yellow','pink'],'more of a kind come in its colors');
 const pink=applyPalette(more,'pink');assert.deepEqual(pink.map(f=>({...f,color:''})),more.map(f=>({...f,color:''})),'palette preserves all geometry and IDs');
 const recolored=colorBouquet(more,'yellow','daisy');assert.ok(recolored.filter(f=>f.species==='daisy').every(f=>f.color==='yellow'));assert.equal(recolored.find(f=>f.species==='tulip').color,'pink');
 assert.throws(()=>colorBouquet(input,'unknown'));assert.throws(()=>applyPalette(input,'unknown'));

@@ -63,7 +63,7 @@ body[data-note="true"] :is(.make-back,.make-this,.made-with) { opacity:1; transi
 .note-actions { display:flex; align-items:center; justify-content:center; gap:6px; flex-wrap:wrap; margin-top:26px; }
 .note-actions button { min-height:44px; padding:0 16px; border:0; border-radius:8px; background:none; font-size:15px; font-weight:600; text-decoration:underline; text-decoration-color:#17211d55; text-underline-offset:4px; }
 .note-actions button:hover { text-decoration-color:currentColor; }
-.make-back { display:inline-flex; align-items:center; justify-content:center; min-height:44px; margin-top:6px; padding:0 20px; border:1.5px solid var(--ink); border-radius:99px; font-weight:700; font-size:15px; text-decoration:none; }
+.make-back { background:var(--paper); display:inline-flex; align-items:center; justify-content:center; min-height:44px; margin-top:6px; padding:0 20px; border:1.5px solid var(--ink); border-radius:99px; font-weight:700; font-size:15px; text-decoration:none; }
 .make-back:hover { background:var(--ink); color:var(--paper); }
 .make-this { display:inline-flex; align-items:center; min-height:44px; margin-left:10px; padding:0 4px; font-weight:600; font-size:15px; text-decoration-color:#17211d55; text-underline-offset:4px; }
 .make-this:hover { text-decoration-color:currentColor; }
@@ -74,6 +74,8 @@ body[data-note="true"] :is(.make-back,.make-this,.made-with) { opacity:1; transi
 /* With no note the flowers stand alone, centred, over one quiet row. */
 body[data-has-note="false"]:not([data-phase="fallback"]) .personal-note { right:auto; left:50%; top:auto; bottom:22px; width:min(92vw,560px); translate:-50% 0; }
 body[data-has-note="false"] .note-card { display:none; }
+/* On a wide screen that row keeps to the corner, clear of the tag and string that fall beside the flowers. */
+@media(min-width:901px) { body[data-has-note="false"]:not([data-phase="fallback"]) .personal-note { left:auto; right:28px; width:max-content; max-width:44vw; translate:none; } }
 body[data-has-note="false"]:not([data-phase="fallback"]) .note-actions { margin-top:0; }
 
 .gift-error { position:absolute; z-index:4; top:36%; left:50%; translate:-50% 0; width:min(90vw,490px); padding:30px; text-align:center; background:var(--paper); border-radius:6px; box-shadow:0 22px 34px -18px rgb(60 44 20 / .6); }
@@ -99,5 +101,5 @@ body[data-phase="fallback"] .personal-note { top:46%; left:50%; right:auto; widt
 @media(max-height:650px) and (min-width:901px) { .note-card { padding:22px 26px 20px; } blockquote { font-size:18px; } .note-actions { margin-top:12px; } }
 @media(prefers-reduced-motion:reduce) { *,*::before { transition:none!important; animation:none!important; } body[data-phase="loading"] .on-its-way { opacity:1; } }
 
-/* Inside the share page's preview the page chrome and the reply invitation belong to the sender's own page. */
-body[data-embed="true"] :is(header,.make-back,.make-this,.made-with) { display:none; }
+/* The sender's preview leaves out the reply invitation; inside the share page it leaves out the page chrome too. */
+body[data-embed="true"] :is(header,.make-back,.make-this,.made-with),body:has(#edit-card:not([hidden])) :is(.make-back,.make-this,.made-with) { display:none; }

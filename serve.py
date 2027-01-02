@@ -305,7 +305,7 @@ def slug(text):
     return re.sub(r"[^a-z0-9]+", "-", str(text).lower()).strip("-")
 
 
-NO_FIT_TEST = ["## Fit test", "This kit has no fit coupon or test peg. To check the keyed joints before printing everything, tick the fit test when you download the kit, or print the small test kit from the same page.", ""]
+NO_FIT_TEST = ["## Fit test", "This kit has no fit coupon or test peg. To check the keyed joints before printing everything, print the small test kit from the same page.", ""]
 
 
 def filament_lines(m):
