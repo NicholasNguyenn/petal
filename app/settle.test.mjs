@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { start, addFlowers, pinkRoses, VASE, HOLDER, SLIM, bodyOf, headShapes, design, stemShapes, leafPoint, connectorOffset, connectorPoint, LAYER, vaseFor, slimPieces } from './model.js';
 import { segDist, overlap } from './geometry.js';
 import { domeMetrics, crownCoverage } from './silhouette.js';
-import { settle, rememberLoose, looseKit, innerRadius, vaseContact, crown, domeNormal, WARM_STEPS, ballast, moreSprigs, withSprigs, bouquetSize } from './settle.js';
+import { settle, rememberLoose, looseKit, innerRadius, vaseContact, crown, domeNormal, WARM_STEPS, ballast, moreSprigs, withSprigs, needsSprigs, bouquetSize } from './settle.js';
 import { readyMade } from './ready-made.js';
 
 for (const request of ['one tulip', 'two daisies and one tulip', 'three roses and two dahlias', '12 lavender', undefined]) {
@@ -117,6 +117,10 @@ for (const [id, least] of [['pink-crown', 3], ['garden-mix', 3], ['lilac-meadow'
   });
   const none = withSprigs(layout, 'none'), count = (l) => looseKit(flowers, l).rows.filter((r) => r.part === 'sprig_puff').reduce((n, r) => n + r.qty, 0);
   assert.equal(none.at, layout.at); assert.deepEqual(none.fillers, layout.fillers.filter((p) => p.kind === 'foliage')); assert.equal(withSprigs(layout, 'some'), layout);
+  const own = layout.fillers.length - none.fillers.length, sprigs = (n) => withSprigs({ ...layout, more }, n).fillers.filter((p) => p.kind === 'sprig').length;
+  for (let n = 0; n <= own + more.length + 1; n++) assert.equal(sprigs(n), Math.min(n, own + more.length), `${id}: ${n} sprigs asked for`);
+  assert.deepEqual([needsSprigs({ ...layout, more, searched: false }, own + more.length), needsSprigs({ ...layout, more, searched: false }, own + more.length + 1), needsSprigs({ ...layout, more, searched: true }, 'more')], [false, true, false], 'it looks for room only when asked for more than it has found');
+  assert.deepEqual(layout.more ?? more, more, `${id}: the stored sprigs are the ones found`);
   assert.deepEqual([count(none), count(full) - count(layout)], [0, 7 * more.length], 'the kit follows the amount');
   const a = bouquetSize(flowers, layout), lift = (p) => ({ ...p, x: p.x + 40, z: p.z + 50, socket: { ...p.socket, x: p.socket.x + 40, z: p.socket.z + 50 } });
   assert.ok(a.tall_mm > rim + 60 && a.tall_mm < 500 && a.wide_mm > 150 && a.wide_mm < 400, `${id} is ${a.tall_mm} x ${a.wide_mm} mm`);

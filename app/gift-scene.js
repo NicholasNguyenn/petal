@@ -198,7 +198,7 @@ export function createGiftScene(stage, gift, { control, onPhase, onReady, onNote
       const stem = new THREE.Mesh(new THREE.TubeGeometry(curve, 14, 2.3, 7), green); stem.matrixAutoUpdate = false; stem.receiveShadow = true; stem.frustumCulled = false; model.add(stem); hold(stem, null, p);
     }
     // Greenery fills what the heads leave open, and a frill of it shows under the rim; small sprays lighten the top.
-    const open = gaps(bunch, heads.map(h => h.r), Math.round(6 + flowers.length * .8)), sprays = gift.filler === 'none' ? 0 : gift.filler === 'more' ? Math.max(2, Math.min(14, Math.round(flowers.length / 2))) : Math.min(7, Math.round(flowers.length / 4));
+    const open = gaps(bunch, heads.map(h => h.r), Math.round(6 + flowers.length * .8)), sprays = gift.filler === 'none' ? 0 : typeof gift.filler === 'number' ? 2 * gift.filler : gift.filler === 'more' ? Math.max(2, Math.min(14, Math.round(flowers.length / 2))) : Math.min(7, Math.round(flowers.length / 4));
     batch(leafShape(), green, open.map((p, i) => ({ p, home: new THREE.Matrix4().compose(vec([p.x, p.y, p.z]).addScaledVector(vec(p.dir), -46), spun(p.dir, p.turn + Math.sin(i * 7) * .8), one.clone().multiplyScalar(56 + 8 * Math.sin(i * 3))) })));
     if (sprays) batch(sprayShape(), petal, open.filter(p => p.reach < .9).slice(0, sprays).map((p, i) => ({ p, home: new THREE.Matrix4().compose(vec([p.x, p.y, p.z]).addScaledVector(vec(p.dir), -26), spun(p.dir, i), one) })));
     const crown = Math.max(...places.map((p, i) => p.z + p.dir[2] * heads[i].h)), across = 2 * Math.max(...places.map((p, i) => Math.hypot(p.x, p.y) + heads[i].r));

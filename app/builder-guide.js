@@ -3,6 +3,7 @@ import {COLORS,SPECIES,LIMITS,GLAZES,addFlowers,pinkRoses,recolor} from './model
 import {canRound,canStandTall} from './dome.js';
 import {VASE_SHAPES,designedShape,shapeVase} from './vase-shapes.js';
 import {styledVase,sizeWords} from './builder-state.js';
+import {MOST_SPRIGS} from './gift-data.js';
 // A changed count rolls to its new number: up when it grew, down when it shrank. Reduced motion just swaps it.
 const roll=(node,up)=>{if(!node.animate||matchMedia('(prefers-reduced-motion: reduce)').matches)return;node.animate([{transform:`translateY(${up?'':'-'}55%)`,opacity:0},{transform:'none',opacity:1}],{duration:220,easing:'cubic-bezier(.16,1,.3,1)'});};
 export const BUILDER_STEPS=['flowers','colors','arrangement'];
@@ -114,14 +115,19 @@ export function createBuilderGuide({snapshot,commit,ideas,onPick=()=>{},restored
     pick.onclick=()=>set(snapshot().flowers.filter(f=>f.species===species).length+1,true);
     stepper.append(minus,input,plus);row.append(pick,stepper);counts.append(row);inputs.set(species,input);controls.set(species,{minus,plus,pick});
   }
-  const sets=el('details',undefined,'builder-presets');sets.append(el('summary','Rose sets'),$('pink-roses').parentElement);groups[0].append(sets);
+  // Baby's breath is picked like a flower. Its sprigs go into the gaps between the flowers, so there is room for a few.
+  const sprigRow=el('div',undefined,'flower-choice sprig-choice'),sprigPick=el('button',undefined,'stall-pick'),sprigPicture=el('span',undefined,'stall-bunch'),sprigMinus=el('button','−'),sprigPlus=el('button','+'),sprigCount=el('output','0'),sprigStepper=el('div',undefined,'flower-count'),sprigNote=el('small');let sprigs=0;
+  sprigPicture.innerHTML=stallFlower();sprigPick.type=sprigMinus.type=sprigPlus.type='button';sprigPick.setAttribute('aria-label','Pick one sprig of baby’s breath');sprigMinus.setAttribute('aria-label','Remove one sprig of baby’s breath');sprigPlus.setAttribute('aria-label','Add one sprig of baby’s breath');
+  const setSprigs=by=>{const {filler,fitted}=snapshot(),n=(typeof filler==='number'&&!fitted?filler:sprigs)+by;if(n<0||n>MOST_SPRIGS)return;change(snapshot().flowers,`${n||'No'} ${n===1?'sprig':'sprigs'} of baby’s breath`,{filler:n});};
+  sprigMinus.onclick=()=>setSprigs(-1);sprigPlus.onclick=sprigPick.onclick=()=>setSprigs(1);
+  const sprigLabel=el('span',undefined,'stall-label');sprigLabel.append('Baby’s breath',sprigNote);sprigPick.append(sprigPicture,sprigLabel);sprigStepper.append(sprigMinus,sprigCount,sprigPlus);sprigRow.append(sprigPick,sprigStepper);counts.append(sprigRow);
   const paletteButtons=PALETTES.map(p=>[p.id,[]]);
   const paletteGrid=()=>{const grid=el('div',undefined,'palette-choices');for(const [i,p]of PALETTES.entries()){const b=el('button',undefined,'palette-choice');b.type='button';const swatches=el('span',undefined,'palette-dots');for(const c of p.swatches){const dot=el('span');dot.style.background=COLORS[c];swatches.append(dot);}b.append(swatches,el('span',p.name));b.onclick=()=>{chosenPalette=p.id;change(applyPalette(snapshot().flowers,p.id),p.name);};grid.append(b);paletteButtons[i][1].push(b);}return grid;};
   const paletteChoices=paletteGrid();
   // Each kind and color in the bouquet is a row; opening one shows the colors to change it to, right there.
   const dots=colors=>{const d=el('span',undefined,'palette-dots');d.append(...colors.slice(0,4).map(c=>{const s=el('span');s.style.background=COLORS[c];return s;}));return d;};
   // The sentence's blanks. A bouquet that becomes a set of 12, 18 or 30 roses stands as its rounded crown in the tall vase,
-  // as the rose sets do, and one that stops being such a crown goes to the short vase. A height chosen for anything else stays.
+  // and one that stops being such a crown goes to the short vase. A height chosen for anything else stays.
   const remix=(kinds,total,caption)=>{const s=snapshot(),next=mixBouquet(s.flowers,kinds,total),was=supportsCrown(s.flowers),crown=supportsCrown(next)&&(s.rounded||!was);error.textContent='';change(crown?crownFlowers(next):next,caption,crown||was&&s.rounded?{rounded:crown,earlier:false}:{});};
   const choices=()=>el('div',undefined,'vase-sides sentence-choices');panels.size=choices();panels.kinds=choices();panels.colors=paletteGrid();
   for(const [word,n]of SIZES){const b=el('button',`${cap(word)} · ${n}`);b.type='button';b.dataset.size=word;b.onclick=()=>{const f=snapshot().flowers;if(f.length!==n)remix(f.length?kindsOf(f):['rose'],n,`${cap(word)} bouquet`);};panels.size.append(b);}
@@ -172,9 +178,6 @@ export function createBuilderGuide({snapshot,commit,ideas,onPick=()=>{},restored
   groups[2].append(arrangementChoices);
   // The finished bouquet's real size, kept up to date with every change.
   const size=el('p',undefined,'bouquet-size');size.id='bouquet-size';groups[2].prepend(size);
-  // Baby's breath: none, what settles by itself, or as much more as fits without touching anything.
-  const fillers=el('div',undefined,'vase-sides filler-choices'),fillerButtons=new Map(),fillerNote=el('p',undefined,'builder-note');fillers.setAttribute('role','group');fillers.setAttribute('aria-label',"Baby's breath");fillerNote.setAttribute('role','status');
-  for(const [id,name]of [['none','None'],['some','Some'],['more','More']]){const b=el('button',name);b.type='button';b.dataset.filler=id;b.onclick=()=>{if(snapshot().filler!==id)change(snapshot().flowers,`${id==='none'?'No':name} baby’s breath`,{filler:id});};fillers.append(b);fillerButtons.set(id,b);}
   // The vase (only while the flowers stand in a vase): a body shape, a glaze, and ribbed or smooth sides.
   const vaseBox=el('section',undefined,'vase-choices'),vaseShapes=el('div',undefined,'vase-sides vase-shapes'),vaseShapeButtons=new Map(),glazes=el('div',undefined,'builder-swatches vase-glazes'),sides=el('div',undefined,'vase-sides'),glazeButtons=new Map(),sideButtons=new Map();
   vaseBox.setAttribute('aria-label','Vase');
@@ -182,14 +185,13 @@ export function createBuilderGuide({snapshot,commit,ideas,onPick=()=>{},restored
     b.onclick=()=>change(snapshot().flowers,`${cap(name)} vase`,{vase:{...snapshot().vaseStyle,glaze:name}});glazes.append(b);glazeButtons.set(name,b);}
   for(const shape of VASE_SHAPES){const b=el('button');b.type='button';b.append(el('span',undefined,'shape-outline'),el('span',cap(shape)));b.onclick=()=>change(snapshot().flowers,`${cap(shape)} vase`,{vase:{...snapshot().vaseStyle,shape}});vaseShapes.append(b);vaseShapeButtons.set(shape,b);}
   for(const [ribbed,name]of [[true,'Ribbed'],[false,'Smooth']]){const b=el('button',name);b.type='button';b.onclick=()=>change(snapshot().flowers,`${name} vase`,{vase:{...snapshot().vaseStyle,ribbed}});sides.append(b);sideButtons.set(ribbed,b);}
-  // Height: Tall stands the bouquet in the tall vase (a rose set of 12, 18, 24 or 30 as its verified rounded crown);
+  // Height: Tall stands the bouquet in the tall vase (12, 18, 24 or 30 roses as its verified rounded crown);
   // Short gathers the stems naturally in the short bottle. It is the same choice as Bouquet shape, which only shows for a loose bouquet (no vase).
   const heights=el('div',undefined,'vase-sides vase-heights'),heightButtons=new Map(),heightNote=el('p',undefined,'builder-note');
   const toCrown=(rounded,caption)=>{try{const next=rounded&&supportsCrown(snapshot().flowers)?crownFlowers(snapshot().flowers):snapshot().flowers;error.textContent='';change(next,caption,{rounded,earlier:false});}catch(e){error.textContent=e.message;}};
   for(const [rounded,name]of [[true,'Tall'],[false,'Short']]){const b=el('button',name);b.type='button';b.onclick=()=>toCrown(rounded,`${name} vase`);heights.append(b);heightButtons.set(rounded,b);}
   // One line per choice: its name on the left, the options on the right. A value under the name says what the buttons can't.
   const row=(name,controls,...notes)=>{const value=el('span',undefined,'vase-value'),label=el('p',undefined,'vase-label');label.append(el('span',name),value);const r=el('div',undefined,'vase-row');r.append(label,controls,...notes);return {r,value};};
-  const fillerRow=row('Baby’s breath',fillers,fillerNote);groups[2].append(fillerRow.r);
   const shapeRow=row('Vase shape',vaseShapes),glazeRow=row('Vase color',glazes);shapeRow.r.classList.add('stacked');
   vaseBox.append(row('Vase height',heights,heightNote).r,shapeRow.r,glazeRow.r,row('Vase sides',sides).r);groups[2].append(vaseBox);
   // A shape button shows that shape's outline, drawn from the vase it would make ([radius, height] points, bottom up).
@@ -231,13 +233,13 @@ export function createBuilderGuide({snapshot,commit,ideas,onPick=()=>{},restored
     for(const [name,b]of glazeButtons)b.setAttribute('aria-pressed',String(glaze===name));for(const [r,b]of sideButtons)b.setAttribute('aria-pressed',String(ribbed===r));
     for(const [id,b]of shapeButtons){b.setAttribute('aria-pressed',String((s.rounded?'rounded':'natural')===id));b.disabled=id==='rounded'&&!s.rounded&&!supportsCrown(f);}
     crownHint.textContent=s.rounded||supportsCrown(f)?'':'A rounded crown needs 12, 18, 24 or 30 roses and nothing else.';crownHint.hidden=!crownHint.textContent;
-    const fitted=s.fitted,filler=s.filler||'some';
-    for(const [id,b]of fillerButtons)b.setAttribute('aria-pressed',String(filler===id));
+    const fitted=s.fitted;
     // While a change settles, the last size and count stay up.
     if(fitted||!f.length){
-      const words=sizeWords(fitted?.size),n=fitted?.sprigs||0;size.hidden=!words;size.textContent=words?`${cap(words)}.`:'';
-      fillerRow.value.textContent=n?`${n} ${n===1?'sprig':'sprigs'}`:'';
-      fillerNote.textContent=!f.length||filler==='none'?'':filler==='more'&&!fitted.extra?'There is no room for more here.':filler==='some'&&!n?'No sprig found room. More looks harder for a place.':'';fillerNote.hidden=!fillerNote.textContent;
+      const words=sizeWords(fitted?.size),full=!!fitted?.full,n=fitted?.sprigs||0;size.hidden=!words;size.textContent=words?`${cap(words)}.`:'';
+      if(n!==sprigs){roll(sprigCount,n>sprigs);sprigs=n;sprigCount.value=n;}
+      sprigRow.classList.toggle('chosen',n>0);sprigMinus.disabled=!n;sprigPlus.disabled=sprigPick.disabled=!f.length||full||n>=MOST_SPRIGS;
+      sprigNote.textContent=!f.length?'Goes in with other flowers':full?'No room for more':'Fills the gaps';
     }
     shape.hidden=(s.presentation||'vase')==='vase';
     for(const [r,b]of heightButtons){b.setAttribute('aria-pressed',String(!!s.rounded===r));b.disabled=r&&!canStandTall(f);}
@@ -253,5 +255,5 @@ export function createBuilderGuide({snapshot,commit,ideas,onPick=()=>{},restored
   }
   $('start-over').addEventListener('click',()=>go(0));
   window.addEventListener('popstate',()=>go(Math.max(0,BUILDER_STEPS.indexOf(new URL(location.href).searchParams.get('builderStep'))),{push:false}));
-  refresh();return {refresh,offer:offerFor,setStallRenderer:render=>{for(const species of controls.keys()){const f={id:-1,species,color:SPECIES[species].color,width:1,mm:SPECIES[species].bloomMm,stage:'open',form:0};const image=el('img');image.alt='';image.src=render(f).bucket;controls.get(species).pick.querySelector('.stall-bunch').replaceChildren(image);}},go:name=>go(Math.max(0,BUILDER_STEPS.indexOf(name)))};
+  refresh();return {refresh,offer:offerFor,setStallRenderer:render=>{for(const species of controls.keys()){const f={id:-1,species,color:SPECIES[species].color,width:1,mm:SPECIES[species].bloomMm,stage:'open',form:0};const image=el('img');image.alt='';image.src=render(f).bucket;controls.get(species).pick.querySelector('.stall-bunch').replaceChildren(image);}const sprig=el('img');sprig.alt='';sprig.src=render({id:-1,species:'sprig'}).bucket;sprigPicture.replaceChildren(sprig);},go:name=>go(Math.max(0,BUILDER_STEPS.indexOf(name)))};
 }

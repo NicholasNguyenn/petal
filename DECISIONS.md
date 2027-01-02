@@ -713,3 +713,12 @@ Known and not changed: a loose bouquet's preview lets flower heads overlap by up
 - **Progress counts every try.** The line used to reach 100% and sit there for two seconds while the other tries finished.
 - **No slower.** 30 new flowers take 6 to 7 s before and after.
 - **Reloading no longer settles again.** The saved layout's key depended on the order of a flower's fields, which a reload changes. The key is sorted now, and leaves out the inside color, so changing that doesn't move a stem.
+
+## 2027-01-02 — Baby's breath is picked like a flower, and Rose sets are gone
+
+- **Why.** The user asked why the white ones can't be a flower, and found Rose sets odd with no sets for anything else. They dated from when Petal only had roses.
+- **Baby's breath** has its own tile with - and +. It replaces None / Some / More in step 3. `filler` is now a number of sprigs; older bouquets and links still say 'none', 'some' or 'more'.
+- **It still goes into gaps.** Sprigs never push a flower aside, so a bouquet has room for a few (1 to 12), and the tile says when it is full. It can't stand alone yet: the solver needs flowers to fit sprigs between.
+- **Instant.** Looking for room takes 2 to 20 s, so the built-in bouquets carry theirs (`solve-ready-made.mjs`). After an edit, sprigs that still fit stay; the bouquet shows at once and missing ones follow.
+- **The opening bouquet** is still the 30 roses, now with five sprigs. Its own two stood at the back, out of sight. Menu > New bouquet > Pink roses brings it back.
+- **Known slow spot, not new.** Adding a rose to that crown can take 11 to 17 s, because all the stems have to settle again.

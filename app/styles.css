@@ -185,7 +185,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .bloom.first .bloom-line::after { animation: first-line 6s cubic-bezier(.1,.7,.3,1) both; }   /* no count to show yet: it slows towards the end */
 @keyframes first-line { from { transform: scaleX(0); } to { transform: scaleX(.92); } }
 .stage:has(> .flower-tag:not([hidden])) .bloom { left: calc((100% - 356px) / 2); }   /* beside the flower's card */
-@media (max-width: 780px) { .stage[aria-busy="true"] .zoom-tools { visibility: hidden; } .bloom { bottom: 14px; min-width: 200px; padding: 9px 16px 10px; gap: 7px; } .bloom p { font-size: 14px; } .stage:has(> .flower-tag:not([hidden])) .bloom { left: 50%; } }
+@media (max-width: 780px) { .stage:has(> .bloom:not([hidden])) .zoom-tools { visibility: hidden; } .bloom { bottom: 14px; min-width: 200px; padding: 9px 16px 10px; gap: 7px; } .bloom p { font-size: 14px; } .stage:has(> .flower-tag:not([hidden])) .bloom { left: 50%; } }
 /* A note about the last change, on paper over the stage, with its own Undo. */
 /* Phones: the note is about the vase, so it sits under the awning and leaves the vase in view. */
 
@@ -359,7 +359,6 @@ body.rounded .demo { display: none; }
 .menu-list:last-of-type { margin-bottom:0; border-bottom:0; padding-bottom:0; }
 .menu-list button { min-height:44px; padding:6px 10px; border:0; border-radius:8px; background:none; color:var(--ink); font-size:15px; font-weight:600; text-align:left; }
 .menu-list button:hover,.menu-row button:hover:not([aria-pressed="true"]) { background:#f4ead4; }
-.preset-options { display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px; }
 #save-state { font-size:13px;line-height:1.6;margin-top:14px; }
 #save-state { margin:4px 0 0; color:var(--ink-soft); }
 .tools-paper :focus-visible { outline-color:var(--awning); }
@@ -372,7 +371,7 @@ body.rounded .demo { display: none; }
 .kit-details{border-top:1px solid var(--paper-edge);margin-top:18px;padding-top:8px}.kit-details>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700}
 
 /* Guided bouquet creation: the live object stays on the stage, one decision on the sheet. */
-.guided-builder .builder-progress{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;border-bottom:1px solid var(--paper-edge)}.builder-progress button{min-height:44px;border:0;border-bottom:3px solid transparent;background:none;color:var(--ink-soft);font-size:13px;font-weight:700;padding:6px 2px}.builder-progress button[aria-current=step]{border-color:var(--awning);color:var(--awning)}.builder-progress button:disabled{opacity:.65;cursor:default}.builder-step{display:flex;flex-direction:column;gap:12px}.builder-total,.builder-note{font-size:13px;line-height:1.5;color:var(--ink-soft)}.builder-presets summary,.builder-fine>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:14px;font-weight:700}.builder-presets .preset-options{margin:8px 0 0}.builder-presets .mode{color:var(--ink);border-color:var(--paper-edge)}.palette-dots{display:flex;flex-shrink:0}.palette-dots span{display:block;width:22px;height:22px;border-radius:50%;border:1px solid #254b3850;margin-right:-5px}.builder-swatches{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.builder-swatches button{width:36px;height:36px;background:var(--color);border:1px solid #254b3860;border-radius:50%}.builder-swatches button[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:2px}.builder-error{color:#962f46;font-size:13px;line-height:1.5}.builder-error:empty{display:none}.guided-builder #palette .cards{position:static;display:flex;flex-direction:column;padding:0;overflow:visible;max-height:none;gap:8px}.guided-builder #palette .card{position:static;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px;width:100%;min-width:0;padding:6px 0;rotate:none;transform:none;animation:none;border-bottom:1px solid var(--paper-edge);background:none;color:var(--ink);box-shadow:none}.guided-builder #palette .card-count{font:700 14px Figtree,system-ui,sans-serif}.guided-builder #palette .card-color{margin:0;font-weight:500;color:var(--ink-soft)}.guided-builder #palette .dots{flex:1 0 100%;flex-wrap:wrap;margin:2px -6px 0}.guided-builder #palette .dot::before{width:18px;height:18px;border-width:1px;background:var(--bloom)}.guided-builder .string{display:none}.builder-fine{border-top:1px solid var(--paper-edge);padding-top:4px}.guided-builder .sheet{padding-top:48px}.guided-builder .stage .drag{font-size:13px}.guided-builder .empty .hint{max-width:240px;margin-inline:auto}.builder-step:not([hidden]){animation:builder-enter .16s ease-out}@keyframes builder-enter{from{opacity:.7;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+.guided-builder .builder-progress{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;border-bottom:1px solid var(--paper-edge)}.builder-progress button{min-height:44px;border:0;border-bottom:3px solid transparent;background:none;color:var(--ink-soft);font-size:13px;font-weight:700;padding:6px 2px}.builder-progress button[aria-current=step]{border-color:var(--awning);color:var(--awning)}.builder-progress button:disabled{opacity:.65;cursor:default}.builder-step{display:flex;flex-direction:column;gap:12px}.builder-total,.builder-note{font-size:13px;line-height:1.5;color:var(--ink-soft)}.palette-dots{display:flex;flex-shrink:0}.palette-dots span{display:block;width:22px;height:22px;border-radius:50%;border:1px solid #254b3850;margin-right:-5px}.builder-swatches{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.builder-swatches button{width:36px;height:36px;background:var(--color);border:1px solid #254b3860;border-radius:50%}.builder-swatches button[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:2px}.builder-error{color:#962f46;font-size:13px;line-height:1.5}.builder-error:empty{display:none}.guided-builder #palette .cards{position:static;display:flex;flex-direction:column;padding:0;overflow:visible;max-height:none;gap:8px}.guided-builder #palette .card{position:static;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px;width:100%;min-width:0;padding:6px 0;rotate:none;transform:none;animation:none;border-bottom:1px solid var(--paper-edge);background:none;color:var(--ink);box-shadow:none}.guided-builder #palette .card-count{font:700 14px Figtree,system-ui,sans-serif}.guided-builder #palette .card-color{margin:0;font-weight:500;color:var(--ink-soft)}.guided-builder #palette .dots{flex:1 0 100%;flex-wrap:wrap;margin:2px -6px 0}.guided-builder #palette .dot::before{width:18px;height:18px;border-width:1px;background:var(--bloom)}.guided-builder .string{display:none}.builder-fine{border-top:1px solid var(--paper-edge);padding-top:4px}.guided-builder .sheet{padding-top:48px}.guided-builder .stage .drag{font-size:13px}.guided-builder .empty .hint{max-width:240px;margin-inline:auto}.builder-step:not([hidden]){animation:builder-enter .16s ease-out}@keyframes builder-enter{from{opacity:.7;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:780px){.guided-builder .stage{height:clamp(210px,34svh,330px)}.guided-builder .sheet{padding-top:10px}.guided-builder .stage .drag{display:none}.guided-builder .sheet h2{font-size:23px}}
 @media(prefers-reduced-motion:reduce){.builder-step:not([hidden]){animation:none}}
 
@@ -382,10 +381,11 @@ body.rounded .demo { display: none; }
 .drag { transition: opacity .8s ease; }
 .drag.faded { opacity: 0; pointer-events: none; }
 /* Every folding section shows an arrow that turns when it opens. */
-.builder-presets>summary,.builder-fine>summary,.kit-details>summary { list-style:none; justify-content:space-between; }
-.builder-presets>summary::-webkit-details-marker,.builder-fine>summary::-webkit-details-marker,.kit-details>summary::-webkit-details-marker { display:none; }
-.builder-presets>summary::after,.builder-fine>summary::after,.kit-details>summary::after { content:''; flex:none; width:8px; height:8px; margin:0 6px 4px auto; border:solid var(--ink-soft); border-width:0 2px 2px 0; rotate:45deg; transition:rotate .2s var(--ease), margin .2s var(--ease); }
-.builder-presets[open]>summary::after,.builder-fine[open]>summary::after,.kit-details[open]>summary::after { rotate:225deg; margin-bottom:-4px; }
+.builder-fine>summary { cursor:pointer; min-height:44px; display:flex; align-items:center; font-size:14px; font-weight:700; }
+.builder-fine>summary,.kit-details>summary { list-style:none; justify-content:space-between; }
+.builder-fine>summary::-webkit-details-marker,.kit-details>summary::-webkit-details-marker { display:none; }
+.builder-fine>summary::after,.kit-details>summary::after { content:''; flex:none; width:8px; height:8px; margin:0 6px 4px auto; border:solid var(--ink-soft); border-width:0 2px 2px 0; rotate:45deg; transition:rotate .2s var(--ease), margin .2s var(--ease); }
+.builder-fine[open]>summary::after,.kit-details[open]>summary::after { rotate:225deg; margin-bottom:-4px; }
 /* Numbered steps. */
 .builder-progress button { display:flex; align-items:center; justify-content:center; gap:7px; }
 .step-n { display:grid; place-items:center; flex:none; width:20px; height:20px; border-radius:50%; border:1.5px solid currentColor; font-size:12px; line-height:1; }
@@ -561,6 +561,13 @@ button:not(:disabled):not(.stall-pick):active { scale: .96; }
 .flower-count input { width:100%; min-width:0; height:32px; padding:0; border:0; border-radius:4px; background:none; color:var(--ink); font:800 16px Figtree,system-ui,sans-serif; text-align:center; appearance:textfield; }
 .flower-count input::-webkit-inner-spin-button { appearance:none; }
 .flower-choice:not(.chosen) .flower-count input { color:var(--ink-soft); font-weight:500; }
+.sprig-choice { grid-column:1 / -1; }
+.sprig-choice.chosen .stall-pick:disabled { opacity:1; }   /* full, not missing */
+.sprig-choice .flower-count { width:118px; justify-self:end; align-self:center; }
+.sprig-choice .stall-label { padding-top:15px; }
+.sprig-choice small { display:block; margin-top:2px; font-size:13px; font-weight:400; color:var(--ink-soft); }
+.flower-count output { font:800 16px Figtree,system-ui,sans-serif; text-align:center; }
+.flower-choice:not(.chosen) .flower-count output { color:var(--ink-soft); font-weight:500; }
 .picked-flower { position:fixed; z-index:40; pointer-events:none; }
 @media(max-width:350px) { .flower-choices { grid-template-columns:1fr; } }
 @media(prefers-reduced-motion:reduce) { .stall-bunch { transition:none; } .stall-pick:not(:disabled) .stall-bunch { transform:none !important; } }

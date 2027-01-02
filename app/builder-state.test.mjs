@@ -24,7 +24,7 @@ assert.equal(needsLooseKit({rows:kit.rows}),true,'old kits without a mode must b
 for(const piece of ['insert','bucket','foot'])assert.equal(needsLooseKit({mode:'loose',rows:[{geometry:{piece}}]}),true);
 assert.equal(needsLooseKit({mode:'loose',rows:kit.rows}),false);
 assert.equal(needsLooseKit({mode:'loose',rows:bare.rows}),false);
-for(const filler of ['none','more'])assert.equal(decodeBuilder(encodeBuilder({...legacy,filler})).filler,filler);
+for(const filler of ['none','more',0,5])assert.equal(decodeBuilder(encodeBuilder({...legacy,filler})).filler,filler);
 assert.equal(migrated.filler,'some','older files keep their baby\'s breath');assert.equal(normalizeBuilder({flowers:[],filler:'more'}).filler,'more');
 assert.equal(sizeWords({tall_mm:412,wide_mm:298}),'about 41 cm (16 in) tall and 30 cm (12 in) across');assert.equal(sizeWords(null),'');
 // Vase finish: only known glazes and a boolean ribbed survive; unset keeps the designed vase.

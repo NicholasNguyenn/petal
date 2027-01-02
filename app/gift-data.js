@@ -4,9 +4,11 @@ import { normalizeWrap } from './wraps.js';
 const MAX_BYTES = 64000;
 const text = (value, limit) => typeof value === 'string' ? value.slice(0, limit) : '';
 
-// How much baby's breath a bouquet carries. 'some' is what settling fits by itself, and what older bouquets and links mean.
+// How much baby's breath a bouquet carries: a number of sprigs, or 'some', what settling fits by itself. Older bouquets and links
+// also say 'none' and 'more' (as many as fit).
 export const FILLERS = ['none', 'some', 'more'];
-export const normalizeFiller = value => FILLERS.includes(value) ? value : 'some';
+export const MOST_SPRIGS = 12;
+export const normalizeFiller = value => FILLERS.includes(value) || Number.isInteger(value) && value >= 0 && value <= MOST_SPRIGS ? value : 'some';
 export function normalizeGift(data) {
   if (!data || data.v !== 1 || !Array.isArray(data.flowers) || !data.flowers.length || data.flowers.length > LIMITS.flowers) throw new Error('This card’s bouquet is incomplete.');
   const ids = new Set();

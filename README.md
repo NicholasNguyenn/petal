@@ -23,6 +23,7 @@ Three.js and the built gift runtime are included, so normal use needs no Node in
 ## Make and keep a bouquet
 
 - Pick an occasion for a small, a medium and a large bouquet, and tap one to start from it. Dahlias, peonies and ranunculus can have a second color inside.
+- Pick baby's breath like a flower. Its sprigs go into the gaps between the others, so there is room for a few.
 - Tap a word in the sentence, such as “A **medium** bouquet of **roses and tulips** in **red & berry**”, to change the size, flowers or colors. The sentence always describes the bouquet on show. Select a bloom or its card dot to edit just that flower. Petal has roses, daisies, tulips, dahlias, ranunculus, anemones, cosmos and lavender: up to 40 flowers, with 40–110 mm blooms.
 - Follow Flowers → Colors → Arrangement, with one active section and a live preview. Click bunches rendered from the actual 3D flowers to pick one stem at a time. The whole stem lifts from the bucket and flies into its solved bouquet position. Counters and number fields support precise quantities. Choose a palette, or tap a row to recolor one kind or color, then choose In a vase or Loose bouquet. Any step can be reopened from the steps at the top.
 - Menu contains New bouquet, My bouquets (a named shelf kept in this browser), saving or opening a bouquet file, view angles and help. A flower's tag changes just that flower or every flower of its kind, swaps the kind, or duplicates it. Undo and redo cover the whole design and survive a reload and a trip to the share page.

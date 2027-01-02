@@ -19,5 +19,5 @@ export function roundedArrangement(flowers, {onProgress=()=>{}} = {}) {
   onProgress(.85,'fill');
   const fillers=spec.fillers.map((s,i)=>poseStem({...s,item:{kind:s.kind},index:flowers.length+i,vase:spec.vase}));
   onProgress(1,'finish');
-  return {at,fillers,vase:spec.vase,dome:spec.dome,layout:'rounded',collisions:[],residual:0,iterations:0};
+  return {at,fillers,vase:spec.vase,dome:spec.dome,...(spec.more&&{more:spec.more,searched:true}),layout:'rounded',collisions:[],residual:0,iterations:0};
 }

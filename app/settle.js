@@ -514,15 +514,24 @@ export function ballast(flowers, placed, tilt = 15) {
   return grams;
 }
 
-// A settled layout with the chosen amount of baby's breath: 'some' is the layout itself, 'none' leaves its sprigs out
-// (foliage stays) and 'more' adds the ones moreSprigs() found for it. Kept per layout, so the same choice is the same object.
-const amounts = new WeakMap();
+// A settled layout with the chosen amount of baby's breath (gift-data.js normalizeFiller): 'some' is the layout itself, fewer
+// leaves sprigs out (foliage stays) and more adds the ones moreSprigs() found for it. Kept per layout, so the same choice is the same object.
+const amounts = new WeakMap(), own = (layout) => layout.fillers.filter((p) => p.kind === 'sprig').length;
+const wanted = (layout, filler) => ({ none: 0, some: own(layout), more: Infinity })[filler] ?? filler;
 export function withSprigs(layout, filler) {
-  if (filler !== 'none' && !(filler === 'more' && layout.more?.length)) return layout;
+  const have = own(layout), n = Math.min(wanted(layout, filler), have + (layout.more?.length || 0));
+  if (n === have) return layout;
   const kept = amounts.get(layout) || amounts.set(layout, {}).get(layout);
-  return kept[filler] ||= filler === 'more' ? { ...layout, fillers: [...layout.fillers, ...layout.more], extra: layout.more.length }
-    : { ...layout, fillers: layout.fillers.filter((p) => p.kind !== 'sprig'), collisions: layout.collisions.filter((c) => !/^baby's breath/.test(c.a) && !/^baby's breath/.test(c.b)) };
+  let left = n;
+  return kept[n] ||= n > have ? { ...layout, fillers: [...layout.fillers, ...layout.more.slice(0, n - have)], extra: n - have }
+    : { ...layout, fillers: layout.fillers.filter((p) => p.kind !== 'sprig' || left-- > 0), collisions: n ? layout.collisions : layout.collisions.filter((c) => !/^baby's breath/.test(c.a) && !/^baby's breath/.test(c.b)) };
 }
+// Is the choice more than this layout has found room for, with places still to look for (`searched`: there are none)?
+export const needsSprigs = (layout, filler) => !layout.searched && layout.at.size > 0 && wanted(layout, filler) > own(layout) + (layout.more?.length || 0);
+// The extra sprigs a bouquet had before an edit, where they still fit: quick, and it keeps them still.
+export const keepSprigs = (flowers, layout, before = []) => { layout.more = moreSprigs(flowers, layout, { keep: before, most: 0 }); };
+// Looks for all the room there is, after those it has. This takes seconds in a full bouquet.
+export function findSprigs(flowers, layout) { layout.more = moreSprigs(flowers, layout, { keep: layout.more }); layout.searched = true; return layout; }
 // How big the finished bouquet is: from the table (or, tied without a vase, the lowest stem end) to the highest petal,
 // and the widest spread across the blooms, baby's breath included, seen from above.
 export function bouquetSize(flowers, placed) {
@@ -636,15 +645,18 @@ function roomAround(placed) {
     return i < 0 || j < 0 || k < 0 || i >= n[0] || j >= n[1] || k >= n[2] ? FAR : grid[(k * n[1] + j) * n[0] + i];
   };
 }
-// The "More" amount of baby's breath: extra sprigs for a settled layout, whose flowers, sprays and sprigs all stay
+// Extra baby's breath for a settled layout, whose flowers, sprays and sprigs all stay
 // exactly where they are. Straight paths from the vase floor through the mouth are tried at many lengths and turns;
 // the sprays whose puffs show best from around the bouquet, spread apart, are nudged clear, and only ones that touch
 // nothing at all are kept. Returns fewer, or none, when there is no room.
-export function moreSprigs(flowers, layout, most = Math.max(2, Math.min(8, Math.round(flowers.length / 3)))) {
-  if (!flowers.length) return [];
+export function moreSprigs(flowers, layout, { most = Math.max(4, Math.min(8, Math.round(flowers.length / 3))), keep = [] } = {}) {
+  if (!flowers.length || !most && !keep.length) return [];
   const vase = layout.vase, rimZ = vase.profile.at(-1)[1], LT = Math.min(rimZ - height, 30), base = { item: { kind: 'sprig' }, vase, index: 0, thin: true, angle: 0, r: 2.3 };
   const heads = flowers.map((f) => layout.at.get(f.id)), sprigs = layout.fillers.filter((p) => p.kind === 'sprig');
   const placed = [...flowers.map((f, i) => [f, heads[i]]), ...layout.fillers.map((p) => [p, p])].map(([f, p]) => ({ p, B: bounds(bodyOf(f, p), vase) }));
+  const out = [], ready = () => out.map(({ p }, i) => ({ ...p, peg: flowers.length + layout.fillers.length + i }));
+  for (const p of keep) { const fit = nudge({ ...base, ...resume(p), clock: [p.out.x, p.out.y, p.out.z] }, [...placed, ...out]); if (fit && fit.p.z > rimZ) out.push(fit); }
+  if (out.length >= most) return ready();
   const room = roomAround(placed), SLACK = 1.2, free = (z, r, step) => {
     const out = [];
     for (let x = -r; x <= r; x += step) for (let y = -r; y <= r; y += step) if (Math.hypot(x, y) <= r && room(x, y, z) > 2.3 - SLACK) out.push([x, y]);
@@ -670,7 +682,7 @@ export function moreSprigs(flowers, layout, most = Math.max(2, Math.min(8, Math.
       }
     }
   }
-  const out = [], failed = [];
+  const failed = [];
   while (out.length < most && failed.length < 200) {
     const taken = [...sprigs, ...out.map((o) => o.p)].map((p) => [p.x + p.dir.x * 18, p.y + p.dir.y * 18, p.z + p.dir.z * 18]);
     let best = null, most = 0.08;
@@ -683,7 +695,7 @@ export function moreSprigs(flowers, layout, most = Math.max(2, Math.min(8, Math.
     const fit = nudge(best.s, [...placed, ...out]);
     if (fit && fit.p.z > rimZ) out.push(fit); else failed.push(best.c);
   }
-  return out.map(({ p }, i) => ({ ...p, peg: flowers.length + layout.fillers.length + i }));
+  return ready();
 }
 // A stem moved off whatever it touches while everything else stays put, or null if it can't be cleared completely.
 function nudge(start, placed) {
