@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { start, readRequest, pinkRoses, VASE, HOLDER, SLIM, bodyOf, headShapes, design, stemShapes, leafPoint, connectorOffset, connectorPoint, LAYER, vaseFor, slimPieces } from './model.js';
+import { start, addFlowers, pinkRoses, VASE, HOLDER, SLIM, bodyOf, headShapes, design, stemShapes, leafPoint, connectorOffset, connectorPoint, LAYER, vaseFor, slimPieces } from './model.js';
 import { segDist, overlap } from './geometry.js';
 import { domeMetrics, crownCoverage } from './silhouette.js';
 import { settle, rememberLoose, looseKit, innerRadius, vaseContact, crown, domeNormal, WARM_STEPS, ballast, moreSprigs, withSprigs, bouquetSize } from './settle.js';
@@ -142,7 +142,7 @@ assert.equal(bouquetSize([], { at: new Map(), fillers: [] }), null);
     assert.ok(p.bend === 0 || (p.bend >= 45 && p.bend <= 70 && p.bend % 5 === 0), 'printable connector turn');
     assert.ok((vaseContact(bodyOf(f, p), warm.vase)?.depth || 0) < 1, 'whole flower clears vase');
   }
-  const more = readRequest('add one tulip', flowers).flowers, added = settle(more, { previous: shown });
+  const more = addFlowers(flowers, 'tulip', 1), added = settle(more, { previous: shown });
   assert.equal(added.at.size, more.length);
   assert.ok(added.residual < 0.1, `warm add residual ${added.residual}`);
   const roses = pinkRoses(12);

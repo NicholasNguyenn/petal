@@ -2,7 +2,7 @@
 
 An account-free bouquet studio: choose flowers, colors and an arrangement in 3D, then give an animated digital card or prepare a modular 3D-print kit. It is for people making a personal gift, without needing to know CAD.
 
-The core workflow is built: five flower types, selected-flower edits and undo, rose presets, loose stems, assembly animation, saved designs, digital cards, and measured printer-aware STL export. Requests use deterministic built-in rules, **not an AI service**. There is no paid API, login, email service or order fulfillment.
+The core workflow is built: eight flower types, selected-flower edits and undo, rose presets, loose stems, assembly animation, saved designs, digital cards, and measured printer-aware STL export. Step 1 is a sentence whose words you tap to change size, flowers and colors; **no AI service** is involved. There is no paid API, login, email service or order fulfillment.
 
 ## Run locally
 
@@ -59,13 +59,13 @@ python -B test_bouquet.py
 
 Run the build after changing recipient/flower code, so downloaded cards contain the latest version. It copies the existing Three.js 0.160.0 modules/license and builds the portable renderer with esbuild 0.25.12. The server serves source modules directly during development; no frontend framework or bundler server is needed. The geometry suite invokes OpenSCAD and takes longer than the data/HTTP tests.
 
-Main files: `app/main.js` editor, `model.js` geometry and request rules, `settle.js`/`dome.js` arrangements, `export.js` delivery/printing, `receive.js` and `gift-scene.js` receiving experience, `gift-wrap.js` paper, `serve.py` checked STL API, and `scad/parts.scad` printed parts. `bouquet.py` also contains the older CLI and shared mesh checks.
+Main files: `app/main.js` editor, `model.js` flower shapes and geometry, `settle.js`/`dome.js` arrangements, `export.js` delivery/printing, `receive.js` and `gift-scene.js` receiving experience, `gift-wrap.js` paper, `serve.py` checked STL API, and `scad/parts.scad` printed parts. `bouquet.py` also contains the older CLI and shared mesh checks.
 
 ## Product status and next work
 
 This pass prioritizes complete local editing → saved design → digital gift or checked print export, mobile/accessibility basics, and recoverable errors. [DECISIONS.md](DECISIONS.md) records non-obvious tradeoffs. PLAN.md and the older handoffs preserve the original course proposal; their AI/hosting ambitions are historical, not a dependency of this version.
 
-Remaining external work, in priority order: calibrate and photograph a small physical print; test file attachments on more phone browsers and messaging apps; optionally deploy the static gift/editor pages for public links. A model-backed request reader is optional future work behind the existing bounded request interface. No fake sending, ordering, authentication or AI success state is implemented.
+Remaining external work, in priority order: calibrate and photograph a small physical print; test file attachments on more phone browsers and messaging apps; optionally deploy the static gift/editor pages for public links. No fake sending, ordering, authentication or AI success state is implemented.
 
 A generated gift file was opened straight from disk in desktop Chrome and unwrapped without errors. Phone browsers and messaging apps still need a manual check.
 
@@ -73,8 +73,8 @@ A generated gift file was opened straight from disk in desktop Chrome and unwrap
 
 The approved scope is summarized in [PLAN.md](PLAN.md). What changed, and why:
 
-- **No LLM generates flowers.** The proposal had a model write OpenSCAD for each requested flower. Petal instead uses a library of five designed flowers, each in three stages (open, half-open, bud) with bounded sizes and petal widths, and reads requests with built-in rules. Looks were the top priority and could only be judged by printing: print test 1 passed every mesh and slicer check and still looked bad ([print_tests/round1](print_tests/round1/README.md)). Printability then had to be solved for each species ([flower verification](docs/flower-redesign-2026-11-30.md)). The October model test produced no design at all (HTTP 429, [agent log](docs/agent-log.md)). Because no model runs, the planned replay fixture isn't needed. A model-backed request reader could later sit behind the same request interface.
-- **Five flower types instead of two:** rose, daisy, tulip, dahlia and lavender.
+- **No LLM generates flowers.** The proposal had a model write OpenSCAD for each requested flower. Petal instead uses a library of eight designed flowers, each in three stages (open, half-open, bud) with bounded sizes and petal widths. Looks were the top priority and could only be judged by printing: print test 1 passed every mesh and slicer check and still looked bad ([print_tests/round1](print_tests/round1/README.md)). Printability then had to be solved for each species ([flower verification](docs/flower-redesign-2026-11-30.md)). The October model test produced no design at all (HTTP 429, [agent log](docs/agent-log.md)). Because no model runs, the planned replay fixture isn't needed.
+- **Eight flower types instead of two:** rose, daisy, tulip, dahlia, lavender, ranunculus, anemone and cosmos.
 - **A digital card was added** alongside the print kit, so a bouquet can be given without a printer.
 - **No printed, assembled bouquet yet.** The proposal's demo included one. Individual test pieces were printed ([photos](print_tests/round1/photos/)), but joint fit, stem strength and vase stability for a full bouquet remain untested.
 

@@ -1,5 +1,5 @@
 import {stallFlower} from './flower-stall.js';
-import {COLORS,SPECIES,LIMITS,GLAZES,readRequest,pinkRoses} from './model.js';
+import {COLORS,SPECIES,LIMITS,GLAZES,addFlowers,pinkRoses} from './model.js';
 import {canRound,canStandTall} from './dome.js';
 import {VASE_SHAPES,designedShape,shapeVase} from './vase-shapes.js';
 import {styledVase,sizeWords} from './builder-state.js';
@@ -22,8 +22,7 @@ export function setFlowerCount(flowers,species,count){
   if(flowers.length-current+count>LIMITS.flowers)throw new Error('This bouquet can hold up to 40 flowers.');
   if(current===count)return flowers;
   if(count<current){let kept=0;return flowers.filter(f=>f.species!==species||kept++<count);}
-  const result=readRequest(`add ${count-current} ${species}`,flowers);
-  if(!result.ok)throw new Error(result.message);return result.flowers;
+  return addFlowers(flowers,species,count-current);
 }
 // `scope` is 'all', a species, or a Set of flower ids.
 export function colorBouquet(flowers,color,scope='all'){

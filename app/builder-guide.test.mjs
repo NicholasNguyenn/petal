@@ -24,7 +24,7 @@ assert.equal(supportsCrown(more),false);assert.throws(()=>crownFlowers(start('th
 {
   const say=f=>{const s=sentenceOf(f);return `A ${s.size} bouquet of ${s.kinds} in ${s.colors}`;},tally=f=>Object.keys(SPECIES).map(s=>f.filter(x=>x.species===s).length).filter(Boolean).sort((x,y)=>y-x);
   for(const [word,n]of SIZES){assert.equal(sizeOf(n),word);assert.equal(mixBouquet(start('two roses and one tulip'),['rose','tulip'],n).length,n);}
-  const roses=applyPalette(start('a dozen red roses'),'berry');assert.equal(say(roses),'A medium bouquet of roses in red & berry');
+  const roses=applyPalette(start('12 red roses'),'berry');assert.equal(say(roses),'A medium bouquet of roses in red & berry');
   const two=mixBouquet(roses,['rose','tulip'],12);assert.equal(say(two),'A medium bouquet of roses and tulips in red & berry');assert.deepEqual(tally(two),[6,6]);
   assert.deepEqual(two.filter(f=>f.species==='rose').map(f=>f.id),roses.slice(0,6).map(f=>f.id),'the roses that stay are the same roses');
   const uneven=start('eight roses, three tulips and one daisy'),large=mixBouquet(uneven,['rose','tulip','daisy'],18);assert.deepEqual(tally(large),[12,5,1],'proportions hold');

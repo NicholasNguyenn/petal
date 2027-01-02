@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { planPlates, palette, estimate, rough, EDGE, GAP } from './print-planner.js';
-import { naturalRoses, readRequest } from './model.js';
+import { naturalRoses, addFlowers } from './model.js';
 const row = (file, color, qty, size, extra = {}) => ({ file, name: file, color, qty, size_mm: size, piece: 'head', ...extra });
 const weighed = [row('petals', 'pink', 3, [9, 9, 9], { grams: 20 }), row('stem', 'green', 10, [8, 8, 90], { grams: 3 }), row('coupon', 'any', 1, [9, 9, 9], { grams: 10 })];
 assert.deepEqual(estimate(weighed, 25), { grams: 100, colors: { pink: 60, green: 40 }, low: 5, high: 12.5, perKg: 25, cost: 2.5 }, 'the fit test counts toward a color the kit uses');
@@ -49,9 +49,9 @@ for (const automatic of [false, true]) {
   assert.equal(identities.size, 120, 'every copy is accounted for exactly once');
 }
 const restored = naturalRoses(); restored[0].id = 100000;
-const after = readRequest('add a tulip', restored);
-assert.ok(after.ok); assert.equal(new Set(after.flowers.map(f => f.id)).size, after.flowers.length);
-assert.ok(after.flowers.find(f => f.species === 'tulip').id > 100000, 'returning from export keeps new IDs unique');
+const after = addFlowers(restored, 'tulip', 1);
+assert.equal(new Set(after.map(f => f.id)).size, after.length);
+assert.ok(after.find(f => f.species === 'tulip').id > 100000, 'returning from export keeps new IDs unique');
 console.log('Print planner: dimensions, height, color slots, separate settings, non-overlap, spacing, determinism and resumed IDs pass.');
 
 const largeAuto = planPlates([row('large', 'white', 1, [230, 230, 4])], { width: 256, depth: 256, height: 256, automatic: true, slots: 4 });

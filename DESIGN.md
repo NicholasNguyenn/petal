@@ -293,9 +293,8 @@ One card per flower type, in marigold, pink or cream rotating in order. Each has
 ### The String (signature)
 Selecting a flower draws a curve from its card to the bloom in 3D: a 2.5px marigold line over a 5.5px ink outline at 75%, ending in a marigold tie with an ink ring.
 
-### Request Bar / Input
-- **Style:** A cream bar (12px radius) with a borderless input at 17px Figtree 500 and a soft-ink placeholder. It holds the selected-flower tag and the send button.
-- **Focus:** A 3px marigold ring around the whole bar, added to its shadow. The input itself shows no outline.
+### The Sentence
+Step 1 is one plain sentence ("A medium bouquet of roses and tulips in red & berry"). Each word you can change is a button; tapping it opens its choices below, and a choice changes the bouquet at once. There is no text box: never add one that only matches fixed words.
 
 ### Reply
 A cream bubble (6px) centred above the chips, in Figtree 600. It is pink when Petal refuses a request and marigold while busy. It rises 8px into place.

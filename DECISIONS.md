@@ -2,7 +2,7 @@
 
 ## 2026-11-29 — Local, account-free core
 
-Petal is a bouquet editor with a deterministic request reader, a digital gift experience, and a checked 3D-print kit planner. Keep vanilla JavaScript/Three.js and Python/OpenSCAD. No paid AI, email, account or payment service is needed. Alternative: connect a hosted model and delivery backend. Reason: the complete local workflow should work without credentials, billing or external accounts. The older course proposal remains historical context.
+Petal is a bouquet editor with a sentence you tap to change, a digital gift experience, and a checked 3D-print kit planner. Keep vanilla JavaScript/Three.js and Python/OpenSCAD. No paid AI, email, account or payment service is needed. Alternative: connect a hosted model and delivery backend. Reason: the complete local workflow should work without credentials, billing or external accounts. The older course proposal remains historical context.
 
 ## 2026-11-29 — Preserve a reviewable baseline
 
@@ -619,4 +619,4 @@ Known and not changed: a loose bouquet's preview lets flower heads overlap by up
 - **What stays when a word changes.** A new size keeps the proportions and a new kind takes an average share. Flowers that stay keep their own edits, and added ones follow the colors already there.
 - **Vase.** Becoming 12, 18 or 30 roses stands them as a crown in the tall vase. Leaving such a crown goes to the short vase, where small and mixed bunches look fuller.
 - **"Say the change" on the flower card is gone too.** It was the same box, and the card's buttons cover color, size, kind, petals, bloom, duplicate and remove.
-- **The phrase reader stays in `model.js`.** The counters, ready-mades and tests still use it. Its parts for editing by phrase (recolor, resize, remove) now have no screen, and can go if the sentence stays.
+- **The phrase reader is gone from `model.js`** (about 240 lines). Counters call `addFlowers`, and `start` reads only the plain recipes the ready-mades are written in. Every built-in bouquet came out identical before and after.
