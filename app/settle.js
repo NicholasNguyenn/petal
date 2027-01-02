@@ -1,6 +1,6 @@
 // Deterministic position-based prototype. Rigid stems slide on the floor and pivot until the vase
 // and other stems support them. This predicts contact, not friction or the strength of real prints.
-import { LAYERED, seedPegs, bodyOf, sprigFlorets, design, pieceGeometry, SPECIES, HOLDER, VASE, vaseFor, domeRadius, headWide, SLIM, slimPieces, connectorOffset, sprigTop, SPRIG_STEPS, LAYER, stemShapes, headShapes, FORMS, stemFrame, kinkLength, stemPlan } from './model.js';
+import { LAYERED, seedPegs, bodyOf, sprigFlorets, design, pieceGeometry, SPECIES, HOLDER, VASE, vaseFor, domeRadius, headWide, SLIM, slimPieces, connectorOffset, sprigTop, SPRIG_STEPS, SPRIG, SPRIG_JOIN, sprigPieces, LAYER, stemShapes, headShapes, FORMS, stemFrame, kinkLength, stemPlan } from './model.js';
 import { add, sub, mul, closestPoints, segDist, segParams } from './geometry.js';
 
 const rad = (a) => a * Math.PI / 180;
@@ -542,6 +542,33 @@ export function withSprigs(layout, filler) {
   return kept[n] ||= n > have ? { ...layout, fillers: [...layout.fillers, ...layout.more.slice(0, n - have)], extra: n - have }
     : { ...layout, fillers: layout.fillers.filter((p) => p.kind !== 'sprig' || left-- > 0), collisions: n ? layout.collisions : layout.collisions.filter((c) => !/^baby's breath/.test(c.a) && !/^baby's breath/.test(c.b)) };
 }
+// Where each long baby's breath stem is joined (model.js SPRIG_JOIN): the place nearest its middle where the sleeve touches
+// nothing, inside the vase if there is one. The same layout gives the same object.
+const joints = new WeakMap();
+export function jointed(flowers, placed) {
+  if (!placed.fillers.some((p) => p.kind === 'sprig' && p.len > SPRIG_JOIN.piece)) return placed;
+  if (joints.has(placed)) return joints.get(placed);
+  const vase = placed.vase && !placed.handTied ? placed.vase : null, rim = vase?.profile.at(-1)[1] ?? 0, r = SPRIG.collar / 2, half = SPRIG_JOIN.long / 2;
+  const bodies = [...flowers.map((f) => bodyOf(f, placed.at.get(f.id))), ...placed.fillers.map((p) => bodyOf(p, p))], collisions = [...placed.collisions];
+  const fillers = placed.fillers.map((p, k) => {
+    if (p.kind !== 'sprig' || p.len <= SPRIG_JOIN.piece) return p;
+    const up = (s) => [p.socket.x + p.dir.x * s, p.socket.y + p.dir.y * s, p.socket.z + p.dir.z * s], end = up(p.len), { piece, shortest, off } = SPRIG_JOIN;
+    const near = bodies.flatMap((b, i) => (i === flowers.length + k ? [] : b.shapes.filter((c) => segDist(up(0), end, c.a, c.b) < c.r + r + 2)));
+    let best = null;
+    for (let joint = Math.max(shortest, p.len - off * 2 - piece) + off; joint <= Math.min(piece, p.len - off * 2 - shortest) + off; joint++) {
+      const a = up(joint - half), b = up(joint + half);
+      const room = Math.min(2, ...near.map((c) => segDist(a, b, c.a, c.b) - c.r - r), ...(vase ? [a, b].filter((q) => q[2] < rim).map((q) => innerRadius(q[2], vase) - Math.hypot(q[0], q[1]) - r) : []));
+      const score = Math.min(room, 1) * 1000 + (b[2] < rim ? 500 : 0) - Math.abs(joint - p.len / 2);
+      if (!best || score > best.score) best = { joint, room, score };
+    }
+    const next = { ...p, joint: best.joint };
+    if (best.room < -0.05) collisions.push({ a: "baby's breath sleeve", b: 'another stem', depth: -best.room });
+    bodies[flowers.length + k] = bodyOf(next, next);
+    return next;
+  });
+  const result = { ...placed, fillers, collisions };
+  joints.set(placed, result); return result;
+}
 // Is the choice more than this layout has found room for, with places still to look for (`searched`: there are none)?
 export const needsSprigs = (layout, filler) => !layout.searched && layout.at.size > 0 && wanted(layout, filler) > own(layout) + (layout.more?.length || 0);
 // The extra sprigs a bouquet had before an edit, where they still fit: quick, and it keeps them still.
@@ -586,9 +613,12 @@ export function looseKit(flowers, placed = looseArrangement(flowers)) {
     const name = item.species || (item.kind === 'sprig' ? "Baby's breath" : 'Foliage');
     const steps = [];
     if (p.thin) {
-      addRow({ part: item.species || item.kind, name: `${name}, straight and flat`, detail: `${p.len} mm`, color: item.color || 'green',
-        geometry: { piece: 'thin_sprig', length: p.len, bend: 0, loose: true } });
-      steps.push(`${p.len} mm flat ${name}, without a foot`);
+      sprigPieces(p).forEach((len, k) => {
+        if (k) { addRow({ part: 'sprig_sleeve', name: "Baby's breath sleeves", detail: 'joins two stem pieces', color: 'green', geometry: { piece: 'sprig_sleeve' } }); steps.push('sleeve onto the stem'); }
+        addRow({ part: item.species || item.kind, name: `${name}, straight and flat`, detail: `${len} mm`, color: item.color || 'green',
+          geometry: { piece: 'thin_sprig', length: len, bend: 0, loose: true } });
+        steps.push(`${len} mm flat ${name}, without a foot`);
+      });
       if (item.kind === 'sprig') { sprigTop((key, row, qty) => addRow(row, qty)); steps.push(...SPRIG_STEPS); }
     } else {
       stemPlan(p).forEach((piece, k) => {

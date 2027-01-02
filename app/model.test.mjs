@@ -2,12 +2,12 @@
 import { gardenMesh } from './garden-rose.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { addFlowers, kit, builds, start, layout, arrange, design, collisions, bodyOf, headShapes, stemShapes, leafPoint, petalPoint, petalGrid, stemPieces, FILLER, HOLDER, SPECIES, EXAMPLE, SPRIG, SPRIG_FORKS, SPRIG_TIPS, PUFF_BALLS } from './model.js';
+import { addFlowers, kit, builds, start, layout, arrange, design, collisions, bodyOf, headShapes, stemShapes, leafPoint, petalPoint, petalGrid, stemPieces, FILLER, HOLDER, SPECIES, EXAMPLE, SPRIG, SPRIG_JOIN, SPRIG_FORKS, SPRIG_TIPS, PUFF_BALLS } from './model.js';
 
 // The printed baby's breath (scad/parts.scad) uses the same numbers as the preview and collisions; its twigs print without
 // support, and its puffs keep apart once they are pressed on.
 const scadText = readFileSync(new URL('../scad/parts.scad', import.meta.url), 'utf8');
-for (const [name, value] of Object.entries({ SPRIG_TWIG: SPRIG.twig, SPRIG_COLLAR: SPRIG.collar, SPRIG_COLLAR_H: SPRIG.collarH, SPRIG_SOCKET: SPRIG.socket, SPRIG_HOLE: SPRIG.hole, SPRIG_SEAT: SPRIG.seat, SPRIG_FORKS, SPRIG_TIPS, PUFF_BALLS }))
+for (const [name, value] of Object.entries({ SPRIG_TWIG: SPRIG.twig, SPRIG_JOIN: SPRIG_JOIN.long, SPRIG_COLLAR: SPRIG.collar, SPRIG_COLLAR_H: SPRIG.collarH, SPRIG_SOCKET: SPRIG.socket, SPRIG_HOLE: SPRIG.hole, SPRIG_SEAT: SPRIG.seat, SPRIG_FORKS, SPRIG_TIPS, PUFF_BALLS }))
   assert.deepEqual(JSON.parse(scadText.match(new RegExp(String.raw`^${name} = (.*);`, 'm'))[1]), value, `${name} matches scad/parts.scad`);
 const puffsAt = SPRIG_TIPS.map(([x, y, z, n]) => {
   const d = [x, y, z].map((v, i) => v - (SPRIG_FORKS[n]?.[i] ?? 0)), long = Math.hypot(...d);

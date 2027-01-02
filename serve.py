@@ -45,7 +45,7 @@ PARTS_SCAD = ROOT / "scad" / "parts.scad"
 CACHE = ROOT / "out" / "parts"
 PROFILE = json.loads((ROOT / "profile.json").read_text(encoding="utf-8"))
 NO_SOCKETS = dict.fromkeys(b.CONNECTOR_FIELDS, 0)
-PIECES = {"head", "center", "stem", "slim_stem", "head_connector", "bend", "leaf", "foliage", "slim_foliage", "thin_lavender", "thin_sprig", "sprig_branch", "sprig_puff", "foot", "insert", "bucket", "vase", "coupon", "test_peg", "vase_neck"}
+PIECES = {"head", "center", "stem", "slim_stem", "head_connector", "bend", "leaf", "foliage", "slim_foliage", "thin_lavender", "thin_sprig", "sprig_branch", "sprig_puff", "sprig_sleeve", "foot", "insert", "bucket", "vase", "coupon", "test_peg", "vase_neck"}
 # Crush-rib heights the coupon tests (holes 1 to 5) and the sockets can be made with. 0.4 is the standard.
 JOINT_RIBS = (0.1, 0.2, 0.3, 0.4, 0.5)
 # The fit test for the keyed joint. A full kit holds it only when the order turns it on (calibration.fitTest);
@@ -292,7 +292,7 @@ def make_piece(geo, d, rib, source, stl):
     if errors:
         raise Rejected("; ".join(errors))
     # Balls and leaning twigs read as overhang face by face; layer by layer each reaches at most 0.6 mm past the last.
-    if d.get("mesh") in SCULPTED or geo.get("piece") in ("sprig_branch", "sprig_puff"):
+    if d.get("mesh") in SCULPTED or geo.get("piece") in ("sprig_branch", "sprig_puff", "sprig_sleeve"):
         warnings = [w for w in warnings if "overhang" not in w]
     st["mesh"] = "api/mesh/" + stl.name
     st["grams"] = round(float(part_grams(geo, tris, st["volume_mm3"])), 3)

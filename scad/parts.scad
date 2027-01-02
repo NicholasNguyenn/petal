@@ -374,6 +374,27 @@ module sprig_branch() {
     for (p = SPRIG_TIPS) twig(p[3] < 0 ? [0, 0, 0] : SPRIG_FORKS[p[3]], [p[0], p[1], p[2]], true);
   }
 }
+// A long stem prints as two pieces, so it fits a small bed. This sleeve joins them, both flat sides the same way: a socket
+// at each end, the lower one with a 45-degree roof. Three crush ribs hold each stem's flat side against the wall.
+SPRIG_JOIN = 24;
+SPRIG_JOIN_DEPTH = 10;
+module sprig_sleeve() {
+  w = FLAT_W + 0.4; t = FLAT_T + 0.4; d = SPRIG_JOIN_DEPTH;
+  module mouth() {
+    difference() {
+      translate([-w / 2, -t / 2, -0.01]) cube([w, t, d + 0.01]);
+      for (x = [-1, 1]) translate([x * w / 2 - RIB + 0.05, -t / 2 + 0.3, 0.9]) cube([2 * (RIB - 0.05), 0.6, d]);
+      translate([-0.3, t / 2 - RIB - 0.2, 0.9]) cube([0.6, 2, d]);
+    }
+    hull() { translate([-w / 2 - 0.4, -t / 2 - 0.4, -0.01]) cube([w + 0.8, t + 0.8, 0.01]); translate([-w / 2, -t / 2, 0.4]) cube([w, t, 0.01]); }
+  }
+  difference() {
+    cylinder(d = SPRIG_COLLAR, h = SPRIG_JOIN);
+    mouth();
+    translate([0, 0, d]) linear_extrude(height = w / 2, scale = 0) square([w, t], center = true);
+    translate([0, 0, SPRIG_JOIN]) mirror([0, 0, 1]) mouth();
+  }
+}
 // Printed on its flat underside. Three crush ribs, half the height of the stem joints' RIB, grip the twig.
 module sprig_puff() {
   difference() {
@@ -494,6 +515,7 @@ else if (part == "thin_sprig") rotate(45 + THIN_BEND / 2) thin_sprig(THIN_LEN, T
 else if (part == "foot") foot();
 else if (part == "sprig_branch") sprig_branch();
 else if (part == "sprig_puff") sprig_puff();
+else if (part == "sprig_sleeve") sprig_sleeve();
 else if (part == "foliage") foliage();
 else if (part == "slim_foliage") foliage(FOLIAGE_HUB, true);
 else if (part == "bucket") bucket();

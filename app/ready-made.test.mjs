@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { RECIPES, readyMade, storedLayout, threeIdeas, ideasLike, occasionIdeas } from './ready-made.js';
-import { LIMITS, bodyOf } from './model.js';
+import { LIMITS, SPRIG_JOIN, bodyOf, sprigPieces } from './model.js';
 import { overlap } from './geometry.js';
-import { vaseContact } from './settle.js';
+import { vaseContact, withSprigs, jointed, looseKit } from './settle.js';
+import { assemblySteps } from './assembly-steps.js';
 import { OCCASIONS } from './occasions.js';
 import { PALETTES, SIZES, sizeOf } from './builder-guide.js';
 
@@ -30,6 +31,15 @@ for (const { id } of RECIPES) {
   checkClear(id, pick.flowers, pick.layout);
   assert.equal(new Set(pick.flowers.map(f => f.id)).size, pick.flowers.length, `${id}: unique flower ids`);
   for (const f of pick.flowers) assert.ok(pick.layout.at.get(f.id), `${id}: flower ${f.id} has a pose`);
+  // Its baby's breath, all of it: a stem too long for a small bed prints as two pieces, and the sleeve that joins them touches nothing.
+  const full = withSprigs(pick.layout, 12), joined = jointed(pick.flowers, full), long = joined.fillers.filter((p) => p.joint);
+  assert.equal(long.length, full.fillers.filter((p) => p.kind === 'sprig' && p.len > SPRIG_JOIN.piece).length);
+  if (!long.length) { assert.equal(joined, full); continue; }
+  checkClear(`${id} joined`, pick.flowers, joined); assert.deepEqual(joined.collisions, full.collisions);
+  for (const p of long) { const [a, b] = sprigPieces(p); assert.ok(Math.min(a, b) >= 60 && Math.max(a, b) <= 225 && a + b + 8 === p.len, `${id}: ${a} + ${b} of ${p.len} mm`); }
+  const kit = looseKit(pick.flowers, joined), used = kit.rows.map(() => 0);
+  for (const s of assemblySteps({ flowers: pick.flowers, ...kit }).steps) for (const q of s.parts) used[q.row] += q.qty * s.times;
+  assert.deepEqual(used, kit.rows.map((r) => r.qty), `${id}: the guide uses every printed part once`);
 }
 // Every occasion shows a small, a medium and a large bouquet, ready to open, and six presses repeat nothing.
 for (const { id, messages } of OCCASIONS) {

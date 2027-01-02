@@ -6,7 +6,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { COLORS, SPECIES, HOLDER, VASE, vaseFor, SLIM, slimTaper, slimRadius, LAYER, FILLER, THIN, SPRIG, SPRIG_FORKS, SPRIG_TIPS, PUFF_BALLS, LAVENDER, lavenderFlorets, DAISY_CENTER, KINK, arrange, design, centerSize, petalPoint, petalCup, petalGrid, leafPoint, stemPieces, slimPieces, connectorPoint, connectorOffset, stemPlan, vaseFlutes, fluted, GLAZES } from './model.js';
+import { COLORS, SPECIES, HOLDER, VASE, vaseFor, SLIM, slimTaper, slimRadius, LAYER, FILLER, THIN, SPRIG, SPRIG_JOIN, SPRIG_FORKS, SPRIG_TIPS, PUFF_BALLS, LAVENDER, lavenderFlorets, DAISY_CENTER, KINK, arrange, design, centerSize, petalPoint, petalCup, petalGrid, leafPoint, stemPieces, slimPieces, connectorPoint, connectorOffset, stemPlan, vaseFlutes, fluted, GLAZES } from './model.js';
 
 import { landing, stemTiming, pieceTiming } from './assembly.js';
 import { swayState, swayPivot, cutGeometry, hitBall, hitRod, stepSway, turnFor, bumpCrowns } from './sway.js';
@@ -325,6 +325,7 @@ function buildStem(at, leaves, index) {
 // A thin flower as printed flat and stood up (scad/parts.scad thin_lavender / thin_sprig): a foot on the peg,
 // then one curving 4 mm stem in the plane of its peg's lean, with flat buds or blossom clusters.
 const footGeo = new THREE.CylinderGeometry(5, 5, THIN.foot, 20).rotateX(Math.PI / 2).translate(0, 0, THIN.foot / 2);
+const sleeveGeo = new THREE.CylinderGeometry(SPRIG.collar / 2, SPRIG.collar / 2, SPRIG_JOIN.long, 20).rotateX(Math.PI / 2);
 // Baby's breath's printed pieces (scad/parts.scad sprig_branch, sprig_puff), the stem's tip at the origin and z up it: the
 // green branch, one white puff, and where a puff sits on each twig.
 let spray = null;
@@ -362,7 +363,13 @@ function buildThin(p, kind, color, index) {
     m.userData.disposable = true;
     part.add(m);
   };
-  tube(Array.from({ length: 13 }, (_, k) => at((p.len * k) / 12)), 1.9);
+  const stem = (from, to) => tube(Array.from({ length: 13 }, (_, k) => at(from + ((to - from) * k) / 12)), 1.9);
+  if (p.joint) {   // two stem pieces and the sleeve between them
+    const next = () => g.add(part = printed(new THREE.Group())), sleeve = shadow(new THREE.Mesh(sleeveGeo, plastic(GREEN, 0.5)));
+    stem(0, p.joint - SPRIG_JOIN.off);
+    next(); sleeve.position.copy(at(p.joint)); part.add(sleeve);
+    next(); stem(p.joint + SPRIG_JOIN.off, p.len);
+  } else stem(0, p.len);
   const dot = (pos, sx, sy, sz, c) => {
     const m = shadow(new THREE.Mesh(sphere, plastic(c)));
     m.position.copy(pos);

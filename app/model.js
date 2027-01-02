@@ -432,6 +432,11 @@ function sprigAt(tip, up, side) {
   const forks = SPRIG_FORKS.map(place), tips = SPRIG_TIPS.map(place);
   return { root, forks, tips, puffs: tips.map((t, i) => { const d = sub(t, forks[SPRIG_TIPS[i][3]] || root); return add(t, mul(d, (SPRIG.mid - SPRIG.seat) / Math.hypot(...d))); }) };
 }
+// A stem longer than `piece` prints as two, so it fits a 180 mm bed corner to corner, joined by a sleeve `long` mm tall. Both end
+// `off` mm from its middle, which is `p.joint` mm up the stem (settle.js jointed finds a clear place). A print is 2 mm longer at
+// each end than its length says: its ends are rounded.
+export const SPRIG_JOIN = { piece: 225, shortest: 60, long: 24, off: 4 };
+export const sprigPieces = (p) => { if (p.len <= SPRIG_JOIN.piece) return [p.len]; const joint = p.joint ?? Math.round(p.len / 2); return [joint - SPRIG_JOIN.off, p.len - joint - SPRIG_JOIN.off]; };
 // A baby's breath's own pieces as kit rows (add(key, row, qty)) and build steps; shared by both modes.
 export const sprigTop = (add) => {
   add('sprig_branch', { part: 'sprig_branch', name: "Baby's breath branches", detail: `${SPRIG_TIPS.length} twigs`, color: 'green', geometry: { piece: 'sprig_branch' } }, 1);
@@ -757,6 +762,7 @@ export function stemShapes(p, leaves, kind, withLeaves = true) {
         shapes.push(capsule(sub(center,mul(axis,half)),add(center,mul(axis,half)),Math.hypot(bud.rx,LAVENDER.thick/2)));
       }
     } else {
+      if (p.joint) shapes.push(capsule(at(p.joint - SPRIG_JOIN.long / 2), at(p.joint + SPRIG_JOIN.long / 2), SPRIG.collar / 2));
       const up = along(p.len), { root, forks, tips, puffs } = sprigAt(at(p.len), up, inPlane(p.len));
       shapes.push(capsule(add(at(p.len), mul(up, 3 - SPRIG.socket)), root, SPRIG.collar / 2));
       for (const fork of forks) shapes.push(capsule(root, fork, SPRIG.twig / 2));

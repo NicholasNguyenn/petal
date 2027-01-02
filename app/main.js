@@ -1,6 +1,6 @@
 import { createBuilderGuide, supportsCrown, crownFlowers } from './builder-guide.js';
 import { start, pinkRoses, naturalRoses, EXAMPLE, COLORS, SPECIES, LIMITS, GLAZES, LAYERED, STAGES, STAGE_NAME, vaseFor } from './model.js';
-import { looseArrangement, looseKit, rememberLoose, needsSprigs, withSprigs, bouquetSize } from './settle.js';
+import { looseArrangement, looseKit, rememberLoose, needsSprigs, withSprigs, jointed, bouquetSize } from './settle.js';
 import { handTieArrangement } from './hand-tie.js';
 import { loadLayout, saveLayout } from './layout-cache.js';
 import { canRound, roundedArrangement, canStandTall, tallVase } from './dome.js';
@@ -47,7 +47,7 @@ let filler = exportDraft?.filler ?? (firstRoses ? ROSES_SPRIGS : 'some');   // b
 // The styled vase is reused while the arrangement and style are unchanged, so the 3D view doesn't rebuild it.
 const styledVases = new WeakMap();
 const arranged = f => {
-  const base = withSprigs(looseArrangement(f), filler), a = presentation==='bouquet' ? handTieArrangement(f,base) : base, style = JSON.stringify(vaseStyle);
+  const base = withSprigs(looseArrangement(f), filler), a = jointed(f, presentation==='bouquet' ? handTieArrangement(f,base) : base), style = JSON.stringify(vaseStyle);
   let kept = styledVases.get(a);
   if (kept?.style !== style) { kept = { style, vase: styledVase(a.vase || vaseFor(f), vaseStyle) }; styledVases.set(a, kept); }
   return { ...a, vase: kept.vase };
@@ -120,6 +120,7 @@ function silhouette(row) {
   else if (row.part === 'sepals') shape('M10 14L20 9L30 14L20 19Z', green);
   else if (row.part === 'leaf' || row.part === 'foliage') shape('M2 14C12 3 26 5 36 14C26 23 12 25 2 14Z', green);
   else if (row.part === 'vase') shape('M15 2H23V7C27 10 29 14 27 20L25 26H13L11 20C9 14 11 10 15 7Z', GLAZES[row.color]);
+  else if (row.part === 'sprig_sleeve') shape('M12 9H26V19H12Z', green);
   else if (row.part === 'sprig_puff') shape('M13 14a6 6 0 1 0 12 0a6 6 0 1 0-12 0Z', COLORS.white);
   else if (row.part === 'lavender' || row.part === 'sprig') shape('M4 14C8 8 12 8 16 10C20 7 26 7 29 10C32 9 35 11 36 14C35 17 32 19 29 18C26 21 20 21 16 18C12 20 8 20 4 14Z', COLORS[row.color] || COLORS.white);
   else shape('M2 12.5H36V15.5H2Z', green);

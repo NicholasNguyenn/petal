@@ -228,25 +228,30 @@ def test_slim_connector_fit():
 
 
 def test_sprig_fit():
-    """Baby's breath: both pieces print as one body on the bed, and a puff pressed onto a twig touches only its crush ribs."""
+    """Baby's breath: each piece prints as one body on the bed, and a puff on its twig, or a stem in its sleeve, touches only crush ribs."""
     import serve
-    for piece in ("sprig_branch", "sprig_puff"):
+    for piece in ("sprig_branch", "sprig_puff", "sprig_sleeve"):
         _, st, warnings = serve.build_piece({"piece": piece})
         assert st["closed"] and st["bodies"] == 1 and st["min"][2] == 0 and not warnings, (piece, st, warnings)
-    overlap = {}
-    with tempfile.TemporaryDirectory() as d:
-        for rib in (0.1, 0.4, 0.5):
-            scad = Path(d) / f"puff{rib}.scad"
-            scad.write_text(f"include <{(b.SCAD / 'parts.scad').as_posix()}>\n"
-                            "intersection() { sprig_puff(); twig([0, 0, -6], [0, 0, SPRIG_SEAT], true); }\n")
-            try:
-                b.run_openscad(scad, Path(d) / f"puff{rib}.stl", {"part": "none", "RIB": rib}, strict=False)
-                overlap[rib] = b.mesh_stats(b.load_stl(Path(d) / f"puff{rib}.stl"))["volume_mm3"]
-            except b.BuildError as e:
-                if "top level object is empty" not in str(e):
-                    raise
-                overlap[rib] = 0
-    assert overlap[0.1] == 0 and 0 < overlap[0.4] < overlap[0.5] < 1, overlap
+    def crush(model):  # the overlap in mm3 at three rib settings
+        volumes = []
+        with tempfile.TemporaryDirectory() as d:
+            scad, stl = Path(d) / "fit.scad", Path(d) / "fit.stl"
+            scad.write_text(f"include <{(b.SCAD / 'parts.scad').as_posix()}>\nLOOSE = true;\nintersection() {{ {model} }}\n")
+            for rib in (0.1, 0.4, 0.5):
+                try:
+                    b.run_openscad(scad, stl, {"part": "none", "RIB": rib}, strict=False)
+                    volumes.append(b.mesh_stats(b.load_stl(stl))["volume_mm3"])
+                except b.BuildError as e:
+                    if "top level object is empty" not in str(e):
+                        raise
+                    volumes.append(0)
+        return volumes
+    # both stem pieces end 4 mm from the sleeve's middle (model.js SPRIG_JOIN)
+    stem = "sprig_sleeve(); translate([0, -(FLAT_T + 0.4) / 2 + 0.001, %d]) rotate([90, 0, 180]) thin_sprig(100, 0);"
+    for model, most in (("sprig_puff(); twig([0, 0, -6], [0, 0, SPRIG_SEAT], true);", 1), (stem % (8 - 100), 4), (stem % 16, 4)):
+        loose, normal, tight = crush(model)
+        assert loose < 0.05 and loose < normal < tight < most, (model, loose, normal, tight)
 
 
 def test_keyed_joint():

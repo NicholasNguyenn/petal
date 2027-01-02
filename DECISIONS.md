@@ -739,4 +739,10 @@ Four reviews (menu, steps, stage, pages after the builder). The choices worth ke
 - **Typing a count** waits until you finish: "12" used to pass through 1 and lose flowers.
 - **Send** offers the video, the gift file and a full-screen look. The link shows only when Petal is hosted, since one made on localhost opens nowhere else.
 - **No printer?** The plan uses the smallest usual bed that fits the bouquet, and the brief says so.
-- **Open.** The flat baby's breath stems need a 227 mm bed, so an A1 mini or MK4S can't print the opening bouquet with them.
+
+## 2027-01-02 — Long baby's breath stems print as two pieces
+
+- **Why not just shorter?** In the opening bouquet the sprays must clear a 245 mm vase, so their stems are 280 to 300 mm. Shorter ones would sink into it.
+- **Now** a stem over 225 mm prints as two pieces and a separate green sleeve (8.4 mm wide, 24 mm tall) that they press into. No flower moved. The sleeve's ribs follow the joint test like every other joint, but it has not been printed yet.
+- **Where the sleeve goes** is worked out per stem: the spot nearest the middle where it touches nothing, inside the vase if there is one. Every built-in bouquet has room (tested in `ready-made.test.mjs`).
+- **Result.** The opening bouquet fits an A1 mini (16 plates) and an MK4S (10) without its vase. The 245 mm vase itself is still too tall for both.
