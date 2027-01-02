@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { SWAY_MAX, swayState, swayPivot, cutGeometry, stepSway, turnFor, turned, bumpCrowns } from './sway.js';
+import { SWAY_MAX, swayState, swayPivot, cutGeometry, hitBall, hitRod, stepSway, turnFor, turned, bumpCrowns } from './sway.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 // Two upright 300 mm stems with a 30 mm ball of a head on each, centres gap mm apart.
@@ -94,5 +94,12 @@ const fling = (b, speed = 1.2) => { wake(b); turnFor(b.s.spin, b.s.lever, V(spee
   const z = [above, below].map((g) => { const b = g.clone().applyMatrix4(lean); b.computeBoundingBox(); return b.boundingBox; });
   assert.ok(Math.abs(z[0].min.z - 105) < 1e-3 && Math.abs(z[1].max.z - 105) < 1e-3, 'both parts end at the mouth');
   assert.ok(Math.abs(area(above) + area(below) - area(stem.toNonIndexed())) < 0.1, 'nothing is lost at the cut');
+}
+// The mouse's simple shapes: a ray meets a stretched, moved ball and a rod at the right distance, or misses.
+{
+  const ray = (x) => new THREE.Ray(V(x, 0, 100), V(0, 0, -1)), toUnit = new THREE.Matrix4().makeScale(30, 30, 10).setPosition(5, 0, 20).invert();
+  assert.ok(Math.abs(hitBall(ray(5), toUnit) - 70) < 1e-6 && hitBall(ray(36), toUnit) === Infinity, 'the ball');
+  assert.equal(hitBall(new THREE.Ray(V(5, 0, 100), V(0, 0, 1)), toUnit), Infinity, 'a ball behind the eye is missed');
+  assert.ok(Math.abs(hitRod(ray(2), V(0, -50, 20), V(0, 50, 20), 2.5) - 80) < 1e-6 && hitRod(ray(3), V(0, -50, 20), V(0, 50, 20), 2.5) === Infinity, 'the rod');
 }
 console.log('Swaying stems settle upright, follow the pointer within SWAY_MAX, and bumped heads never pass through each other.');

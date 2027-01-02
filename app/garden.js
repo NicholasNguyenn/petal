@@ -9,7 +9,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { COLORS, SPECIES, HOLDER, VASE, vaseFor, SLIM, slimTaper, slimRadius, LAYER, FILLER, THIN, SPRIG, SPRIG_FORKS, SPRIG_TIPS, PUFF_BALLS, LAVENDER, lavenderFlorets, DAISY_CENTER, KINK, arrange, design, centerSize, petalPoint, petalCup, petalGrid, leafPoint, stemPieces, slimPieces, connectorPoint, connectorOffset, stemPlan, vaseFlutes, fluted, GLAZES } from './model.js';
 
 import { landing, stemTiming, pieceTiming } from './assembly.js';
-import { swayState, swayPivot, cutGeometry, stepSway, turnFor, bumpCrowns } from './sway.js';
+import { swayState, swayPivot, cutGeometry, hitBall, hitRod, stepSway, turnFor, bumpCrowns } from './sway.js';
 
 // Tag physical printed units, rather than each mesh used to draw them, with the name and size the specimen
 // plate shows for them (the same wording as the printed parts list).
@@ -959,24 +959,72 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
   renderer.domElement.addEventListener('pointerdown', () => { brush.on = false; });
   const rest = (g) => { joinStem(g); if (!glides.has(g)) { g.position.set(0, 0, 0); g.quaternion.identity(); } };
   function calmStems() { for (const g of sways.keys()) rest(g); sways.clear(); }
+  // What the mouse is on, tested against simple shapes: an ellipsoid round each head (or a filler's top), a rod along
+  // each piece of stem, and a coarse vase that hides what's behind it. Testing the drawn surfaces instead took 20 to
+  // 100 ms a frame.
+  const shapes = new WeakMap(), rodA = new THREE.Vector3(), rodB = new THREE.Vector3(), rodR = new THREE.Vector3(), toUnit = new THREE.Matrix4();
+  let coarse = null, coarseOf = null;
+  function shapeOf(g) {
+    if (shapes.has(g)) return shapes.get(g);
+    const [stem, ...tops] = g.children, rods = [], shape = { rods, frame: tops[0], ball: null };
+    stem.traverse((o) => { if (o.isMesh) rods.push(o); });
+    if (tops.length) {
+      const box = new THREE.Box3().setFromPoints(samples(tops, tops[0])), half = box.getSize(new THREE.Vector3()).multiplyScalar(0.5).clampScalar(1, Infinity);
+      shape.ball = new THREE.Matrix4().makeScale(half.x, half.y, half.z).setPosition(box.getCenter(new THREE.Vector3()));
+    }
+    shapes.set(g, shape);
+    return shape;
+  }
+  function vesselHit() {
+    const vessel = loose ? (showVase ? looseVase : null) : pail;
+    if (!vessel?.visible) return Infinity;
+    if (vessel === pail) return swayRay.intersectObject(pail, true)[0]?.distance ?? Infinity;
+    if (coarseOf !== vaseSpec) {
+      coarse?.geometry.dispose(); coarseOf = vaseSpec;
+      coarse = new THREE.Mesh(new THREE.LatheGeometry(vaseSpec.profile.map(([r, z]) => new THREE.Vector2(r, z)), 32), new THREE.MeshBasicMaterial());
+    }
+    coarse.matrixWorld.copy(looseVase.matrixWorld);
+    return swayRay.intersectObject(coarse)[0]?.distance ?? Infinity;
+  }
+  // The stems at a point of the canvas, nearest first, as [stem, distance]; slack widens the heads.
+  function under(x, y, targets, slack = 1) {
+    const canvas = renderer.domElement;
+    swayAt.set((x / canvas.clientWidth) * 2 - 1, 1 - (y / canvas.clientHeight) * 2);
+    swayRay.setFromCamera(swayAt, camera);
+    const hits = [];
+    for (const g of targets) {
+      const { frame, ball, rods } = shapeOf(g);
+      let t = ball ? hitBall(swayRay.ray, toUnit.multiplyMatrices(frame.matrixWorld, ball).scale(rodR.setScalar(slack)).invert()) : Infinity;
+      for (const o of rods) {
+        if (!o.visible) continue;
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        // Its longest side is the rod's axis, and the next longest is as thick as it gets.
+        const { min, max } = o.geometry.boundingBox, [l, w] = ['x', 'y', 'z'].sort((a, b) => max[b] - min[b] - (max[a] - min[a]));
+        rodA.copy(min).add(max).multiplyScalar(0.5); rodB.copy(rodA); rodR.copy(rodA); rodA[l] = min[l]; rodB[l] = max[l]; rodR[w] = max[w];
+        const r = rodR.applyMatrix4(o.matrixWorld).distanceTo(swayA.copy(min).add(max).multiplyScalar(0.5).applyMatrix4(o.matrixWorld));
+        t = Math.min(t, hitRod(swayRay.ray, rodA.applyMatrix4(o.matrixWorld), rodB.applyMatrix4(o.matrixWorld), r * slack));
+      }
+      if (t < Infinity) hits.push([g, t]);
+    }
+    return hits.sort((a, b) => a[1] - b[1]);
+  }
+  // The nearest stem there and its distance, or null.
+  function pointedAt(x, y, targets) {
+    const first = under(x, y, targets)[0];
+    return first && vesselHit() > first[1] ? first : null;
+  }
   // The flowers the pointer's path since the last frame crosses, each with the point it touched (in the root's
   // frame). The path is tested about every 10 px, at most 5 times a frame.
   function touchedStems() {
     const touched = new Map(), canvas = renderer.domElement;
     if (!brush.on || Math.hypot(brush.vx, brush.vy) < 30) return touched;
-    const vessel = loose ? (showVase ? looseVase : null) : pail;
     const targets = [...live.values(), ...(fill?.children || [])].filter((g) => g.visible && !glides.has(g));
-    if (vessel?.visible) targets.push(vessel);
     const x0 = brush.px ?? brush.x, y0 = brush.py ?? brush.y;
     const steps = Math.min(5, Math.max(1, Math.ceil(Math.hypot(brush.x - x0, brush.y - y0) / 10)));
     for (let k = 1; k <= steps; k++) {
       const x = x0 + ((brush.x - x0) * k) / steps, y = y0 + ((brush.y - y0) * k) / steps;
-      swayAt.set((x / canvas.clientWidth) * 2 - 1, 1 - (y / canvas.clientHeight) * 2);
-      swayRay.setFromCamera(swayAt, camera);
-      const hit = swayRay.intersectObjects(targets, true)[0];
-      let g = hit?.object;
-      while (g && g.parent !== root && g.parent !== fill) g = g.parent;
-      if (g && g !== vessel && !touched.has(g)) touched.set(g, root.worldToLocal(hit.point.clone()));
+      const [g, t] = pointedAt(x, y, targets) || [];
+      if (g && !touched.has(g)) touched.set(g, root.worldToLocal(swayRay.ray.at(t, new THREE.Vector3())));
     }
     return touched;
   }
@@ -1019,6 +1067,18 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
     if (s) { sways.set(st.g, s); if (mouth !== null && footOf(st.p).z < mouth && tip.z > mouth) cutStem(st.g, mouth); }
     return s;
   }
+  // About 60 points from each mesh of some parts, in a frame's own coordinates.
+  function samples(parts, frame) {
+    frame.updateWorldMatrix(true, true);
+    const back = new THREE.Matrix4().copy(frame.matrixWorld).invert(), m = new THREE.Matrix4(), pts = [];
+    for (const part of parts) part.traverse((o) => {
+      const pos = o.isMesh && o.geometry?.attributes.position;
+      if (!pos) return;
+      m.multiplyMatrices(back, o.matrixWorld);
+      for (let k = 0, step = Math.max(1, Math.floor(pos.count / 60)); k < pos.count; k += step) pts.push(new THREE.Vector3().fromBufferAttribute(pos, k).applyMatrix4(m));
+    });
+    return pts;
+  }
   // A stem's crown (a flower's head, or a filler's leaves) as one ball round its points, in the root's frame with
   // the stem upright, for the bumps in sway.js. Lavender and sprigs have none: a ball is a poor fit for a spike.
   // Kept on the group, which is rebuilt whenever its flower changes.
@@ -1027,14 +1087,7 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
     const top = g.userData.head || (g.children.length === 2 && g.children[1].userData.printed ? g.children[1] : null);
     let crown = null;
     if (top) {
-      g.updateMatrixWorld(true);
-      const toG = new THREE.Matrix4().copy(g.matrixWorld).invert(), m = new THREE.Matrix4(), pts = [];
-      top.traverse((o) => {
-        const pos = o.isMesh && o.geometry?.attributes.position;
-        if (!pos) return;
-        m.multiplyMatrices(toG, o.matrixWorld);
-        for (let k = 0, step = Math.max(1, Math.floor(pos.count / 60)); k < pos.count; k += step) pts.push(new THREE.Vector3().fromBufferAttribute(pos, k).applyMatrix4(m));
-      });
+      const pts = samples([top], g);
       if (pts.length) {
         const c = new THREE.Box3().setFromPoints(pts).getCenter(new THREE.Vector3());
         let r2 = 0;
@@ -1119,18 +1172,23 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
     g.traverse((o) => { if (o.isMesh && o.material?.emissive && !o.userData.shared) { o.userData.unwarmed = o.material; o.material = warmOf(o.material); } });
   }
   function pointedFlower() {
-    if (!brush.on) return null;
-    const canvas = renderer.domElement, vessel = loose ? (showVase ? looseVase : null) : pail;
-    swayAt.set((brush.x / canvas.clientWidth) * 2 - 1, 1 - (brush.y / canvas.clientHeight) * 2);
-    swayRay.setFromCamera(swayAt, camera);
-    const targets = [...live.values()].filter((g) => g.visible);
-    if (vessel?.visible) targets.push(vessel);
-    let g = swayRay.intersectObjects(targets, true)[0]?.object;
-    while (g && g.parent !== root) g = g.parent;
-    return g && g !== vessel ? g : null;
+    return (brush.on && pointedAt(brush.x, brush.y, [...live.values()].filter((g) => g.visible))?.[0]) || null;
   }
+  // The flower drawn at a point, tested against its own surface: exact but slow, so only for a click or a mouse at
+  // rest, and only on the flowers near that point, nearest first.
+  function flowerAt(x, y) {
+    let best = null, at = Infinity;
+    for (const [g, t] of under(x, y, [...live.values()].filter((g) => g.visible), 1.25)) {
+      if (t > at) break;
+      const hit = swayRay.intersectObject(g, true)[0];
+      if (hit && hit.distance < at) { at = hit.distance; best = g; }
+    }
+    return vesselHit() > at ? best : null;
+  }
+  let moving = 0;   // seconds until the mouse counts as resting
   function glowHover(dt) {
-    if (hoverDue) { hoverDue = false; hover(pointedFlower()); }
+    if (hoverDue) { hoverDue = false; moving = 0.2; hover(pointedFlower()); }
+    else if (moving > 0 && (moving -= Math.min(dt, 0.05)) <= 0 && brush.on) hover(flowerAt(brush.x, brush.y));
     if (!hovered || hoverGlow >= 1) return;
     hoverGlow = Math.min(1, hoverGlow + dt / 0.15);
     for (const [m, c] of warm) c.emissiveIntensity = m.emissiveIntensity + 0.16 * ease(hoverGlow);
@@ -1376,17 +1434,12 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
   };
 
   // A drag rotates; only a still press picks a flower.
-  const ray = new THREE.Raycaster();
   let down = null;
   renderer.domElement.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
   renderer.domElement.addEventListener('pointerup', (e) => {
     if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
     const box = renderer.domElement.getBoundingClientRect();
-    ray.setFromCamera(new THREE.Vector2(((e.clientX - box.left) / box.width) * 2 - 1, -(((e.clientY - box.top) / box.height) * 2 - 1)), camera);
-    const hit = ray.intersectObjects([...live.values()], true)[0];
-    let o = hit?.object;
-    while (o && !o.userData.fid) o = o.parent;
-    onPick(o ? o.userData.fid : null);
+    onPick(flowerAt(e.clientX - box.left, e.clientY - box.top)?.userData.fid ?? null);
   });
 
   const clock = new THREE.Clock();

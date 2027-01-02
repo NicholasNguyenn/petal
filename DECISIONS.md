@@ -605,3 +605,9 @@ Known and not changed: a loose bouquet's preview lets flower heads overlap by up
 - **The problem.** The 2026-12-04 fix turned a whole stem about the vase mouth and assumed the part below stayed hidden inside. It didn't: at full sway its foot swung the other way, out through the wall and floor by up to 11.9 mm in the 30-rose bouquet.
 - **The fix.** A stem that starts to sway is cut at the mouth (`cutGeometry` in `app/sway.js`, `cutStem` in `garden.js`). Only the part above moves. The part below is drawn standing still, and the two are joined again when the stem comes to rest. Limiting the swing instead would have left almost none, since stems already rest against the vase.
 - **Checked.** In headless Chrome, mouse sweeps over the opening, Birthday and Sympathy bouquets put stems up to 11.9, 2.0 and 0.7 mm outside the vase before, and 0 mm after, at the same full sway. `app/sway.test.mjs` checks that the cut loses nothing and both parts end at the mouth.
+
+## 2027-01-01 — The mouse is tested against simple shapes
+
+- **The problem.** Sweeping the mouse over 30 roses dropped the preview from 60 to about 15 frames a second. 86% of that time went on testing up to six rays a frame against the drawn flowers, 3.5 million triangles.
+- **The fix.** While the mouse moves, each head is an ellipsoid, each piece of stem a rod and the vase a coarse outline (`under` in `garden.js`, `hitBall` and `hitRod` in `app/sway.js`). These name the same flower as the drawn surfaces about 80 to 90% of the time. So a click, and a mouse at rest for 0.2 s, still test the surfaces of the few flowers near that point (`flowerAt`), which agreed at 99% or more of the points tried. A click on the vase no longer picks a stem hidden behind it.
+- **Checked.** In headless Chrome with a 100 Hz mouse, sweeps average 16.7 ms a frame on the 30 roses, against 64 to 76 ms before, and stems still stay inside the vase.

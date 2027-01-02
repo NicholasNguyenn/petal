@@ -33,25 +33,46 @@ export function swayPivot(foot, tip, mouthZ = null) {
 // The part of a geometry above (or below) the plane z = height, its points put in the plane's frame by matrix.
 // Triangles that cross the plane are cut along it, so the two parts meet exactly.
 export function cutGeometry(geometry, matrix, height, above) {
-  const g = geometry.index ? geometry.toNonIndexed() : geometry, attributes = Object.entries(g.attributes), at = g.attributes.position;
-  const p = new THREE.Vector3(), out = attributes.map(() => []);
-  const side = Array.from({ length: at.count }, (_, i) => (p.fromBufferAttribute(at, i).applyMatrix4(matrix).z - height) * (above ? 1 : -1));
-  const put = ([i, j, t]) => attributes.forEach(([, a], k) => {
-    for (let c = 0; c < a.itemSize; c++) out[k].push(a.getComponent(i, c) * (1 - t) + a.getComponent(j, c) * t);
-  });
-  for (let i = 0; i < at.count; i += 3) {
+  const names = Object.keys(geometry.attributes), from = names.map((name) => geometry.attributes[name]), at = geometry.attributes.position, index = geometry.index;
+  const p = new THREE.Vector3(), corners = index ? index.count : at.count, corner = (i) => (index ? index.array[i] : i);
+  const side = Float32Array.from({ length: at.count }, (_, i) => (p.fromBufferAttribute(at, i).applyMatrix4(matrix).z - height) * (above ? 1 : -1));
+  const out = from.map((a) => new Float32Array(corners * 2 * a.itemSize));   // a cut triangle leaves at most two
+  let n = 0;
+  const put = (i, j, t) => {
+    for (let k = 0; k < from.length; k++) {
+      const { array, itemSize } = from[k];
+      for (let c = 0; c < itemSize; c++) out[k][n * itemSize + c] = t ? array[i * itemSize + c] * (1 - t) + array[j * itemSize + c] * t : array[i * itemSize + c];
+    }
+    n++;
+  };
+  for (let i = 0; i < corners; i += 3) {
+    const tri = [corner(i), corner(i + 1), corner(i + 2)], kept = (side[tri[0]] >= 0) + (side[tri[1]] >= 0) + (side[tri[2]] >= 0);
+    if (!kept) continue;
+    if (kept === 3) { for (const v of tri) put(v, v, 0); continue; }
     const poly = [];
     for (let k = 0; k < 3; k++) {
-      const a = i + k, b = i + (k + 1) % 3;
+      const a = tri[k], b = tri[(k + 1) % 3];
       if (side[a] >= 0) poly.push([a, a, 0]);
       if ((side[a] >= 0) !== (side[b] >= 0)) poly.push([a, b, side[a] / (side[a] - side[b])]);
     }
-    for (let k = 1; k + 1 < poly.length; k++) [poly[0], poly[k], poly[k + 1]].forEach(put);
+    for (let k = 1; k + 1 < poly.length; k++) for (const v of [poly[0], poly[k], poly[k + 1]]) put(...v);
   }
   const cut = new THREE.BufferGeometry();
-  attributes.forEach(([name, a], k) => cut.setAttribute(name, new THREE.Float32BufferAttribute(out[k], a.itemSize)));
+  names.forEach((name, k) => cut.setAttribute(name, new THREE.BufferAttribute(out[k].slice(0, n * from[k].itemSize), from[k].itemSize)));
   return cut;
 }
+
+// Where a ray first meets a simple shape, as its distance along the ray (Infinity: it misses). The mouse is tested
+// against these every frame, since a bouquet's own surfaces have millions of triangles.
+// An ellipsoid, given by the matrix that turns it into the unit ball.
+const o = new THREE.Vector3(), d = new THREE.Vector3(), near = new THREE.Vector3();
+export function hitBall(ray, toUnit) {
+  o.copy(ray.origin).applyMatrix4(toUnit); d.copy(ray.origin).add(ray.direction).applyMatrix4(toUnit).sub(o);
+  const a = d.lengthSq(), b = o.dot(d), root = b * b - a * (o.lengthSq() - 1), t = root < 0 ? -1 : (-b - Math.sqrt(root)) / a;
+  return t >= 0 ? t : Infinity;
+}
+// A rod from a to b with radius r.
+export const hitRod = (ray, a, b, r) => (ray.distanceSqToSegment(a, b, near) <= r * r ? near.distanceTo(ray.origin) : Infinity);
 
 // One spring step of dt seconds. A stem being touched is also drawn toward the turn rate carry (rad/s), as
 // strongly as grip. The turn never passes SWAY_MAX.
