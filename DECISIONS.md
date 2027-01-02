@@ -620,3 +620,9 @@ Known and not changed: a loose bouquet's preview lets flower heads overlap by up
 - **Vase.** Becoming 12, 18 or 30 roses stands them as a crown in the tall vase. Leaving such a crown goes to the short vase, where small and mixed bunches look fuller.
 - **"Say the change" on the flower card is gone too.** It was the same box, and the card's buttons cover color, size, kind, petals, bloom, duplicate and remove.
 - **The phrase reader is gone from `model.js`** (about 240 lines). Counters call `addFlowers`, and `start` reads only the plain recipes the ready-mades are written in. Every built-in bouquet came out identical before and after.
+
+## 2027-01-01 — Show me three
+
+- **What it does.** Under the sentence, one press shows three finished bouquets of the size on show, each of other flowers in other colors. Picking one opens it at once. **Three more** moves on, and **More like this** keeps the flowers in two other palettes and the palette with other flowers.
+- **Why it is instant.** Every recipe's layout is solved ahead (`RECIPES` in `ready-made.js`, `solve-ready-made.mjs`), and colors don't move stems. Three pictures take about 0.3 s and opening one about 0.1 s in headless Chrome. Settling a new mix live took 2 to 7 s.
+- **Recipes.** 18, four or five to a size, picked by eye from about twenty tried. Mixed ones stand in the short vase: in the tall one the vase dwarfed the flowers. In eight palettes that makes 32 to 40 bouquets a size before any repeats.

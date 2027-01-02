@@ -517,6 +517,18 @@ button:not(:disabled):not(.stall-pick):active { scale: .96; }
 .sentence .builder-note { margin-top:-6px; }
 .sentence-choices { flex-wrap:wrap; }
 @media(pointer:coarse) { .blank { min-height:44px; } .sentence-choices button { min-height:44px; } }
+/* Three finished bouquets to choose from: big enough to compare, drawn on the same pale card as the ready-mades. */
+.ideas { display:grid; gap:8px; }
+.idea-cards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+.idea-cards:empty { display:none; }
+.idea-cards button { display:flex; flex-direction:column; gap:1px; padding:4px 4px 7px; border:1px solid var(--paper-edge); border-radius:9px; background:#fffdf7; color:var(--ink); text-align:left; }
+.idea-cards button:hover { background:#f4ead4; }
+.idea-cards button[aria-pressed="true"] { border-color:var(--awning); box-shadow:inset 0 0 0 1px var(--awning); background:#f1f0df; }
+.idea-cards .ready-thumb { width:100%; }
+.idea-cards .ready-thumb img { scale:1.15; }
+.idea-cards strong { font:700 13px/1.25 Figtree,system-ui,sans-serif; }
+.idea-cards small { font-size:12px; line-height:1.3; color:var(--ink-soft); }
+.vase-sides .idea-offer { background:var(--awning); border-color:var(--awning); color:var(--paper); font-weight:700; }
 .builder-heading { display:flex; align-items:baseline; justify-content:space-between; gap:12px; }
 .builder-heading .builder-total { flex:none; }
 .occasions { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }

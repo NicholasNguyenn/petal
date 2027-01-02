@@ -4,7 +4,7 @@ import { looseArrangement, looseKit, rememberLoose, withSprigs, bouquetSize } fr
 import { handTieArrangement } from './hand-tie.js';
 import { loadLayout, saveLayout } from './layout-cache.js';
 import { canRound, roundedArrangement, canStandTall, tallVase } from './dome.js';
-import { READY_MADE, readyMade, shapeOf, storedLayout } from './ready-made.js';
+import { READY_MADE, readyMade, shapeOf, storedLayout, threeIdeas, ideasLike } from './ready-made.js';
 import { OCCASIONS } from './occasions.js';
 
 import { decodeGift } from './gift-data.js';
@@ -558,6 +558,16 @@ function readyButton(pick, box, open, ...text) {
   thumb.append(dots); b.append(thumb, ...text); b.addEventListener('click', open); box.append(b);
   return b;
 }
+// "Show me three" (builder-guide.js): its pictures, and opening one.
+const ideas = {
+  three: threeIdeas, like: ideasLike,
+  picture: ({ flowers: sample, layout: solved }) => garden && solved ? garden.previewBouquet(sample, solved) : '',
+  open({ flowers: next, layout: solved, rounded: tall }, words) {
+    selected = null;
+    if (solved) previewCache.set(layoutKey(next, tall), solved);
+    apply(next, `${words}.`, words, true, { rounded: tall, earlier: false, presentation: 'vase', vase: {}, filler: 'some' });
+  },
+};
 for (const pick of READY_MADE) readyButton(pick, $('ready-made'), () => openReadyMade(pick), makeEl('strong', '', pick.name), makeEl('small', '', pick.note), makeEl('small', '', `about ${pick.pieces} pieces`));
 // The occasion picked is remembered, so the card page can offer fitting messages.
 function chooseOccasion(id) {
@@ -792,7 +802,7 @@ for (let i = 0; i < 24; i++) {
 }
 $('burst-shape').setAttribute('d', `M${burst.join('L')}Z`);
 
-builderGuide=createBuilderGuide({snapshot:()=>({flowers,loose,rounded,earlier,presentation,vaseStyle,filler,baseVase:designedVase(),get fitted(){if(!layoutReady||!flowers.length)return null;const a=arranged(flowers);return {sprigs:a.fillers.filter(p=>p.kind==='sprig').length,extra:a.fillers.length-looseArrangement(flowers).fillers.length,size:bouquetSize(flowers,a)};}}),restored:!!exportDraft,onPick:(added,button)=>added.forEach(f=>pendingPicks.set(f.id,garden?.pickFlower(f,button)||null)),commit:(next,caption,mode)=>{selected=null;apply(next,caption,caption,false,mode);}});
+builderGuide=createBuilderGuide({ideas,snapshot:()=>({flowers,loose,rounded,earlier,presentation,vaseStyle,filler,baseVase:designedVase(),get fitted(){if(!layoutReady||!flowers.length)return null;const a=arranged(flowers);return {sprigs:a.fillers.filter(p=>p.kind==='sprig').length,extra:a.fillers.length-looseArrangement(flowers).fillers.length,size:bouquetSize(flowers,a)};}}),restored:!!exportDraft,onPick:(added,button)=>added.forEach(f=>pendingPicks.set(f.id,garden?.pickFlower(f,button)||null)),commit:(next,caption,mode)=>{selected=null;apply(next,caption,caption,false,mode);}});
 placeRedo();
 // Drag a bunch from its bucket onto the stage to add one, as a click on the bucket does. Mouse and pen only:
 // on touch the buckets scroll the sheet, and a tap still adds.

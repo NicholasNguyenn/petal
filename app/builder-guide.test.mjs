@@ -12,7 +12,7 @@ assert.throws(()=>setFlowerCount(more,'daisy',40));assert.throws(()=>setFlowerCo
 const pink=applyPalette(more,'pink');assert.deepEqual(pink.map(f=>({...f,color:''})),more.map(f=>({...f,color:''})),'palette preserves all geometry and IDs');
 const recolored=colorBouquet(more,'yellow','daisy');assert.ok(recolored.filter(f=>f.species==='daisy').every(f=>f.color==='yellow'));assert.equal(recolored.find(f=>f.species==='tulip').color,'pink');
 assert.throws(()=>colorBouquet(input,'unknown'));assert.throws(()=>applyPalette(input,'unknown'));
-for(const p of PALETTES){assert.deepEqual(Object.keys(p.colors).sort(),Object.keys(SPECIES).sort(),`${p.name} dresses every kind`);assert.ok([...p.swatches,...Object.values(p.colors).flat()].every(c=>Object.hasOwn(COLORS,c)),`${p.name} uses real colors`);}
+for(const p of PALETTES){assert.ok(Object.keys(SPECIES).every(s=>p.colors[s]?.length),`${p.name} dresses every kind`);assert.ok([...p.swatches,...Object.values(p.colors).flat()].every(c=>Object.hasOwn(COLORS,c)),`${p.name} uses real colors`);}
 const mixed=start('three pink roses, two red roses and one tulip'),label=rows=>rows.map(r=>`${r.text} ${r.count}`);
 assert.deepEqual(label(colorGroups(mixed)),['All flowers 6','All roses 5','Pink roses 3','Red roses 2','Pink tulip 1']);
 const pinks=colorGroups(mixed).find(r=>r.text==='Pink roses').scope,reds=colorBouquet(mixed,'red',pinks);assert.deepEqual(reds.map(f=>f.color),['red','red','red','red','red','pink']);

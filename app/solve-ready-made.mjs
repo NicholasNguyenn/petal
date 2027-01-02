@@ -1,9 +1,9 @@
-// Solves the mixed ready-made bouquets, and each rose set as a natural bouquet in the short vase (the Tall/Short
+// Solves the mixed ready-made bouquets, the recipes "Show me three" offers, and each rose set as a natural bouquet in the short vase (the Tall/Short
 // vase choice), ahead of time and writes ready-made-layouts.js, so picking or switching skips the live settle. Also the
 // tall vase's crowns of 12, 18, 24 and 30 pink roses, into dome-presets.js.
 // Run from app/ after changing settle.js or model.js: node solve-ready-made.mjs [id ...] (only those; the rest are kept)
 import { writeFileSync } from 'node:fs';
-import { READY_MADE } from './ready-made.js';
+import { READY_MADE, RECIPES } from './ready-made.js';
 import { settle, poseStem } from './settle.js';
 import { pinkRoses, naturalRoses, vaseFor } from './model.js';
 import { roundedPresets } from './dome-presets.js';
@@ -11,13 +11,14 @@ import { layouts as saved } from './ready-made-layouts.js';
 
 // Picked by eye from pictures of each bouquet's best-scoring arrangements (settle.js look): 24 seeds each, and for a
 // crown the best of 80 (24 roses: 180) that pass density.test.mjs and dome.test.mjs.
-const SEEDS = { 'pink-crown': 19, 'red-dozen': 2, 'peach-cream': 14, 'garden-mix': 0, 'lilac-meadow': 13, 'sunny-day': 6, 'quiet-white': 9, 'bud-vase': 5 }, CROWNS = { 12: 68, 18: 0, 24: 175, 30: 4 };
+const SEEDS = { 'pink-crown': 19, 'red-dozen': 2, 'peach-cream': 14, 'garden-mix': 0, 'lilac-meadow': 13, 'sunny-day': 6, 'quiet-white': 9, 'bud-vase': 5,
+  'small-roses': 7, 'small-garden': 9, 'small-tulips': 1, 'small-cosmos': 11, 'large-garden': 5, 'large-tulips': 0, 'large-daisies': 4, 'large-meadow': 3, 'grand-garden': 4, 'grand-lavender': 3, 'grand-daisies': 0 }, CROWNS = { 12: 68, 18: 0, 24: 175, 30: 4 };
 // One stem has no crown to settle into, and the solver cuts it down to the lip. This one leans on the rim by hand,
 // its bloom well clear of the vase and facing the front.
 const POSED = { 'single-rose': { x: 5, y: 6, sx: -0.26, sy: -0.06, length: 180, angle: 45, aim: [0.174, -0.696, 0.696], r: 2.4, collarLeaf: 20, collarLeafZ: 120 } };
 const posed = (flowers, pose, vase = vaseFor(flowers)) => ({ at: new Map(flowers.map((item, index) => [item.id, poseStem({ ...pose, item, index, vase })])), fillers: [], collisions: [], residual: 0, iterations: 0, vase });
 const only = process.argv.slice(2), layouts = only.length ? { ...saved } : {};
-for (const pick of READY_MADE) {
+for (const pick of [...READY_MADE, ...RECIPES.filter((r) => !READY_MADE.some((m) => m.id === r.id))]) {
   if (only.length && !only.includes(pick.id)) continue;
   const flowers = pick.make(), started = Date.now(), result = POSED[pick.id] ? posed(flowers, POSED[pick.id]) : settle(flowers, { polish: true, seed: SEEDS[pick.id] ?? 0 }), id = pick.rounded ? `${pick.id}:short` : pick.id;
   layouts[id] = { flowers, result: { ...result, at: [...result.at] } };

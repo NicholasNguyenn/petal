@@ -2,7 +2,7 @@
 
 An account-free bouquet studio: choose flowers, colors and an arrangement in 3D, then give an animated digital card or prepare a modular 3D-print kit. It is for people making a personal gift, without needing to know CAD.
 
-The core workflow is built: eight flower types, selected-flower edits and undo, rose presets, loose stems, assembly animation, saved designs, digital cards, and measured printer-aware STL export. Step 1 is a sentence whose words you tap to change size, flowers and colors; **no AI service** is involved. There is no paid API, login, email service or order fulfillment.
+The core workflow is built: eight flower types, selected-flower edits and undo, rose presets, loose stems, assembly animation, saved designs, digital cards, and measured printer-aware STL export. Step 1 is a sentence whose words you tap to change size, flowers and colors, and **Show me three** offers finished bouquets to pick from; **no AI service** is involved. There is no paid API, login, email service or order fulfillment.
 
 ## Run locally
 

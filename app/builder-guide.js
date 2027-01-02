@@ -7,14 +7,14 @@ import {styledVase,sizeWords} from './builder-state.js';
 const roll=(node,up)=>{if(!node.animate||matchMedia('(prefers-reduced-motion: reduce)').matches)return;node.animate([{transform:`translateY(${up?'':'-'}55%)`,opacity:0},{transform:'none',opacity:1}],{duration:220,easing:'cubic-bezier(.16,1,.3,1)'});};
 export const BUILDER_STEPS=['flowers','colors','arrangement'];
 export const PALETTES=[
-  {id:'pink',name:'Pink & cream',swatches:['pink','blush','cream'],colors:{rose:['pink','blush','cream'],daisy:['white'],tulip:['pink'],dahlia:['blush'],lavender:['white'],ranunculus:['blush','pink'],anemone:['white'],cosmos:['pink','blush']}},
-  {id:'sunshine',name:'Peach & sunshine',swatches:['peach','yellow','coral'],colors:{rose:['peach','cream','coral'],daisy:['yellow'],tulip:['coral'],dahlia:['peach'],lavender:['white'],ranunculus:['peach','coral'],anemone:['cream'],cosmos:['yellow','peach']}},
-  {id:'lilac',name:'Lilac & white',swatches:['lavender','white','blush'],colors:{rose:['lavender','white','blush'],daisy:['white'],tulip:['lavender'],dahlia:['purple'],lavender:['lavender'],ranunculus:['lavender','blush'],anemone:['purple','white'],cosmos:['white','lavender']}},
-  {id:'berry',name:'Red & berry',swatches:['red','berry','coral'],colors:{rose:['red','red','berry'],daisy:['white'],tulip:['red'],dahlia:['berry'],lavender:['purple'],ranunculus:['coral','red'],anemone:['white','red'],cosmos:['berry']}},
-  {id:'white',name:'All white',swatches:['white','cream'],colors:{rose:['white','cream'],daisy:['white'],tulip:['white'],dahlia:['cream'],lavender:['white'],ranunculus:['cream','white'],anemone:['white'],cosmos:['white']}},
-  {id:'jewel',name:'Jewel tones',swatches:['purple','berry','yellow'],colors:{rose:['berry','purple','red'],daisy:['yellow'],tulip:['purple','berry'],dahlia:['berry'],lavender:['purple'],ranunculus:['yellow','berry'],anemone:['purple','red'],cosmos:['berry','purple']}},
-  {id:'autumn',name:'Autumn',swatches:['coral','yellow','red'],colors:{rose:['coral','red','peach'],daisy:['yellow'],tulip:['yellow','red'],dahlia:['coral'],lavender:['cream'],ranunculus:['yellow','coral'],anemone:['cream','red'],cosmos:['peach','yellow']}},
-  {id:'garden',name:'Mixed garden',swatches:['pink','yellow','lavender'],colors:{rose:['pink','peach','cream'],daisy:['white'],tulip:['yellow','coral'],dahlia:['berry'],lavender:['lavender'],ranunculus:['coral','yellow'],anemone:['purple','white'],cosmos:['pink','white']}},
+  {id:'pink',name:'Pink & cream',swatches:['pink','blush','cream'],colors:{rose:['pink','blush','cream'],daisy:['white'],tulip:['pink'],dahlia:['blush'],lavender:['white'],ranunculus:['blush','pink'],anemone:['white'],cosmos:['pink','blush'],sunflower:['cream'],peony:['blush','pink']}},
+  {id:'sunshine',name:'Peach & sunshine',swatches:['peach','yellow','coral'],colors:{rose:['peach','cream','coral'],daisy:['yellow'],tulip:['coral'],dahlia:['peach'],lavender:['white'],ranunculus:['peach','coral'],anemone:['cream'],cosmos:['yellow','peach'],sunflower:['yellow'],peony:['peach','coral']}},
+  {id:'lilac',name:'Lilac & white',swatches:['lavender','white','blush'],colors:{rose:['lavender','white','blush'],daisy:['white'],tulip:['lavender'],dahlia:['purple'],lavender:['lavender'],ranunculus:['lavender','blush'],anemone:['purple','white'],cosmos:['white','lavender'],sunflower:['cream'],peony:['blush','lavender']}},
+  {id:'berry',name:'Red & berry',swatches:['red','berry','coral'],colors:{rose:['red','red','berry'],daisy:['white'],tulip:['red'],dahlia:['berry'],lavender:['purple'],ranunculus:['coral','red'],anemone:['white','red'],cosmos:['berry'],sunflower:['yellow'],peony:['berry','red']}},
+  {id:'white',name:'All white',swatches:['white','cream'],colors:{rose:['white','cream'],daisy:['white'],tulip:['white'],dahlia:['cream'],lavender:['white'],ranunculus:['cream','white'],anemone:['white'],cosmos:['white'],sunflower:['cream'],peony:['white','cream']}},
+  {id:'jewel',name:'Jewel tones',swatches:['purple','berry','yellow'],colors:{rose:['berry','purple','red'],daisy:['yellow'],tulip:['purple','berry'],dahlia:['berry'],lavender:['purple'],ranunculus:['yellow','berry'],anemone:['purple','red'],cosmos:['berry','purple'],sunflower:['yellow'],peony:['berry','purple']}},
+  {id:'autumn',name:'Autumn',swatches:['coral','yellow','red'],colors:{rose:['coral','red','peach'],daisy:['yellow'],tulip:['yellow','red'],dahlia:['coral'],lavender:['cream'],ranunculus:['yellow','coral'],anemone:['cream','red'],cosmos:['peach','yellow'],sunflower:['yellow','coral'],peony:['coral','peach']}},
+  {id:'garden',name:'Mixed garden',swatches:['pink','yellow','lavender'],colors:{rose:['pink','peach','cream'],daisy:['white'],tulip:['yellow','coral'],dahlia:['berry'],lavender:['lavender'],ranunculus:['coral','yellow'],anemone:['purple','white'],cosmos:['pink','white'],sunflower:['yellow'],peony:['pink','blush']}},
 ];
 export function setFlowerCount(flowers,species,count){
   if(!Object.hasOwn(SPECIES,species)||!Number.isInteger(count)||count<0||count>LIMITS.flowers)throw new Error('Choose a whole number from 0 to 40.');
@@ -85,7 +85,7 @@ export function crownFlowers(flowers){
 }
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 const cap=s=>s[0].toUpperCase()+s.slice(1);
-export function createBuilderGuide({snapshot,commit,onPick=()=>{},restored=false}){
+export function createBuilderGuide({snapshot,commit,ideas,onPick=()=>{},restored=false}){
   const $=id=>document.getElementById(id),sheet=document.querySelector('aside.sheet'),stage=$('stage'),title=$('kit-title');
   document.body.classList.add('guided-builder');
   const storageKey='petal:builder-journey';let saved={};try{saved=JSON.parse(localStorage.getItem(storageKey))||{};}catch{}
@@ -105,7 +105,7 @@ export function createBuilderGuide({snapshot,commit,onPick=()=>{},restored=false
   const error=el('p',undefined,'builder-error');error.setAttribute('role','alert');
   // The controls already show what they did, so their own messages are only read out.
   const change=(next,caption,mode={})=>{if(next===snapshot().flowers&&!Object.keys(mode).length)return;commit(next,caption,mode);reply.classList.add('sr');};
-  for(const species of ['rose','daisy','tulip','dahlia','ranunculus','anemone','cosmos','lavender']){
+  for(const species of ['rose','sunflower','daisy','tulip','peony','dahlia','ranunculus','anemone','cosmos','lavender'].filter(s=>SPECIES[s])){
     const row=el('div',undefined,'flower-choice'),pick=el('button',undefined,'stall-pick'),picture=el('span',undefined,'stall-bunch');picture.innerHTML=stallFlower(species);pick.type='button';pick.setAttribute('aria-label',`Pick one ${species}`);pick.append(picture,el('span',cap(SPECIES[species].plural),'stall-label'));
     const stepper=el('div',undefined,'flower-count'),minus=el('button','−'),plus=el('button','+'),input=el('input');
     minus.type=plus.type='button';minus.setAttribute('aria-label',`Remove one ${species}`);plus.setAttribute('aria-label',`Add one ${species}`);
@@ -135,6 +135,21 @@ export function createBuilderGuide({snapshot,commit,onPick=()=>{},restored=false
   sentence.addEventListener('keydown',e=>{if(e.key==='Escape'&&openBlank){e.stopPropagation();const b=blanks[openBlank];openWord('');b.focus();}});
   const inColors=el('span');inColors.append(' in ',blanks.colors);line.append('A ',blanks.size,' bouquet of ',blanks.kinds,inColors);
   sentence.append(line,el('p','Tap a word to change it.','builder-note'),...Object.values(panels));
+  // Three finished bouquets of the sentence's size to choose from (ready-made.js); opening one makes it the bouquet.
+  const ideaBox=el('div',undefined,'ideas'),ideaCards=el('div',undefined,'idea-cards'),ideaMore=el('div',undefined,'vase-sides'),offer=el('button','Show me three','idea-offer'),like=el('button','More like this'),ideaNote=el('p',undefined,'sr');
+  ideaCards.setAttribute('role','group');ideaCards.setAttribute('aria-label','Three bouquets to choose from');ideaNote.setAttribute('role','status');offer.type=like.type='button';like.hidden=true;let offered=[],rounds={},picked=null;
+  const shown=i=>{const f=snapshot().flowers;return i.flowers.length===f.length&&i.flowers.every((x,k)=>['species','color','mm','width','stage','form'].every(p=>x[p]===f[k][p]));};   // is this the bouquet on show?
+  const show=list=>{offered=list;ideaCards.replaceChildren(...list.map(idea=>{
+    const say=sentenceOf(idea.flowers),b=el('button'),thumb=el('span',undefined,'ready-thumb'),name=PALETTES.find(p=>p.id===idea.palette).name;
+    b.type='button';thumb.append(dots([...new Set(idea.flowers.map(f=>f.color))]));b.append(thumb,el('strong',name),el('small',cap(say.kinds)));b.onclick=()=>{picked=idea;error.textContent='';ideas.open(idea,`${name}: ${say.kinds}`);reply.classList.add('sr');};
+    // Drawn one at a time once the cards are up, so the press answers at once.
+    setTimeout(()=>{if(offered!==list)return;const url=ideas.picture(idea);if(!url)return;const img=el('img');img.alt='';img.src=url;thumb.replaceChildren(img);},30);
+    return b;}));
+    offer.textContent='Three more';offer.className='';ideaNote.textContent=`Three bouquets to choose from: ${list.map(i=>sentenceOf(i.flowers)).map(s=>`${s.kinds} in ${s.colors}`).join('; ')}.`;refresh();};
+  const turn=key=>rounds[key]=(rounds[key]??-1)+1;   // each size, and each bouquet liked, has its own run of ideas
+  let basis='';offer.onclick=()=>{const f=snapshot().flowers,size=sizeOf(f.length||12);if(!rounds[size]&&rounds[size]!==0)basis=paletteOf(f)?.id||'';let list;do list=ideas.three(size,basis,turn(size));while(list.some(shown));show(list);};
+  like.onclick=()=>show(ideas.like(picked,turn(`${picked.id} ${picked.palette}`)));
+  ideaMore.append(offer,like);ideaBox.append(ideaCards,ideaMore,ideaNote);sentence.after(ideaBox);
   const groupRows=el('div',undefined,'color-groups');let openKey='',openRow=null,held=new Set();
   const swatches=el('div',undefined,'builder-swatches');swatches.setAttribute('role','group');for(const [name,hex]of Object.entries(COLORS)){const b=el('button');b.type='button';b.dataset.color=name;b.style.setProperty('--color',hex);b.setAttribute('aria-label',cap(name));b.title=cap(name);b.onclick=()=>{if(b.getAttribute('aria-pressed')==='true')return;chosenPalette='';change(colorBouquet(snapshot().flowers,name,openRow.scope),`${cap(openRow.kind)} in ${name}`);};swatches.append(b);}
   const drawGroups=()=>{
@@ -203,6 +218,7 @@ export function createBuilderGuide({snapshot,commit,onPick=()=>{},restored=false
     const saying=sentenceOf(f);for(const [key,b]of Object.entries(blanks))b.textContent=saying[key]||'pick flowers';line.lastChild.hidden=!f.length;
     for(const b of panels.size.children)b.setAttribute('aria-pressed',String(f.length>0&&b.dataset.size===saying.size));
     for(const b of panels.kinds.children){const on=f.some(x=>x.species===b.dataset.kind);b.setAttribute('aria-pressed',String(on));b.disabled=on&&kindsOf(f).length===1;}
+    [...ideaCards.children].forEach((b,k)=>b.setAttribute('aria-pressed',String(shown(offered[k])&&offered[k].rounded===!!s.rounded)));like.hidden=!picked||!shown(picked);
     for(const [id,both]of paletteButtons)for(const b of both)b.setAttribute('aria-pressed',String((chosenPalette||paletteOf(f)?.id)===id));
     for(const [id,b]of arrangementButtons)b.setAttribute('aria-pressed',String((s.presentation||'vase')===id));
     const base=s.baseVase,vase=base?styledVase(base,s.vaseStyle):{},glaze=vase.color||'cream',ribbed=vase.flutes>0,vaseShape=s.vaseStyle?.shape||(base&&designedShape(base));vaseBox.hidden=(s.presentation||'vase')!=='vase'||!base;

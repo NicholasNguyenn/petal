@@ -2,7 +2,7 @@
 // solved crowns in dome-presets.js (colours are free there; ~2 ms), and the mixed bouquets carry a layout solved
 // ahead of time in ready-made-layouts.js. After changing settle.js or model.js, run `node solve-ready-made.mjs`.
 import { start, pinkRoses, naturalRoses, MIX } from './model.js';
-import { applyPalette } from './builder-guide.js';
+import { applyPalette, PALETTES } from './builder-guide.js';
 import { roundedArrangement } from './dome.js';
 import { layouts } from './ready-made-layouts.js';
 
@@ -23,6 +23,43 @@ export const READY_MADE = [
   { id: 'bud-vase', name: 'Bud vase', note: '3 mixed stems', pieces: 15, make: () => numbered(start('one peach ranunculus, one anemone and one lavender')) },
   { id: 'single-rose', name: 'Single rose', note: 'one stem', pieces: 7, make: () => numbered(start('one rose')).map((f) => ({ ...f, mm: 75 })) },
 ];
+
+// "Show me three" (builder-guide.js) offers these recipes in any palette: some ready-mades, and the ones below, picked
+// by eye from about twenty. Their layouts come from solve-ready-made.mjs too.
+export const RECIPES = [
+  { id: 'small-roses', size: 'small', make: () => numbered(start('four roses and one lavender')) },
+  { id: 'small-garden', size: 'small', make: () => numbered(start('two roses, two ranunculus and one tulip')) },
+  { id: 'small-tulips', size: 'small', make: () => numbered(start('three tulips and two lavender')) },
+  { id: 'small-cosmos', size: 'small', make: () => numbered(start('three cosmos and two lavender')) },
+  ...['garden-mix', 'red-dozen', 'lilac-meadow', 'quiet-white', 'sunny-day'].map((id) => ({ ...READY_MADE.find((r) => r.id === id), size: 'medium' })),
+  { id: 'large-garden', size: 'large', make: () => numbered(start('eight roses, six ranunculus and four tulips')) },
+  { ...READY_MADE.find((r) => r.id === 'peach-cream'), size: 'large' },
+  { id: 'large-tulips', size: 'large', make: () => numbered(start('ten tulips and eight ranunculus')) },
+  { id: 'large-daisies', size: 'large', make: () => numbered(start('seven roses, five daisies, four ranunculus and two lavender')) },
+  { id: 'large-meadow', size: 'large', make: () => numbered(start('seven tulips, six daisies and five lavender')) },
+  { id: 'grand-garden', size: 'very large', make: () => numbered(start('twelve roses, ten ranunculus and eight tulips')) },
+  { ...READY_MADE.find((r) => r.id === 'pink-crown'), size: 'very large' },
+  { id: 'grand-lavender', size: 'very large', make: () => numbered(start('twelve roses, eight ranunculus, six tulips and four lavender')) },
+  { id: 'grand-daisies', size: 'very large', make: () => numbered(start('ten roses, eight daisies, seven tulips and five ranunculus')) },
+];
+const wrap = (n, size) => ((n % size) + size) % size;
+function idea(recipe, palette) {
+  const flowers = applyPalette(recipe.make(), palette.id), rounded = !!recipe.rounded;
+  return { id: recipe.id, palette: palette.id, flowers, rounded, layout: rounded ? roundedArrangement(flowers) : storedLayout(flowers) };
+}
+// Three finished bouquets of one size, each of other flowers in other colors. The first starts from the palette in
+// use. `round` counts the presses; no bouquet comes back before every recipe has been shown in all eight palettes.
+export function threeIdeas(size, paletteId, round = 0) {
+  const recipes = RECIPES.filter((r) => r.size === size), from = Math.max(0, PALETTES.findIndex((p) => p.id === paletteId));
+  return [0, 1, 2].map((k) => { const i = 3 * round + k, r = i % recipes.length;
+    return idea(recipes[r], PALETTES[wrap(from + 5 * r + Math.floor(i / recipes.length), PALETTES.length)]); });
+}
+// Three near one of those: the same flowers in two other palettes, then other flowers in the same one.
+export function ideasLike({ id, palette }, round = 0) {
+  const own = RECIPES.find((r) => r.id === id), others = RECIPES.filter((r) => r.size === own.size && r !== own), at = PALETTES.findIndex((p) => p.id === palette);
+  const near = (k) => PALETTES[wrap(at + 1 + (2 * round + k) % (PALETTES.length - 1), PALETTES.length)];
+  return [idea(own, near(0)), idea(own, near(1)), idea(others[round % others.length], PALETTES[at])];
+}
 
 // A stored layout for any bouquet whose flowers have the same shapes in the same order (colours and ids may
 // differ), with its positions moved onto these flowers' ids. Null when none matches.
