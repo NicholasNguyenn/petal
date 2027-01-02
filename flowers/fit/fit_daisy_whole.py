@@ -2,6 +2,8 @@
 #   python -I fit_daisy_whole.py <meshy.stl> <out folder> [width 55] [cut mm] [centre radius mm]
 #   --name=sunflower-whole names the files for another flat flower (default daisy-whole).
 #   --stretch=17.3,1.25 makes the petals longer: 1.25 times from radius 17.3 mm outward, then back to the full width.
+#   --tall=1.3 makes the whole flower 1.3 times taller, for a centre too low to cover the peg (8 mm above its floor).
+#   --floor=12.5 widens the hidden 2 mm floor to radius 12.5 mm, to close gaps between the petal roots.
 #   --row=15,2 lays a second copy of the petals under the first, turned 15 deg and 2 mm lower, to close gaps.
 #   --thick=0.5 thickens the petals downward by 0.5 mm, for a sculpt whose rims are under 1.2 mm.
 #   --widen=0.15 thickens upright petals by 0.15 mm on every side.
@@ -28,6 +30,7 @@ if len(m.faces) > 90000:  # Meshy gives ~300k faces; 80k keeps every bead at 55 
 log = lambda *a: print(*a, flush=True)
 log('faces', len(m.faces), 'watertight', m.is_watertight)
 k = D / m.extents[:2].max(); c = m.bounds.mean(0); v = (m.vertices - [c[0], c[1], m.bounds[0, 2]]) * k
+v[:, 2] *= float(opt('tall', 1))
 if STRETCH:
   r0, s = map(float, STRETCH.split(',')); r = np.hypot(v[:, 0], v[:, 1]); far = r > r0
   v[far, :2] *= ((r0 + (r[far] - r0) * s) / r[far])[:, None]; v[:, :2] *= D / np.ptp(v[:, :2], axis=0).max()
@@ -70,7 +73,7 @@ def save(p, name):
   tm.Trimesh(o.vert_properties[:, :3], o.tri_verts).export(os.path.join(out, name)); print(name, 'height', round(p.bounding_box()[5], 2), 'vol', round(p.volume()))
 if SOLID:
   log('fill45'); save(fill45(t, top) + cyl(*map(float, SOLID.split(','))), f'{NAME}-{round(D)}mm-core.stl'); sys.exit()
-log('fill45'); ring = fill45(t, top) + cyl(RC + 1.5, FLOOR)  # solid floor disc under the centre
+log('fill45'); ring = fill45(t, top) + cyl(float(opt('floor', RC + 1.5)), FLOOR)  # solid floor disc under the centre
 ring = ring - cyl(RC + GAP, 60, FLOOR) - cyl(SLIDE_D / 2, 20, -5) - md.Manifold.cylinder(0.5, 3.2, 2.7, 96).translate((0, 0, -0.01))
 log('cut ring'); fill = fill_down(whole ^ cyl(RC + 1, 60, 0), top)
 log('centre'); cap = (fill ^ cyl(RC - GAP, 60, FLOOR)).translate((0, 0, -FLOOR))

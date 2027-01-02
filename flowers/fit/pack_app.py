@@ -26,6 +26,8 @@ PARTS = {
   'sunflower-disc': ('sunflower-whole-centre-core-65mm.stl', 'Sunflower seed disc', 30000, CAP, 3.45, 8.45),
   'anemone-petals': ('anemone-whole-ring-60mm.stl', 'Anemone petals', 40000, SLIDE, 3.25, 2.05),
   'anemone-centre': ('anemone-whole-centre-core-60mm.stl', 'Anemone centre', 30000, CAP, 3.45, 8.45),
+  'cosmos-petals': ('cosmos-whole-ring-60mm.stl', 'Cosmos petals', 50000, SLIDE, 3.25, 2.05),
+  'cosmos-centre': ('cosmos-whole-centre-core-60mm.stl', 'Cosmos centre', 30000, CAP.replace('d2 = 1.6, h = 2.01', 'd2 = 3, h = 1.31'), 3.45, 8.45),
   'dahlia': ('dahlia-whole-70mm-core.stl', 'Dahlia', 50000, 'rib_hole();', 3.45, 8.45),
   'peony': ('peony-whole-70mm-core.stl', 'Peony', 70000, 'rib_hole();', 3.45, 8.45),
   'ranunculus': ('ranunculus-whole-50mm-core.stl', 'Ranunculus', 60000, 'rib_hole();', 3.45, 8.45),
@@ -63,6 +65,11 @@ def unsupported(m):  # what a slicer sees: mm2 of each layer more than 0.2 mm (4
     below = cs
   return total
 
+def roof(m):  # thinnest plastic (mm, straight up) over the socket, at 17 points within 2 mm of the axis
+  dots = [md.CrossSection.square((.02, .02), True).translate((r * np.cos(w), r * np.sin(w))) for r in (0, 1, 2) for w in np.arange(8 if r else 1) * np.pi / 4]
+  layers = [m.slice(z) for z in np.arange(4, m.bounding_box()[5], 0.1)]
+  return min(sum(0.1 for c in layers if not (c ^ d).is_empty()) for d in dots)
+
 for name in sys.argv[1:] or PARTS:
   src, title, faces, cut, sock_r, sock_z = PARTS[name]
   m = tm.load_mesh(os.path.join(OUT, src))
@@ -86,6 +93,7 @@ for name in sys.argv[1:] or PARTS:
     t = tm.load_mesh(os.path.join(d, 'cut.stl'), process=True)
   b = manifold(t.vertices, t.faces).decompose()
   print(name, "bodies", sorted(round(x.volume(), 2) for x in b)); b = [max(b, key=lambda x: x.volume())]; assert b[0].status() == md.Error.NoError, name
+  over = roof(b[0]) if 'rib_hole' in cut else 9; assert over > 0.75, (name, 'only', round(over, 1), 'mm over the socket')  # the daisy centre shipped with 0.4
   o = max(b[0].simplify(0.005).decompose(), key=lambda x: x.volume()).to_mesh()  # drops zero-thickness slivers left by the cut
   v, f = o.vert_properties[:, :3].astype('<f4'), o.tri_verts.astype('<u4')
   _, same = np.unique(v, axis=0, return_inverse=True); again = np.bincount(same.ravel())[same.ravel()] > 1

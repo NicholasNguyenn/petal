@@ -673,3 +673,12 @@ Known and not changed: a loose bouquet's preview lets flower heads overlap by up
 - **Head weights.** `HEAD_GRAMS` for the ranunculus and the peony comes from the slicer. The volume estimate used before says 40 to 60% too much for solid blooms.
 - **Ready-made bouquets.** Every one with a ranunculus or a peony was settled again and looked at. Quiet white and large-daisies got new seeds. The same seed settles differently in Node and in Chrome, so pick seeds from Node's results, as `solve-ready-made.mjs` makes them.
 - **Not checked:** no physical print yet.
+
+## 2027-01-01 — The cosmos is one Meshy sculpt, and no flower is code-made any more
+
+- **Why.** The code-made one had eight separate paddles with see-through gaps, teeth like a saw and a smooth egg for a centre.
+- **What.** One Meshy job, 10 credits, one image, cut in two like the daisy: a petal ring in the flower's color and a yellow beaded centre.
+- **A hole nothing caught.** The first fit had a pinhole in the top of the centre: the sculpt was low and the socket's pointed roof broke through it. It was one watertight body and sliced without warnings, so only the picture showed it. The flower is now 1.4 times taller, this socket has a flatter roof, and `pack_app.py` refuses a part with under 0.8 mm over its socket.
+- **The daisy centre has only 0.4 mm there.** It is not open, but it is thin. It was left alone because shipped flowers keep their shapes. Repacking it is free.
+- **Less code.** The recipes that drew code-made heads (`HEADS`, `vary`, `spread`, `CORES`) are gone from `model.js`. Only the sepal star and the hidden joints are still drawn by code.
+- **Not checked:** no physical print yet.

@@ -77,3 +77,13 @@ Each is **one Meshy job, sculpted whole, then cut** along the colour line. Code 
 - **Stages:** one sculpt serves open, half-open and bud at their own sizes, as the daisy's does.
 - **Views:** the flat ones from straight above. Dahlia, peony and ranunculus from about 35 degrees above, so Meshy sees
   the dome's side too.
+
+## Done (1 January 2027)
+
+![The whole set after the work: rose, peony, dahlia, ranunculus, sunflower; daisy, anemone, cosmos, half-open and open tulip](screenshots/flowers-after-2027-01-01.png)
+
+- **In the app:** sunflower, anemone, dahlia, peony, ranunculus and cosmos. No flower is code-made any more. The cosmos went ahead of
+  gerbera and hydrangea because it was the last code-made flower left.
+- **Spent:** 60 Meshy credits (6 jobs), 7 images, 6 downloads. 200 credits and 4 downloads were left.
+- **Next, if more credits are allowed:** gerbera and hydrangea, as ranked above.
+- **Still to do:** print one of each. None of the six has been printed yet.

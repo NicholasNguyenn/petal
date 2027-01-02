@@ -125,7 +125,7 @@ function daisyEye({ d, h, ring } = centerSize({}), color = COLORS.yellow) {
   return g;
 }
 
-const MESH_NAMES = { 'daisy-ring': 'Daisy petal ring', 'daisy-centre': 'Daisy center', 'tulip-open': 'Open tulip cup', 'tulip-stamens': 'Tulip stamens', 'tulip-half': 'Half-open tulip', 'lavender-spike': 'Lavender spike', 'sunflower-ring': 'Sunflower petal ring', 'sunflower-disc': 'Sunflower seed disc', 'anemone-petals': 'Anemone petals', 'anemone-centre': 'Anemone center', dahlia: 'Dahlia', peony: 'Peony', ranunculus: 'Ranunculus' };
+const MESH_NAMES = { 'daisy-ring': 'Daisy petal ring', 'daisy-centre': 'Daisy center', 'tulip-open': 'Open tulip cup', 'tulip-stamens': 'Tulip stamens', 'tulip-half': 'Half-open tulip', 'lavender-spike': 'Lavender spike', 'sunflower-ring': 'Sunflower petal ring', 'sunflower-disc': 'Sunflower seed disc', 'anemone-petals': 'Anemone petals', 'anemone-centre': 'Anemone center', dahlia: 'Dahlia', peony: 'Peony', ranunculus: 'Ranunculus', 'cosmos-petals': 'Cosmos petal ring', 'cosmos-centre': 'Cosmos center' };
 // Use the actual indexed print surface, including the keyed underside.
 function gardenGeo(dims) {
   const key = JSON.stringify(dims);

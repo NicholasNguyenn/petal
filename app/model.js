@@ -15,10 +15,9 @@ export const SPECIES = {
   lavender: { plural: 'lavender', color: 'lavender', bloomMm: null, sepals: false, leaves: 0, center: false, shape: null, order: 4 },
   peony: { plural: 'peonies', color: 'blush', bloomMm: 70, sepals: true, leaves: 1, center: false, shape: 'round', order: 9 },
   sunflower: { plural: 'sunflowers', color: 'yellow', bloomMm: 65, sepals: false, leaves: 1, center: true, shape: 'pointed', order: 8 },
-  // center: true is the daisy's; an object sizes another printed center ({ d, h, ring, color }; centerSize()).
   ranunculus: { plural: 'ranunculus', color: 'coral', bloomMm: 50, sepals: true, leaves: 1, center: false, shape: 'round', order: 5 },
   anemone: { plural: 'anemones', color: 'white', bloomMm: 60, sepals: false, leaves: 1, center: true, shape: 'round', order: 6 },
-  cosmos: { plural: 'cosmos', color: 'berry', bloomMm: 60, sepals: false, leaves: 1, center: { d: 14, h: 8.5, ring: 0, color: 'yellow' }, shape: 'round', order: 7 },
+  cosmos: { plural: 'cosmos', color: 'berry', bloomMm: 60, sepals: false, leaves: 1, center: true, shape: 'round', order: 7 },
 };
 
 export const LIMITS = { flowers: 40, minMm: 40, maxMm: 110, minWidth: 0.75, maxWidth: 1.5 };
@@ -33,7 +32,7 @@ let nextId = 1;
 // bud, with SIZES varying neighbours a little more.
 export const STAGES = ['open', 'half', 'bud'];
 const STAGE_SIZE = { open: 1.1, half: 0.95, bud: 0.8 };
-// Each stage also comes in three forms (see vary()); the j-th flower of a species and stage takes form j % 3.
+// Each stage also comes in three forms (the rose draws them); the j-th flower of a species and stage takes form j % 3.
 export const FORMS = ['classic', 'relaxed', 'tight'];
 // Tulips come as cups and buds: a fresh tulip is a closed cup, and one opens flat only in warmth or past its
 // best. Open is still a stage to pick on the flower's tag.
@@ -895,52 +894,6 @@ function rosePoint(p, u, v, under) {
 
 
 const ROSE_SEPALS = [{ ...SEPALS[0], petal: { ...SEPALS[0].petal, width: 10 } }];
-const HEADS = {
-  // Two rings of three broad, deeply cupped petals with soft points, overlapping into a tulip's egg-shaped cup;
-  // each curls up and in from the hub, which rounds the cup's base instead of making a cone. The rings lean out
-  // less as the tulip closes (open, half-open, bud). Checked through serve.build_piece at 45 mm: 3.0 / 6.3 / 8.3 mm²
-  // of residual overhang, below the 10 mm² warning threshold. Rounded tips overhung (their flat top edge folds over once curled), and more
-  // curl than this tips the petals past vertical, so maxCurl stops the tight form from curling them further.
-  // Width stays at most 1. Larger closed cups ease their curl and support their inner roots; scaling the small
-  // bud unchanged made unsupported lips at 110 mm. Open flowers keep their original curves.
-  tulip: (width, stage, extra = 0, mm = 45) => {
-    const w = Math.min(width, 1), [a, b, curl, inCurl, tip, inLen] = { open: [50, 56, 0.24, 0.26, 0.05, 48], half: [55, 60, 0.32, 0.3, 0.02, 45], bud: [60, 66, 0.4, 0.3, 0, 41] }[stage];
-    return [
-      { n: 3, r: 4.5, h: 0, tilt: a, phase: 0, flat: false, petal: P(52, 34 * w, 0.55, { curl, tip, point: 0.35, root: 0.5, maxCurl: curl + 0.04 }) },
-      { n: 3, r: 3.6, h: 0, tilt: b, phase: 60, flat: false, petal: P(inLen, 27 * w, 0.58, { curl: inCurl, tip, point: 0.35, root: 0.5, maxCurl: inCurl + 0.04 }) }];
-  },
-  // Eight wedge petals, broad and blunt at the end with three small teeth, around a small gold center.
-  cosmos: (w, stage) => {
-    const [len, curl, cup] = { open: [29, 0.05, 0.16], half: [27, 0.09, 0.22], bud: [21, 0.15, 0.3] }[stage];
-    return [{ n: 8, r: 5, h: 0, tilt: 0, phase: 0, flat: true, petal: P(len, 16.5 * w, cup, { thick: 1.8, curl, trunc: 0.22, notch: 0.07 }) }];
-  },
-  // Alternating rays leave a readable scalloped edge; short inner rays make a gentle cushion.
-  // Every ray is bed-backed, so the deeper channel needs no unsupported shell.
-  daisy: (w, stage) => ({
-    open: [
-      { n: 9, r: 6, h: 0, tilt: 0, phase: 0, flat: true, petal: P(29, 10.5*w, .55, {thick:1.9,curl:.075}) },
-      { n: 9, r: 6, h: 0, tilt: 0, phase: 20, flat: true, petal: P(25.5, 10*w, .55, {thick:2.2,curl:.065}) },
-      { n: 9, r: 5.8, h: 0, tilt: 0, phase: 10, flat: true, petal: P(18.5, 9*w, .58, {thick:2.8,curl:.055}) }],
-    half: [
-      { n: 9, r: 6, h: 0, tilt: 0, phase: 0, flat: true, petal: P(28, 9*w, .5, {thick:1.9,curl:.075}) },
-      { n: 9, r: 6, h: 0, tilt: 0, phase: 20, flat: true, petal: P(24.5, 8.6*w, .5, {thick:2.2,curl:.065}) }],
-    bud: [{ n: 12, r: 6.3, h: 0, tilt: 0, phase: 0, flat: true, petal: P(18, 10*w, .48, {thick:1.9,curl:.075}) }],
-  })[stage],
-};
-
-// Roses vary their spiral and overlap in roseTiers. Other species vary the
-// opening angle and width of their existing rings, preserving print slopes.
-const FORM = [{ extra: 0, heart: 0, outer: 0, width: 1, curl: 0 }, { extra: 0, heart: -8, outer: 0, width: 1.08, curl: 0 },
-  { extra: -2, heart: 6, outer: 3, width: 0.86, curl: 0.06 }];
-function vary(tiers, form = 0) {
-  const v = FORM[form], shells = tiers.filter((t) => !t.flat), low = Math.min(...shells.map((t) => t.tilt));
-  return tiers.map((t, k) => {
-    const heart = k >= tiers.length * 0.4, tilt = t.tilt + (heart ? v.heart : v.outer);
-    return { ...t, ...(!t.flat && { tilt: Math.min(88, Math.max(48, heart ? low + 2 : 48, tilt)) }),
-      petal: { ...t.petal, ...(t.flat ? { width: t.petal.width * v.width } : { width: t.petal.width * Math.min(1, v.width), curl: Math.min(t.petal.maxCurl ?? Infinity, t.petal.curl + v.curl) }) } };
-  });
-}
-
 // The petal surface: the preview mesh, the size calculation and scad/parts.scad (ported) all use it.
 // u runs base to tip, v across; under = the underside.
 // point blends the rounded outline (0) into the pointed one (1); pointed alone means 1. root keeps that fraction of
@@ -966,31 +919,6 @@ export function petalPoint(p, u, v, under = false) {
   return [len * u * (1 - 0.25 * Math.abs(curl) * u) * notch, v * w, z];
 }
 
-// Widest point across the petals at scale 1, so a head prints at the requested bloom size.
-function spread(tiers) {
-  if (tiers[0].petal.rose) {
-    let radius = 0;
-    for (const { petal } of tiers) {
-      const [nu, nv] = petalGrid(petal);
-      for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) {
-        const [, y, z] = rosePoint(petal, i / nu, 2 * j / nv - 1, true);
-        radius = Math.max(radius, Math.hypot(y, z));
-      }
-    }
-    return 2 * radius;
-  }
-  let r = 0;
-  for (const t of tiers) {
-    const c = Math.cos((t.tilt * Math.PI) / 180), s = Math.sin((t.tilt * Math.PI) / 180);
-    for (let i = 0; i <= 20; i++) for (let j = 0; j <= 8; j++) {
-      const [x, y, z] = petalPoint(t.petal, i / 20, j / 4 - 1);
-      r = Math.max(r, Math.hypot(t.r + x * c - z * s, y));
-    }
-  }
-  return 2 * r;
-}
-
-const CORES = { rose: [[9.6, 0], [10.5, 3], [7.1, 10], [4.4, 16.8]], tulip: [[6, 0], [6.6, 3], [6.2, 8], [4, 11], [1.5, 13]] };
 // A printed center: the daisy's (DAISY_CENTER) unless sized. ring widens its foot into a ring of stamen nubs.
 export const centerSize = (piece) => ({ d: DAISY_CENTER.diameter, h: DAISY_CENTER.height, ring: 0, ...piece.dims });
 // What serve.py needs to print one design() piece.
@@ -998,14 +926,14 @@ export const pieceGeometry = (p) => ({ piece: p.piece, ...(p.tiers && { tiers: p
 // Flat Meshy flowers sculpted whole, then cut in two: petal ring, centre pressed on the peg above it, its colour, and
 // the bloom size they were fitted at (flowers/README.md).
 const RINGED = { daisy: ['daisy-ring', 'daisy-centre', 'yellow', 55], sunflower: ['sunflower-ring', 'sunflower-disc', 'brown', 65],
-  anemone: ['anemone-petals', 'anemone-centre', 'ink', 60] };
+  anemone: ['anemone-petals', 'anemone-centre', 'ink', 60], cosmos: ['cosmos-petals', 'cosmos-centre', 'yellow', 60] };
 // Full Meshy blooms of one colour, on a sepal star: the mesh and the bloom size it was fitted at.
 const ONE_PART = { dahlia: ['dahlia', 70], peony: ['peony', 70], ranunculus: ['ranunculus', 50] };
 // The pieces of one flower's head, bottom up, with each piece's height in the stack.
 export function design(f) {
   // The Meshy lavender spike (flowers/README.md): one size, as lavender has no bloom size; 15 mm across, 60 mm tall.
   if (f.species === 'lavender') return [{ piece: 'head', role: 'bloom', color: f.color, dims: meshDims('lavender-spike', 15, 15), z: 0 }];
-  const s = SPECIES[f.species], form = f.form || 0, stage = f.stage || 'open';
+  const form = f.form || 0, stage = f.stage || 'open';
   if (f.species === 'rose') return [
     { piece: 'head', role: 'sepals', color: 'green', tiers: ROSE_SEPALS, scale: f.mm / { open: 55, half: 49, bud: 40 }[stage], z: 0 },
     { piece: 'head', role: 'bloom', color: f.color, dims: gardenRose(f.mm, f.width ?? 1, form, stage), z: LAYER },
@@ -1023,28 +951,9 @@ export function design(f) {
     return [{ piece: 'head', role: 'bloom', color: f.color, dims: cup, z: 0 },
       { piece: 'head', role: 'stamens', color: 'yellow', dims: meshDims('tulip-stamens', f.mm, 45), z: LAYER * cup.garden[2] }];
   }
-  if (ONE_PART[f.species]) {
-    const [mesh, mm] = ONE_PART[f.species];
-    return [{ piece: 'head', role: 'sepals', color: 'green', tiers: SEPALS, scale: f.mm / mm, z: 0 },
-      { piece: 'head', role: 'bloom', color: f.color, dims: meshDims(mesh, f.mm, mm), z: LAYER }];
-  }
-  const base = HEADS[f.species](f.width, stage, 0, f.mm);
-  // A rose is sized to its widest outer wall. Other forms retain their classic scale.
-  const tiers = form ? vary(HEADS[f.species](f.width, stage, FORM[form].extra, f.mm), form) : base;
-  const scale = f.mm / spread(base), out = [];
-  let z = 0;
-  if (s.sepals) {
-    out.push({ piece: 'head', role: 'sepals', color: 'green', tiers: SEPALS, scale, z });
-    z += LAYER;
-  }
-  out.push({ piece: 'head', role: 'bloom', color: f.color, tiers, scale, z,
-    // A flared support cup under upright petals holds up their roots.
-    // The tulip's is slim and stays inside its petals: the wide one showed below them as a skirt.
-    // The tulip's only rounds the hub's shoulder (HUB_D 12, 10 high) inside its broad petal roots.
-    ...(tiers.some((t) => !t.flat) && { core: CORES[f.species] }) });
-  if (s.center) out.push(s.center === true ? { piece: 'center', color: 'yellow', z: z + LAYER }
-    : { piece: 'center', color: s.center.color, z: z + LAYER, dims: { d: s.center.d, h: s.center.h, ring: s.center.ring } });
-  return out;
+  const [mesh, mm] = ONE_PART[f.species];
+  return [{ piece: 'head', role: 'sepals', color: 'green', tiers: SEPALS, scale: f.mm / mm, z: 0 },
+    { piece: 'head', role: 'bloom', color: f.color, dims: meshDims(mesh, f.mm, mm), z: LAYER }];
 }
 
 const cap = (t) => `${t[0].toUpperCase()}${t.slice(1)}`;
