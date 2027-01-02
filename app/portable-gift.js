@@ -1,3 +1,5 @@
+import { design } from './model.js';
+import { decodeGift } from './gift-data.js';
 // The runtime is built locally; no model, delivery service or account is involved.
 const scriptSafe = value => value.replace(/<\/script/gi, '<\\/script');
 export function makePortableGift(packet, { html, css, runtime }) {
@@ -21,6 +23,12 @@ export async function inlineFonts(css, load = fetch) {
   }
   return css;
 }
+// The runtime holds every sculpted flower, 0.4 to 3 MB each. A gift only draws its own, so the others stay behind.
+export function onlyMeshesOf(flowers, runtime, sources) {
+  const used = new Set(flowers.flatMap(design).filter(p => p.dims?.garden).map(({ dims: { mesh, roseStage = 'open' } }) => mesh ?? roseStage));
+  for (const [name, data] of Object.entries(sources)) if (!used.has(name)) runtime = runtime.replace(data, '');
+  return runtime;
+}
 export async function downloadGift(packet) {
   const names = ['receive.html','receive.css','gift-runtime.js'];
   const values = await Promise.all(names.map(async name => {
@@ -29,6 +37,7 @@ export async function downloadGift(packet) {
     return response.text();
   }));
   values[1] = await inlineFonts(values[1]);
+  values[2] = onlyMeshesOf((await decodeGift(packet)).flowers, values[2], (await import('./garden-rose.js')).sources);
   const html = makePortableGift(packet, Object.fromEntries(['html','css','runtime'].map((key,i)=>[key,values[i]])));
   const url = URL.createObjectURL(new Blob([html], {type:'text/html'}));
   const a = document.createElement('a'); a.href=url; a.download='petal-gift.html'; document.body.append(a);a.click();a.remove();

@@ -1,4 +1,5 @@
-import {makePortableGift} from './portable-gift.js';
+import {makePortableGift,onlyMeshesOf} from './portable-gift.js';
+import {sources} from './garden-rose.js';
 import {encodeGift} from './gift-data.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -14,4 +15,8 @@ const html=makePortableGift(await encodeGift({v:1,flowers,message:'$& </script> 
 assert.ok(!/<script[^>]+src=|<link[^>]+href=/i.test(html),'the actual gift must not depend on external scripts/styles');
 const inline=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];assert.equal(inline.length,2);
 for(const script of inline)new vm.Script(script[1]);
+// A gift carries its own flowers' meshes and no others.
+for(const [name,data] of Object.entries(sources))assert.ok(runtime.includes(data),`${name}: gift-runtime.js is out of date, run node build.mjs`);
+const daisies=onlyMeshesOf(start('two daisies'),runtime,sources);new vm.Script(daisies);
+assert.deepEqual(Object.keys(sources).filter(name=>daisies.includes(sources[name])).sort(),['daisy-centre','daisy-ring']);
 console.log('Actual gift HTML: two valid inline scripts and no external resources, including replacement-token and script-boundary messages.');

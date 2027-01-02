@@ -307,7 +307,7 @@ body.rounded .demo { display: none; }
 .tag-controls { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:8px 12px; padding-top:10px; border-top:1px solid var(--paper-edge); }
 .tag-controls:empty { display:none; }
 .tag-label { font-size:13px; font-weight:700; color:var(--ink-soft); }
-.tag-swatches { display:flex; flex-wrap:wrap; gap:5px 3px; }
+.tag-swatches { display:flex; flex-wrap:wrap; gap:5px 2px; }
 .tag-swatches button { width:18px; height:18px; padding:0; border-radius:50%; border:1px solid #254b3860; background:var(--color); cursor:pointer; }
 .tag-swatches button[aria-pressed="true"] { outline:2px solid var(--ink); outline-offset:2px; }
 .stepper { display:inline-flex; align-items:center; justify-self:start; border:1px solid var(--paper-edge); border-radius:8px; overflow:hidden; background:#fffdf7; }
@@ -345,7 +345,7 @@ body.rounded .demo { display: none; }
   .sheet .tag-name { font-size:20px; }
   .sheet #tag-close { width:44px; height:44px; margin:0 -14px 0 0; }
   .sheet .tag-controls { border-top:0; padding-top:0; }
-  .sheet .tag-swatches { display:grid; grid-template-columns:repeat(6,44px); justify-content:space-between; gap:0; grid-column:1 / -1; }
+  .sheet .tag-swatches { display:grid; grid-template-columns:repeat(auto-fill,44px); justify-content:space-between; gap:0; grid-column:1 / -1; }
   .sheet .tag-swatches button { width:44px; height:44px; border:6px solid transparent; background-clip:padding-box; box-shadow:inset 0 0 0 1px #254b3860; }
   .sheet .tag-swatches button[aria-pressed="true"] { outline-offset:-4px; }
   .sheet .tag-controls > .tag-label:first-child { display:none; }   /* the swatches speak for themselves */

@@ -31,7 +31,7 @@ assert.equal(supportsCrown(more),false);assert.throws(()=>crownFlowers(start('th
   assert.deepEqual(tally(mixBouquet(uneven,['rose','tulip','daisy'],5)),[3,1,1],'no kind is lost');
   const plain=colorBouquet(start('two roses'),'coral');assert.ok(mixBouquet(plain,['rose','daisy'],5).every(f=>f.color==='coral'),'new flowers take the colors there are');
   assert.equal(say(mixBouquet([],['tulip'],12)).slice(0,28),'A medium bouquet of tulips i');
-  const all=mixBouquet(roses,Object.keys(SPECIES),5);assert.equal(all.length,8);assert.match(say(all),/^A small bouquet of \w+, \w+ and 6 more in /);
+  const all=mixBouquet(roses,Object.keys(SPECIES),5);const every=Object.keys(SPECIES).length;assert.equal(all.length,every);assert.ok(say(all).includes(` and ${every-2} more in `));
   for(const kinds of [['rose'],['rose','lavender','daisy']])for(let n=3;n<=40;n++){const f=mixBouquet(uneven,kinds,n);assert.equal(f.length,n);assert.equal(new Set(f.map(x=>x.id)).size,n);}
 }
 assert.equal(JSON.stringify(input),original,'edits never mutate the prior undo state');
