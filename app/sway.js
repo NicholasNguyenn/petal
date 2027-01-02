@@ -21,12 +21,36 @@ export function swayState(foot, tip, i = 0) {
 }
 
 // Where a stem turns. A stem standing in a vase levers on its mouth, so a stem that crosses the mouth's height
-// (mouthZ) turns about the point where it crosses it: there it can't move, so it never cuts through the neck, and
-// the part below swings inside the vase out of sight. Without a vase (mouthZ null), or for a stem that doesn't
+// (mouthZ) turns about the point where it crosses it: there it can't move, so it never cuts through the neck.
+// garden.js cuts it there (cutGeometry) and leaves the part below standing still, so its foot can't swing out
+// through the vase. Without a vase (mouthZ null), or for a stem that doesn't
 // reach the mouth, it turns about its foot.
 export function swayPivot(foot, tip, mouthZ = null) {
   if (mouthZ === null || !(foot.z < mouthZ && tip.z > mouthZ)) return foot.clone();
   return foot.clone().lerp(tip, (mouthZ - foot.z) / (tip.z - foot.z));
+}
+
+// The part of a geometry above (or below) the plane z = height, its points put in the plane's frame by matrix.
+// Triangles that cross the plane are cut along it, so the two parts meet exactly.
+export function cutGeometry(geometry, matrix, height, above) {
+  const g = geometry.index ? geometry.toNonIndexed() : geometry, attributes = Object.entries(g.attributes), at = g.attributes.position;
+  const p = new THREE.Vector3(), out = attributes.map(() => []);
+  const side = Array.from({ length: at.count }, (_, i) => (p.fromBufferAttribute(at, i).applyMatrix4(matrix).z - height) * (above ? 1 : -1));
+  const put = ([i, j, t]) => attributes.forEach(([, a], k) => {
+    for (let c = 0; c < a.itemSize; c++) out[k].push(a.getComponent(i, c) * (1 - t) + a.getComponent(j, c) * t);
+  });
+  for (let i = 0; i < at.count; i += 3) {
+    const poly = [];
+    for (let k = 0; k < 3; k++) {
+      const a = i + k, b = i + (k + 1) % 3;
+      if (side[a] >= 0) poly.push([a, a, 0]);
+      if ((side[a] >= 0) !== (side[b] >= 0)) poly.push([a, b, side[a] / (side[a] - side[b])]);
+    }
+    for (let k = 1; k + 1 < poly.length; k++) [poly[0], poly[k], poly[k + 1]].forEach(put);
+  }
+  const cut = new THREE.BufferGeometry();
+  attributes.forEach(([name, a], k) => cut.setAttribute(name, new THREE.Float32BufferAttribute(out[k], a.itemSize)));
+  return cut;
 }
 
 // One spring step of dt seconds. A stem being touched is also drawn toward the turn rate carry (rad/s), as

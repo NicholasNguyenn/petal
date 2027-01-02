@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { SWAY_MAX, swayState, swayPivot, stepSway, turnFor, turned, bumpCrowns } from './sway.js';
+import { SWAY_MAX, swayState, swayPivot, cutGeometry, stepSway, turnFor, turned, bumpCrowns } from './sway.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 // Two upright 300 mm stems with a 30 mm ball of a head on each, centres gap mm apart.
@@ -82,5 +82,17 @@ const fling = (b, speed = 1.2) => { wake(b); turnFor(b.s.spin, b.s.lever, V(spee
   }
   assert.deepEqual(swayPivot(foot, tip, null), foot, 'no vase: the foot');
   assert.deepEqual(swayPivot(foot, V(40, 0, 90), mouth), foot, 'a stem that ends below the mouth: the foot');
+}
+// Cut at the mouth, the part below holds still, so a full sway can't swing the foot out through the vase. The two
+// parts meet at the cut and keep the whole surface between them.
+{
+  const area = (g) => { const a = g.attributes.position, p = [0, 1, 2].map(() => V(0, 0, 0)); let sum = 0;
+    for (let i = 0; i < a.count; i += 3) { p.forEach((q, k) => q.fromBufferAttribute(a, i + k)); sum += p[1].sub(p[0]).cross(p[2].sub(p[0])).length() / 2; }
+    return sum; };
+  const stem = new THREE.CylinderGeometry(2.5, 2.5, 300, 20).rotateX(Math.PI / 2), lean = new THREE.Matrix4().makeRotationY(0.1).setPosition(20, 0, 154);
+  const [above, below] = [true, false].map((side) => cutGeometry(stem, lean, 105, side));
+  const z = [above, below].map((g) => { const b = g.clone().applyMatrix4(lean); b.computeBoundingBox(); return b.boundingBox; });
+  assert.ok(Math.abs(z[0].min.z - 105) < 1e-3 && Math.abs(z[1].max.z - 105) < 1e-3, 'both parts end at the mouth');
+  assert.ok(Math.abs(area(above) + area(below) - area(stem.toNonIndexed())) < 0.1, 'nothing is lost at the cut');
 }
 console.log('Swaying stems settle upright, follow the pointer within SWAY_MAX, and bumped heads never pass through each other.');

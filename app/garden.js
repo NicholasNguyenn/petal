@@ -9,7 +9,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { COLORS, SPECIES, HOLDER, VASE, vaseFor, SLIM, slimTaper, slimRadius, LAYER, FILLER, THIN, SPRIG, SPRIG_FORKS, SPRIG_TIPS, PUFF_BALLS, LAVENDER, lavenderFlorets, DAISY_CENTER, KINK, arrange, design, centerSize, petalPoint, petalCup, petalGrid, leafPoint, stemPieces, slimPieces, connectorPoint, connectorOffset, stemPlan, vaseFlutes, fluted, GLAZES } from './model.js';
 
 import { landing, stemTiming, pieceTiming } from './assembly.js';
-import { swayState, swayPivot, stepSway, turnFor, bumpCrowns } from './sway.js';
+import { swayState, swayPivot, cutGeometry, stepSway, turnFor, bumpCrowns } from './sway.js';
 
 // Tag physical printed units, rather than each mesh used to draw them, with the name and size the specimen
 // plate shows for them (the same wording as the printed parts list).
@@ -868,6 +868,7 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
 
   function discard(g) {
     if (hovered === g) hover(null);
+    for (const part of [g, ...g.children]) joinStem(part);   // g, or each filler when g holds them
     g.traverse((o) => { if (o.userData.disposable) o.geometry.dispose(); });
     root.remove(g);
   }
@@ -903,7 +904,7 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
     if (marked === g) mark(null);
     if (hovered === g) hover(null);
     shed(headAt(g), g.userData.color, 5);
-    sways.delete(g);   // it lets go from wherever it leans
+    sways.delete(g); joinStem(g);   // it lets go from wherever it leans
     const up = tipOf(p).sub(footOf(p)).normalize().applyQuaternion(g.quaternion);
     g.traverse((o) => { if (o.isMesh) { o.material = Array.isArray(o.material) ? o.material.map((m) => m.clone()) : o.material.clone(); for (const m of [o.material].flat()) m.transparent = true; } });
     leaving.add({ g, from: g.position.clone(), up, t: 0 });
@@ -935,7 +936,8 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
   // Stems the pointer touches give way a little and spring back, like stems standing in a vase: a flower the pointer
   // moves across is carried a short way along with it, bumps the heads beside it and wobbles home. Only a real touch
   // counts: the pointer's path since the last frame is hit-tested against the flowers' own shapes, with the vase in
-  // front of the stems it hides. A stem turns rigidly about its foot by at most SWAY_MAX (sway.js), as a small
+  // front of the stems it hides. A stem turns rigidly by at most SWAY_MAX (sway.js) about its foot, or in a vase
+  // about the vase's mouth, where the part inside the vase is cut off and stands still. The turn is a small
   // rotation vector (axis × angle, in the root's frame) on a damped spring. Mouse and pen only, and never while
   // dragging the view, during an assembly or a glide, or with reduced motion.
   const sways = new Map(), brush = { x: 0, y: 0, vx: 0, vy: 0, t: 0, on: false, px: null, py: null };
@@ -955,7 +957,7 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
   });
   renderer.domElement.addEventListener('pointerleave', () => { brush.on = false; });
   renderer.domElement.addEventListener('pointerdown', () => { brush.on = false; });
-  const rest = (g) => { if (!glides.has(g)) { g.position.set(0, 0, 0); g.quaternion.identity(); } };
+  const rest = (g) => { joinStem(g); if (!glides.has(g)) { g.position.set(0, 0, 0); g.quaternion.identity(); } };
   function calmStems() { for (const g of sways.keys()) rest(g); sways.clear(); }
   // The flowers the pointer's path since the last frame crosses, each with the point it touched (in the root's
   // frame). The path is tested about every 10 px, at most 5 times a frame.
@@ -978,12 +980,43 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
     }
     return touched;
   }
+  // While a stem in the vase sways, only what's above the mouth moves: what's below is drawn standing still, in a
+  // group of its own, so no foot swings out through the vase. g's first child is its stem. A leaf ring isn't cut,
+  // since its blades can hang outside: it goes with the side its ring is on.
+  const halves = new Map();   // stem group -> { still, undo }
+  function cutStem(g, mouth) {
+    const still = new THREE.Group(), undo = [], toRoot = new THREE.Matrix4(), inverse = new THREE.Matrix4(), box = new THREE.Box3();
+    g.updateWorldMatrix(true, true); inverse.copy(root.matrixWorld).invert();
+    const leave = (o, geometry) => {
+      const m = new THREE.Mesh(geometry, o.userData.unwarmed || o.userData.shared || o.material);
+      m.applyMatrix4(toRoot); m.receiveShadow = true; still.add(m);
+    };
+    g.children[0].traverse((o) => {
+      if (!o.isMesh) return;
+      toRoot.multiplyMatrices(inverse, o.matrixWorld);
+      if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+      box.copy(o.geometry.boundingBox).applyMatrix4(toRoot);
+      const whole = o.parent.userData.part?.name === 'Leaf ring';
+      if (whole ? toRoot.elements[14] >= mouth : box.min.z >= mouth) return;
+      if (whole || box.max.z <= mouth) { leave(o, o.geometry); o.visible = false; undo.push(() => { o.visible = true; }); return; }
+      const uncut = o.geometry, lower = cutGeometry(uncut, toRoot, mouth, false);
+      o.geometry = cutGeometry(uncut, toRoot, mouth, true); leave(o, lower);
+      undo.push(() => { o.geometry.dispose(); lower.dispose(); o.geometry = uncut; });
+    });
+    root.add(still); halves.set(g, { still, undo });
+  }
+  function joinStem(g) {
+    const half = halves.get(g);
+    if (!half) return;
+    for (const back of half.undo) back();
+    root.remove(half.still); halves.delete(g);
+  }
   // Give a stem its spring (sway.js) the first time it's touched or bumped. In the vase it turns about the point
   // where it passes the mouth, so it can't swing through the neck; the vase's own z is the root frame's.
   function wakeStem(st) {
     const mouth = loose && looseVase.visible ? vaseSpec.profile.at(-1)[1] : null, tip = tipOf(st.p);
     const s = swayState(swayPivot(footOf(st.p), tip, mouth), tip, st.i);
-    if (s) sways.set(st.g, s);
+    if (s) { sways.set(st.g, s); if (mouth !== null && footOf(st.p).z < mouth && tip.z > mouth) cutStem(st.g, mouth); }
     return s;
   }
   // A stem's crown (a flower's head, or a filler's leaves) as one ball round its points, in the root's frame with

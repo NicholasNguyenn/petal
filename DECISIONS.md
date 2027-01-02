@@ -599,3 +599,9 @@ A second review, this time of using Petal step by step on a desktop and a phone:
 - **The server lets 128 connections wait, not 5.** With Python's default, Windows refused some of a page's files and about half of first loads lost the 3D view (6 of 12; after the change, 0 of 20).
 
 Known and not changed: a loose bouquet's preview lets flower heads overlap by up to about 7 mm, and swapping one flower in a 30-rose crown settles for about 25 seconds.
+
+## 2027-01-01 — A swaying stem only moves above the vase's mouth
+
+- **The problem.** The 2026-12-04 fix turned a whole stem about the vase mouth and assumed the part below stayed hidden inside. It didn't: at full sway its foot swung the other way, out through the wall and floor by up to 11.9 mm in the 30-rose bouquet.
+- **The fix.** A stem that starts to sway is cut at the mouth (`cutGeometry` in `app/sway.js`, `cutStem` in `garden.js`). Only the part above moves. The part below is drawn standing still, and the two are joined again when the stem comes to rest. Limiting the swing instead would have left almost none, since stems already rest against the vase.
+- **Checked.** In headless Chrome, mouse sweeps over the opening, Birthday and Sympathy bouquets put stems up to 11.9, 2.0 and 0.7 mm outside the vase before, and 0 mm after, at the same full sway. `app/sway.test.mjs` checks that the cut loses nothing and both parts end at the mouth.
