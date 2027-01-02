@@ -625,7 +625,7 @@ Known and not changed: a loose bouquet's preview lets flower heads overlap by up
 
 - **What it does.** Under the sentence, one press shows three finished bouquets of the size on show, each of other flowers in other colors. Picking one opens it at once. **Three more** moves on, and **More like this** keeps the flowers in two other palettes and the palette with other flowers.
 - **Why it is instant.** Every recipe's layout is solved ahead (`RECIPES` in `ready-made.js`, `solve-ready-made.mjs`), and colors don't move stems. Three pictures take about 0.3 s and opening one about 0.1 s in headless Chrome. Settling a new mix live took 2 to 7 s.
-- **Recipes.** 21, five or six to a size, picked by eye from about thirty tried. Mixed ones stand in the short vase: in the tall one the vase dwarfed the flowers. In eight palettes that makes 40 to 48 bouquets a size before any repeats.
+- **Recipes.** 28, six to eight to a size, picked by eye from about forty tried. Mixed ones stand in the short vase: in the tall one the vase dwarfed the flowers. In eight palettes that makes 48 to 64 bouquets a size before any repeats.
 
 ## 2027-01-01 — Sunflower, the first flower added from the new ranking
 
