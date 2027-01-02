@@ -90,7 +90,7 @@ export function shelfName({ flowers, occasion }, taken = []) {
 
 // Edits from the flower tag, to the flowers with these ids: { color }, { stage }, { mm } and { width } steps, { species } or { remove }.
 // A step stops at its limit, so a group keeps moving until all of it is there.
-const KEEPS_WIDTH = ['daisy', 'tulip', 'lavender', 'sunflower', 'peony', 'anemone'];   // sculpted heads
+const KEEPS_WIDTH = ['daisy', 'tulip', 'lavender', 'sunflower', 'peony', 'anemone', 'dahlia'];   // sculpted heads
 const within = (n, low, high) => Math.min(high, Math.max(low, n));
 export const hasPetalWidth = species => !KEEPS_WIDTH.includes(species);
 function asSpecies(f, species) {

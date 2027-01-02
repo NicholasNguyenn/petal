@@ -15,7 +15,7 @@ export const READY_MADE = [
   { id: 'pink-crown', name: 'Pink crown', note: '30 roses', pieces: 210, rounded: true, make: () => naturalRoses() },
   { id: 'red-dozen', name: 'Red dozen', note: '12 roses', pieces: 85, rounded: true, make: () => recolor(pinkRoses(12), ['red', 'red', 'berry']) },
   { id: 'peach-cream', name: 'Peach & cream', note: '18 roses', pieces: 120, rounded: true, make: () => applyPalette(pinkRoses(18), 'sunshine') },
-  { id: 'garden-mix', name: 'Garden mix', note: '13 mixed stems', pieces: 85, make: () => numbered(start()) },
+  { id: 'garden-mix', name: 'Garden mix', note: '13 mixed stems', pieces: 60, make: () => numbered(start()) },
   { id: 'lilac-meadow', name: 'Lilac meadow', note: '14 mixed stems', pieces: 55, make: () => numbered(applyPalette(start('five tulips, four daisies and five lavender'), 'lilac')) },
   { id: 'sunny-day', name: 'Sunny day', note: '12 mixed stems', pieces: 55, make: () => numbered(start('five sunflowers, four peach roses and three white lavender')) },
   { id: 'quiet-white', name: 'Quiet white', note: '12 mixed stems', pieces: 65, make: () => numbered(start(MIX)).map((f) => ({ ...f, color: f.species === 'ranunculus' ? 'cream' : 'white' })) },
