@@ -647,3 +647,11 @@ Known and not changed: a loose bouquet's preview lets flower heads overlap by up
 
 - **The problem.** Changing one rose of a 12, 18, 24 or 30-rose crown threw the crown away and settled a new dome from scratch. That was up to 25 s for 30 roses, on the bouquet the app opens with.
 - **The fix.** The crown on screen is now the starting point, as any other layout already was (`shownLayout` in `main.js`). In headless Chrome one swapped rose takes about 2 s, and a bigger flower in its place 2 to 5 s. In Node, the other flowers moved 5 mm or less for most edits. Adding a stem to a full crown can still rearrange it.
+
+## 2027-01-01 — The dahlia is one Meshy sculpt
+
+- **Why.** The code-made open dahlia was a cup standing on a flat skirt, its petals straight facets, and the half-open one looked like a water lily.
+- **What.** One Meshy job, 10 credits, one image. One printed part in the petal color on the green sepal star, with the rib hole in its solid heart. Open, half-open and bud are the same sculpt, like the daisy, and petal width no longer changes it.
+- **Simplifying rippled the underside**, which left 206 mm² of the first layer in the air. `pack_app.py` now presses the lowest 0.35 mm flat when that happens: 1.6 mm² left.
+- **Garden mix** was settled again. It prints 62 parts, 22 fewer, because it has one foliage spray where it had three baby's breath sprigs.
+- **Not checked:** no physical print yet.

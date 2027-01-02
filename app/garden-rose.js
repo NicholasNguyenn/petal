@@ -16,10 +16,11 @@ import sunflowerRing from './garden-sunflower-ring.js';
 import sunflowerDisc from './garden-sunflower-disc.js';
 import anemonePetals from './garden-anemone-petals.js';
 import anemoneCentre from './garden-anemone-centre.js';
+import dahlia from './garden-dahlia.js';
 
 export const sources = { open: data, half, bud, 'daisy-ring': daisyRing, 'daisy-centre': daisyCentre,
   'tulip-open': tulipOpen, 'tulip-stamens': tulipStamens, 'tulip-half': tulipHalf, 'lavender-spike': lavenderSpike,
-  'sunflower-ring': sunflowerRing, 'sunflower-disc': sunflowerDisc, 'anemone-petals': anemonePetals, 'anemone-centre': anemoneCentre }, masters = {};
+  'sunflower-ring': sunflowerRing, 'sunflower-disc': sunflowerDisc, 'anemone-petals': anemonePetals, 'anemone-centre': anemoneCentre, dahlia }, masters = {};
 function decode(data) {
   const raw = atob(data), bytes = new Uint8Array(raw.length);
   for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);

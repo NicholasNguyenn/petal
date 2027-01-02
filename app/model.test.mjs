@@ -226,8 +226,8 @@ assert.deepEqual(pinkRoses(24).slice(0, 18).map(({ id, ...f }) => f), eighteenRo
 // classic and its shells keep the 48° print rule. (The printed-petal check above covers every form's petals.)
 const { FORMS, STAGES } = await import('./model.js');
 for (const stage of STAGES) assert.deepEqual(new Set(dozenRoses.filter((f) => f.stage === stage).map((f) => f.form)), new Set([0, 1, 2]), `${stage} roses show every form`);
-// Daisy and tulip are one Meshy sculpt per stage, so only the procedural species have forms.
-for (const species of ['rose', 'dahlia']) for (const stage of STAGES) for (const width of [0.75, 1.5]) for (const mm of [50, 110]) {
+// The other Meshy flowers are one sculpt per stage, so only the rose has forms here.
+for (const species of ['rose']) for (const stage of STAGES) for (const width of [0.75, 1.5]) for (const mm of [50, 110]) {
   const classic = { species, stage, width, mm, form: 0 }, bloom = (f) => design(f).find((p) => p.role === 'bloom');
   for (const form of [1, 2]) {
     const f = { ...classic, form };

@@ -4,6 +4,8 @@
 #   --stretch=17.3,1.25 makes the petals longer: 1.25 times from radius 17.3 mm outward, then back to the full width.
 #   --row=15,2 lays a second copy of the petals under the first, turned 15 deg and 2 mm lower, to close gaps.
 #   --thick=0.5 thickens the petals downward by 0.5 mm, for a sculpt whose rims are under 1.2 mm.
+#   --solid=8,10.5 makes one part instead of two: no centre is cut out, and a core of radius 8 x 10.5 mm gives the
+#   socket walls (pack_app.py cuts it). Pass 0 as the centre radius.
 #   --probe prints the radial top/bottom profile to pick cut and centre radius by eye.
 # Ring: cut flat at the petal undersides (cut), overhangs filled at 45 deg (no supports), 2 mm floor
 # under the centre, 5.4 mm slide hole. Centre: the dome inside radius rc, solid from z 2 up, sits on the
@@ -13,6 +15,7 @@ sys.path[:0] = [os.environ.get('PETAL_MESH_LIB', r'C:\Users\glitc\Documents\Code
 import numpy as np, trimesh as tm, manifold3d as md
 args = [a for a in sys.argv[1:] if not a.startswith('--')]; probe = '--probe' in sys.argv
 opt = lambda k, d=None: next((a.split('=', 1)[1] for a in sys.argv if a.startswith(f'--{k}=')), d)
+SOLID = opt('solid')
 NAME, STRETCH, ROW, THICK = opt('name', 'daisy-whole'), opt('stretch'), opt('row'), float(opt('thick', 0))
 src, out = args[0], args[1]; D = float(args[2]) if len(args) > 2 else 55.0
 m = max(tm.load_mesh(src, process=True).split(only_watertight=False), key=lambda b: len(b.faces))
@@ -53,11 +56,13 @@ def fill45(t, top, dz=0.2):
   return md.Manifold.batch_boolean(slabs, md.OpType.Add)
 def fill_down(t, top, dz=0.2):  # height-field: solid straight down to the bed
   return md.Manifold.batch_boolean([t] + [md.Manifold.extrude(t.trim_by_plane((0, 0, 1), z).project(), z) for z in np.arange(dz, top, dz)], md.OpType.Add)
+def save(p, name):
+  p = max(p.decompose(), key=lambda b: b.volume()); o = p.to_mesh()
+  tm.Trimesh(o.vert_properties[:, :3], o.tri_verts).export(os.path.join(out, name)); print(name, 'height', round(p.bounding_box()[5], 2), 'vol', round(p.volume()))
+if SOLID:
+  log('fill45'); save(fill45(t, top) + cyl(*map(float, SOLID.split(','))), f'{NAME}-{int(D)}mm-core.stl'); sys.exit()
 log('fill45'); ring = fill45(t, top) + cyl(RC + 1.5, FLOOR)  # solid floor disc under the centre
 ring = ring - cyl(RC + GAP, 60, FLOOR) - cyl(SLIDE_D / 2, 20, -5) - md.Manifold.cylinder(0.5, 3.2, 2.7, 96).translate((0, 0, -0.01))
 log('cut ring'); fill = fill_down(whole ^ cyl(RC + 1, 60, 0), top)
 log('centre'); cap = (fill ^ cyl(RC - GAP, 60, FLOOR)).translate((0, 0, -FLOOR))
-def save(p, name):
-  p = max(p.decompose(), key=lambda b: b.volume()); o = p.to_mesh()
-  tm.Trimesh(o.vert_properties[:, :3], o.tri_verts).export(os.path.join(out, name)); print(name, 'height', round(p.bounding_box()[5], 2), 'vol', round(p.volume()))
 save(ring, f'{NAME}-ring-{int(D)}mm.stl'); save(cap, f'{NAME}-centre-core-{int(D)}mm.stl')

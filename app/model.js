@@ -895,17 +895,6 @@ function rosePoint(p, u, v, under) {
 
 const ROSE_SEPALS = [{ ...SEPALS[0], petal: { ...SEPALS[0].petal, width: 10 } }];
 const HEADS = {
-  // A decorative dahlia: rings of narrow, softly pointed petals, each ring shorter, steeper and turned into the gaps
-  // of the last, around a tight eye. Open adds two bed-backed skirt rings under them, which hide the support cup.
-  // Closed ones keep to the usual petal width: wider shells folded over at the edge (100-220 mm² of overhang at 110 mm;
-  // now 9 at most, in every stage and form).
-  dahlia: (w, stage) => {
-    const [t0, rings, skirt, cup] = { open: [50, 6, 2, 0.6], half: [54, 6, 0, 0.52], bud: [61, 4, 0, 0.52] }[stage], s = skirt ? w : Math.min(w, 1);
-    return [...Array.from({ length: skirt }, (_, k) => ({ n: 13, r: 8, h: 0, tilt: 0, phase: k * 13.85, flat: true,
-      petal: P(27 - 4 * k, 11.5 * w, 0.45, { pointed: true, point: 0.6, curl: 0.07 + 0.05 * k, thick: 1.7 + 0.8 * k }) })),
-    ...Array.from({ length: rings }, (_, k) => { const t = k / (rings - 1); return { n: Math.round(13 - 7 * t), r: 9 - 6 * t, h: 1 + 5 * t, tilt: t0 + (85 - t0) * t ** 0.85, phase: 6.3 + k * 17.3, flat: false,
-      petal: P(24 - 12 * t, (11 - 4.5 * t) * s, cup, { pointed: true, point: 0.6, curl: 0.03, maxCurl: 0.05, thick: 2 }) }; })];
-  },
   // Two rings of three broad, deeply cupped petals with soft points, overlapping into a tulip's egg-shaped cup;
   // each curls up and in from the hub, which rounds the cup's base instead of making a cone. The rings lean out
   // less as the tulip closes (open, half-open, bud). Checked through serve.build_piece at 45 mm: 3.0 / 6.3 / 8.3 mm²
@@ -1012,7 +1001,7 @@ function spread(tiers) {
   return 2 * r;
 }
 
-const CORES = { rose: [[9.6, 0], [10.5, 3], [7.1, 10], [4.4, 16.8]], tulip: [[6, 0], [6.6, 3], [6.2, 8], [4, 11], [1.5, 13]], ranunculus: [[10, 0], [12.5, 3], [11, 8], [6, 13], [2, 16]], dahlia: [[10, 0], [13.5, 7], [6, 13], [2, 19]] };
+const CORES = { rose: [[9.6, 0], [10.5, 3], [7.1, 10], [4.4, 16.8]], tulip: [[6, 0], [6.6, 3], [6.2, 8], [4, 11], [1.5, 13]], ranunculus: [[10, 0], [12.5, 3], [11, 8], [6, 13], [2, 16]] };
 // A printed center: the daisy's (DAISY_CENTER) unless sized. ring widens its foot into a ring of stamen nubs.
 export const centerSize = (piece) => ({ d: DAISY_CENTER.diameter, h: DAISY_CENTER.height, ring: 0, ...piece.dims });
 // What serve.py needs to print one design() piece.
@@ -1021,6 +1010,8 @@ export const pieceGeometry = (p) => ({ piece: p.piece, ...(p.tiers && { tiers: p
 // the bloom size they were fitted at (flowers/README.md).
 const RINGED = { daisy: ['daisy-ring', 'daisy-centre', 'yellow', 55], sunflower: ['sunflower-ring', 'sunflower-disc', 'brown', 65],
   anemone: ['anemone-petals', 'anemone-centre', 'ink', 60] };
+// Full Meshy blooms of one colour, on a sepal star: the mesh and the bloom size it was fitted at.
+const ONE_PART = { dahlia: ['dahlia', 70] };
 // The pieces of one flower's head, bottom up, with each piece's height in the stack.
 export function design(f) {
   // The Meshy lavender spike (flowers/README.md): one size, as lavender has no bloom size; 15 mm across, 60 mm tall.
@@ -1043,6 +1034,11 @@ export function design(f) {
     return [{ piece: 'head', role: 'bloom', color: f.color, dims: cup, z: 0 },
       { piece: 'head', role: 'stamens', color: 'yellow', dims: meshDims('tulip-stamens', f.mm, 45), z: LAYER * cup.garden[2] }];
   }
+  if (ONE_PART[f.species]) {
+    const [mesh, mm] = ONE_PART[f.species];
+    return [{ piece: 'head', role: 'sepals', color: 'green', tiers: SEPALS, scale: f.mm / mm, z: 0 },
+      { piece: 'head', role: 'bloom', color: f.color, dims: meshDims(mesh, f.mm, mm), z: LAYER }];
+  }
   const base = HEADS[f.species](f.width, stage, 0, f.mm);
   // A rose is sized to its widest outer wall. Other forms retain their classic scale.
   const tiers = form ? vary(HEADS[f.species](f.width, stage, FORM[form].extra, f.mm), form) : base;
@@ -1053,10 +1049,10 @@ export function design(f) {
     z += LAYER;
   }
   out.push({ piece: 'head', role: 'bloom', color: f.color, tiers, scale, z,
-    // A flared support cup under upright petals holds up their roots (roses, tulips, dahlias print without overhang).
+    // A flared support cup under upright petals holds up their roots (ranunculus prints without overhang).
     // The tulip's is slim and stays inside its petals: the wide one showed below them as a skirt.
     // The tulip's only rounds the hub's shoulder (HUB_D 12, 10 high) inside its broad petal roots; the
-    // ranunculus's and the dahlia's sit just inside their outer rings.
+    // ranunculus's sits just inside its outer ring.
     ...(tiers.some((t) => !t.flat) && { core: CORES[f.species] }) });
   if (s.center) out.push(s.center === true ? { piece: 'center', color: 'yellow', z: z + LAYER }
     : { piece: 'center', color: s.center.color, z: z + LAYER, dims: { d: s.center.d, h: s.center.h, ring: s.center.ring } });

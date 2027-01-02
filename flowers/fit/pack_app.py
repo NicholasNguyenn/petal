@@ -26,6 +26,7 @@ PARTS = {
   'sunflower-disc': ('sunflower-whole-centre-core-65mm.stl', 'Sunflower seed disc', 30000, CAP, 3.45, 8.45),
   'anemone-petals': ('anemone-whole-ring-60mm.stl', 'Anemone petals', 40000, SLIDE, 3.25, 2.05),
   'anemone-centre': ('anemone-whole-centre-core-60mm.stl', 'Anemone centre', 30000, CAP, 3.45, 8.45),
+  'dahlia': ('dahlia-whole-70mm-core.stl', 'Dahlia', 50000, 'rib_hole();', 3.45, 8.45),
 }
 HEAD = ('//! {} by Nicholas Nguyen via Meshy 6 Lite, adapted for Petal (keyed joint, support-free base). CC BY 4.0 '
         'https://creativecommons.org/licenses/by/4.0/ https://www.meshy.ai/ Little-endian vertex and socket counts, '
@@ -69,6 +70,8 @@ for name in sys.argv[1:] or PARTS:
   o = fill(a).to_mesh(); v, f = o.vert_properties[:, :3], o.tri_verts
   if len(f) > faces: v, f = fs.simplify(v, f, 1 - faces / len(f))
   core = manifold(v, f); assert core.status() == md.Error.NoError, name
+  if unsupported(core) > 10:  # decimation ripples a wide flat underside: press the first 0.35 mm flat on the bed again
+    core = core + md.Manifold.extrude(core.slice(0.35), 0.35); v, f = (o := core.to_mesh()).vert_properties[:, :3], o.tri_verts
   gap = unsupported(core)  # before the joint is cut: its ceiling is a short bridge
   assert gap <= 10, (name, gap)  # the app's per-face overhang budget; serve.py leaves these parts to this check
   with tempfile.TemporaryDirectory() as d:

@@ -84,6 +84,8 @@ openscad -o ../out/daisy-whole-centre-55mm.stl daisy-centre-joint.scad          
 python -I flowers/fit/fit_daisy_whole.py flowers/out/Meshy_sunflower_whole.stl flowers/out 65 2.6 15.3 --name=sunflower-whole --stretch=17.3,1.3 --row=15,2
 # anemone: the same script; petals thickened from below
 python -I flowers/fit/fit_daisy_whole.py flowers/out/Meshy_anemone_whole.stl flowers/out 60 1.0 11.2 --name=anemone-whole --thick=0.5
+# dahlia: one part with the joint in its solid heart
+python -I flowers/fit/fit_daisy_whole.py flowers/out/Meshy_dahlia_whole.stl flowers/out 70 2.5 0 --name=dahlia-whole --solid=8,11 --thick=0.5
 # tulips: cups, then the stamens from their own sculpt
 python -I flowers/fit/fit_tulips.py flowers/out
 openscad -o ../out/tulip-half-36mm.stl tulip-half-joint.scad                         # run from flowers/scad
@@ -129,7 +131,7 @@ Then:
 2. Re-solve the ready-made layouts that use the species: `node app/solve-ready-made.mjs <id> ...`.
 3. Rebuild the gift runtime: `node app/build.mjs`.
 
-The daisy, both tulips, the lavender, the sunflower and the anemone are in the app.
+The daisy, both tulips, the lavender, the sunflower, the anemone and the dahlia are in the app.
 
 ## Rules
 
@@ -191,6 +193,7 @@ pocket in the floor lets the cap sit down into the petal part.
 | Daisy calyx cup (bracts) | `prompts/daisy-bracts.txt` (anchored on `refs/daisy-whole.jpg`) | 1 | 10 cr | `daisy-bracts-cup.stl` (`fit/fit_bracts.py`) | 25.8 × 16.6 mm; with the connector 3.0 g sliced, 14 min | Fused onto the connector (`bract_connector()`): seat on the connector top, tips cut 0.3 mm under the ring, cut back around the socket and stem path. Small bed contact (about 50 mm²): use a brim |
 | **Sunflower, whole** → yellow ring + brown seed disc | `prompts/sunflower-whole.txt` | 1 | 10 cr | `sunflower-whole-ring-65mm.stl`, `sunflower-whole-centre-core-65mm.stl` | ring 65 × 9.7 mm, 12.3 g sliced, 44 min; disc 30.3 × 10.3 mm, 3.5 g, 12 min | In the app. Meshy merged the back row of petals, so the fit script lays a second copy of the sculpted row under the first. Slices with no warnings |
 | **Anemone, whole** → petals + ink centre | `prompts/anemone-whole.txt` | 1 | 10 cr | `anemone-whole-ring-60mm.stl`, `anemone-whole-centre-core-60mm.stl` | petals 60 × 14.5 mm, 12.5 g sliced, 44 min; centre 22.1 × 11.4 mm, 2.4 g, 12 min | In the app, replacing the code-made one. 12 petals (asked for 8). Rims were about 1.0 mm, so `--thick` adds 0.5 mm underneath. 6.9 mm² unsupported. Slices with no warnings |
+| **Dahlia, whole** → one bloom | `prompts/dahlia-whole.txt` | 1 | 10 cr | `dahlia-whole-70mm-core.stl` | 70 × 18.4 mm, 21.1 g sliced, 84 min | In the app, replacing the code-made one, on the green sepal star. `--solid` keeps the heart and gives it the rib hole. Its flat underside is pressed flat again after simplifying, or 206 mm² of the first layer floats. 1.6 mm² unsupported. Slices with no warnings |
 
 Slice check (Bambu Studio engine, `print_tests/round1/slice/slice.py`: X1C, 0.2 mm, PLA, supports off):
 every part slices with no warnings. Daisy ring 8.2 g / 31 min, daisy centre 1.9 g / 9 min, flare
@@ -203,6 +206,7 @@ Total to 2026-12-31: 14 images (about 8% of a weekly Gemini limit) and 80 Meshy 
 |---|---|---|---|---|
 | Sunflower | 1 | 10 | 1 | 250 |
 | Anemone | 1 | 10 | 1 | 240 |
+| Dahlia | 1 | 10 | 1 | 230 |
 
 ## Lessons
 
