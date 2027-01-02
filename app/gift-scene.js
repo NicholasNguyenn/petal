@@ -58,7 +58,7 @@ function sprayShape() {
   }));
 }
 // One flower head as a single mesh with its colours baked in, so every flower of a kind shares it.
-const headKind = f => [f.species, f.stage, f.form, f.mm, f.width, f.color].join();
+const headKind = f => [f.species, f.stage, f.form, f.mm, f.width, f.color, f.heart].join();
 function headShape(f) {
   const source = buildHead(f), parts = []; source.updateMatrixWorld(true);
   source.traverse(o => {

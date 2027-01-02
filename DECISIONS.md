@@ -682,3 +682,25 @@ Known and not changed: a loose bouquet's preview lets flower heads overlap by up
 - **The daisy centre has only 0.4 mm there.** It is not open, but it is thin. It was left alone because shipped flowers keep their shapes. Repacking it is free.
 - **Less code.** The recipes that drew code-made heads (`HEADS`, `vary`, `spread`, `CORES`) are gone from `model.js`. Only the sepal star and the hidden joints are still drawn by code.
 - **Not checked:** no physical print yet.
+
+## 2027-01-01 — The dahlia, peony and ranunculus come apart, and a flower can have two colors
+
+- **Why.** Every flower is built from parts that press together, but these three were one-piece blooms on a sepal star.
+- **What.** Each is now outer petals plus a heart, cut from the sculpts we already had (`flowers/fit/split_layers.py`). No credits, no images. The star and the outer petals slide over the peg and the heart grips it.
+- **The cut follows the petals.** A plain cylinder sliced through petals and left tips in mid-air. The outline steps between petal rows instead, and a cut-off tip goes back to its petal. The ranunculus heart is 7% slimmer so it passes the outer rims.
+- **Less grip.** The heart holds about 4.6 mm of peg, where a daisy centre holds 6 mm. It is never under 3 mm at any size. This is the first thing to check on a print.
+- **`heart` is an optional second color** on these three. "Inside" in the flower's tag sets it. Left alone, both layers match, so old bouquets look the same.
+- **Layouts did not change.** The layers collide as the whole bloom did, so stored layouts and saved bouquets stay valid and settling is no slower.
+- **Checked.** One body each, 0 to 5.6 mm² unsupported, no overlap between layers, and no slicer warnings. No physical print yet.
+
+## 2027-01-01 — Occasions replace Ready-made
+
+- **Why.** Ready-made, the occasions and Show me three were three doors to the same bouquets, and an occasion gave only one.
+- **What.** The Ready-made menu is gone. An occasion shows a small, a medium and a large bouquet with piece counts, and "Three more" gives others. Nothing repeats in six presses. Show me three still works without an occasion.
+- The former ready-mades are recipes now (`RECIPES` in `ready-made.js`).
+
+## 2027-01-01 — The wait shows the bouquet being made
+
+- **Why.** Progress was a small note that was easy to miss, so a few seconds felt long.
+- **What.** A pale cut-out of the actual bouquet in the middle of the stage, coloring in bloom by bloom (`ghost.js`). It shows when under 80% of the flowers stay; smaller edits keep the bouquet in view with a small pill. It feels shorter but is not faster: 30 new flowers still take 3 to 4 s.
+- **A picked flower always turns to the front.** The camera stopped 70° round, so clicking a flower at the back swung it out of sight.

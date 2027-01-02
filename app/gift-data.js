@@ -1,4 +1,4 @@
-import { COLORS, SPECIES, STAGES, LIMITS } from './model.js';
+import { COLORS, SPECIES, STAGES, LIMITS, LAYERED } from './model.js';
 import { canStandTall } from './dome.js';
 import { normalizeWrap } from './wraps.js';
 const MAX_BYTES = 64000;
@@ -13,7 +13,8 @@ export function normalizeGift(data) {
   const flowers = data.flowers.map(f => {
     if (!f || !Number.isSafeInteger(f.id) || f.id < 1 || f.id > 1e9 || ids.has(f.id) || !Object.hasOwn(SPECIES, f.species) || !Object.hasOwn(COLORS, f.color) || !STAGES.includes(f.stage) || !Number.isInteger(f.form) || f.form < 0 || f.form > 2 || !Number.isFinite(f.width) || f.width < LIMITS.minWidth || f.width > LIMITS.maxWidth || (f.species !== 'lavender' && (!Number.isFinite(f.mm) || f.mm < LIMITS.minMm || f.mm > LIMITS.maxMm))) throw new Error('This card contains a bouquet we couldn’t read.');
     ids.add(f.id);
-    return { id: f.id, species: f.species, color: f.color, stage: f.stage, form: f.form, width: f.width, mm: f.species === 'lavender' ? null : f.mm };
+    return { id: f.id, species: f.species, color: f.color, stage: f.stage, form: f.form, width: f.width, mm: f.species === 'lavender' ? null : f.mm,
+      ...(LAYERED[f.species] && f.heart !== f.color && Object.hasOwn(COLORS, f.heart) && { heart: f.heart }) };
   });
   const loose = data.loose === true, rounded = loose && data.rounded === true && canStandTall(flowers);
   return { v: 1, wrap: normalizeWrap(data.wrap), to: text(data.to, 60), from: text(data.from, 60), message: text(data.message, 400), flowers, loose, rounded, filler: normalizeFiller(data.filler) };

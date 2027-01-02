@@ -14,6 +14,7 @@ SLIDE = 'slide_hole();'
 # Socket of a centre on the last 6 mm of peg, under a cone that prints without a bridge. The daisy's cone starts 0.4 mm too
 # high, which leaves a 0.4 mm skin under a hollow; it stays as it is because the daisy is in use.
 CAP = 'rib_hole(depth = 6.4); translate([0, 0, 6.39]) cylinder(d1 = 5.6, d2 = 1.6, h = 2.01, $fn = 48);'
+HEART = CAP.replace('6.4)', '5.2)').replace('6.39', '5.19')  # the heart of a bloom in two layers sits on the last 4.6 mm of peg
 # name: (fitted STL, title, faces, joint cut, socket radius, socket top). Slide-hole parts are plugged first.
 PARTS = {
   'daisy-ring': ('daisy-whole-ring-55mm.stl', 'Daisy petal ring', 40000, SLIDE, 3.25, 2.05),
@@ -28,9 +29,13 @@ PARTS = {
   'anemone-centre': ('anemone-whole-centre-core-60mm.stl', 'Anemone centre', 30000, CAP, 3.45, 8.45),
   'cosmos-petals': ('cosmos-whole-ring-60mm.stl', 'Cosmos petals', 50000, SLIDE, 3.25, 2.05),
   'cosmos-centre': ('cosmos-whole-centre-core-60mm.stl', 'Cosmos centre', 30000, CAP.replace('d2 = 1.6, h = 2.01', 'd2 = 3, h = 1.31'), 3.45, 8.45),
-  'dahlia': ('dahlia-whole-70mm-core.stl', 'Dahlia', 50000, 'rib_hole();', 3.45, 8.45),
-  'peony': ('peony-whole-70mm-core.stl', 'Peony', 70000, 'rib_hole();', 3.45, 8.45),
-  'ranunculus': ('ranunculus-whole-50mm-core.stl', 'Ranunculus', 60000, 'rib_hole();', 3.45, 8.45),
+  # Split by split_layers.py. The outer petals' floor is 1.4 mm (ranunculus 1.2 mm), so more peg is left for the heart.
+  'dahlia-outer': ('dahlia-outer.stl', 'Dahlia outer petals', 30000, SLIDE, 3.25, 1.45),
+  'dahlia-heart': ('dahlia-heart-core.stl', 'Dahlia heart', 40000, HEART, 3.45, 7.25),
+  'peony-outer': ('peony-outer.stl', 'Peony outer petals', 30000, SLIDE, 3.25, 1.45),
+  'peony-heart': ('peony-heart-core.stl', 'Peony heart', 60000, HEART, 3.45, 7.25),
+  'ranunculus-outer': ('ranunculus-outer.stl', 'Ranunculus outer petals', 40000, SLIDE, 3.25, 1.25),
+  'ranunculus-heart': ('ranunculus-heart-core.stl', 'Ranunculus heart', 30000, HEART, 3.45, 7.25),
 }
 HEAD = ('//! {} by Nicholas Nguyen via Meshy 6 Lite, adapted for Petal (keyed joint, support-free base). CC BY 4.0 '
         'https://creativecommons.org/licenses/by/4.0/ https://www.meshy.ai/ Little-endian vertex and socket counts, '
@@ -75,7 +80,7 @@ for name in sys.argv[1:] or PARTS:
   m = tm.load_mesh(os.path.join(OUT, src))
   a = manifold(m.vertices, m.faces)
   if cut == SLIDE:  # fill the slide hole so decimation can't bend it; it is cut again below
-    a = a + md.Manifold.cylinder(2.0, 3.6, 3.6, 64)
+    a = a + md.Manifold.cylinder(sock_z - 0.05, 3.6, 3.6, 64)
   o = fill(a).simplify(0.03).to_mesh(); v, f = o.vert_properties[:, :3], o.tri_verts
   # simplify(0.03) merges the fill's stair steps first: without it fs bends the 45 degree slopes or stops early. Parts
   # packed before the ranunculus did without; repacking one changes its shape a little, so solve its layouts again.

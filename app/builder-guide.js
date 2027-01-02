@@ -1,5 +1,5 @@
 import {stallFlower} from './flower-stall.js';
-import {COLORS,SPECIES,LIMITS,GLAZES,addFlowers,pinkRoses} from './model.js';
+import {COLORS,SPECIES,LIMITS,GLAZES,addFlowers,pinkRoses,recolor} from './model.js';
 import {canRound,canStandTall} from './dome.js';
 import {VASE_SHAPES,designedShape,shapeVase} from './vase-shapes.js';
 import {styledVase,sizeWords} from './builder-state.js';
@@ -28,7 +28,7 @@ export function setFlowerCount(flowers,species,count){
 export function colorBouquet(flowers,color,scope='all'){
   const ids=scope instanceof Set;
   if(!Object.hasOwn(COLORS,color)||!ids&&scope!=='all'&&!Object.hasOwn(SPECIES,scope))throw new Error('Choose an available flower and color.');
-  return flowers.map(f=>(ids?scope.has(f.id):scope==='all'||f.species===scope)?{...f,color}:f);
+  return flowers.map(f=>(ids?scope.has(f.id):scope==='all'||f.species===scope)?recolor(f,color):f);
 }
 // The rows of the Colors step: all flowers, then each kind, then each color of a kind that has several. `held` ids
 // (the open row's) stay one row while colors are tried on them, even when they match others of their kind.
@@ -47,7 +47,7 @@ export function colorGroups(flowers,held=new Set()){
 }
 export function applyPalette(flowers,id){
   const palette=PALETTES.find(p=>p.id===id);if(!palette)throw new Error('Choose an available palette.');
-  const counts={};return flowers.map(f=>{const i=counts[f.species]||0;counts[f.species]=i+1;const colors=palette.colors[f.species];return {...f,color:colors[i%colors.length]};});
+  const counts={};return flowers.map(f=>{const i=counts[f.species]||0;counts[f.species]=i+1;const colors=palette.colors[f.species];return recolor(f,colors[i%colors.length]);});
 }
 // The bouquet as a sentence: "A large bouquet of roses and tulips in red & berry". A size is the count its button makes.
 export const SIZES=[['small',5,8],['medium',12,15],['large',18,24],['very large',30,LIMITS.flowers]];   // word, flowers made, most it names
@@ -135,21 +135,24 @@ export function createBuilderGuide({snapshot,commit,ideas,onPick=()=>{},restored
   sentence.addEventListener('keydown',e=>{if(e.key==='Escape'&&openBlank){e.stopPropagation();const b=blanks[openBlank];openWord('');b.focus();}});
   const inColors=el('span');inColors.append(' in ',blanks.colors);line.append('A ',blanks.size,' bouquet of ',blanks.kinds,inColors);
   sentence.append(line,el('p','Tap a word to change it.','builder-note'),...Object.values(panels));
-  // Three finished bouquets of the sentence's size to choose from (ready-made.js); opening one makes it the bouquet.
+  // Three finished bouquets to choose from (ready-made.js): a small, a medium and a large one for the occasion picked, or
+  // three of the sentence's size. Opening one makes it the bouquet.
   const ideaBox=el('div',undefined,'ideas'),ideaCards=el('div',undefined,'idea-cards'),ideaMore=el('div',undefined,'vase-sides'),offer=el('button','Show me three','idea-offer'),like=el('button','More like this'),ideaNote=el('p',undefined,'sr');
   ideaCards.setAttribute('role','group');ideaCards.setAttribute('aria-label','Three bouquets to choose from');ideaNote.setAttribute('role','status');offer.type=like.type='button';like.hidden=true;let offered=[],rounds={},picked=null;
-  const shown=i=>{const f=snapshot().flowers;return i.flowers.length===f.length&&i.flowers.every((x,k)=>['species','color','mm','width','stage','form'].every(p=>x[p]===f[k][p]));};   // is this the bouquet on show?
+  const shown=i=>{const f=snapshot().flowers;return i.flowers.length===f.length&&i.flowers.every((x,k)=>['species','color','heart','mm','width','stage','form'].every(p=>x[p]===f[k][p]));};   // is this the bouquet on show?
   const show=list=>{offered=list;ideaCards.replaceChildren(...list.map(idea=>{
-    const say=sentenceOf(idea.flowers),b=el('button'),thumb=el('span',undefined,'ready-thumb'),name=PALETTES.find(p=>p.id===idea.palette).name;
-    b.type='button';thumb.append(dots([...new Set(idea.flowers.map(f=>f.color))]));b.append(thumb,el('strong',name),el('small',cap(say.kinds)));b.onclick=()=>{picked=idea;error.textContent='';ideas.open(idea,`${name}: ${say.kinds}`);reply.classList.add('sr');};
+    const say=sentenceOf(idea.flowers),b=el('button'),thumb=el('span',undefined,'ready-thumb'),name=idea.size?cap(idea.size):PALETTES.find(p=>p.id===idea.palette).name;
+    b.type='button';thumb.append(dots([...new Set(idea.flowers.map(f=>f.color))]));b.append(thumb,el('strong',name),el('small',cap(say.kinds)),el('small',`About ${ideas.pieces(idea)} pieces`));b.onclick=()=>{picked=idea;error.textContent='';ideas.open(idea,`${name}: ${say.kinds}`);reply.classList.add('sr');};
     // Drawn one at a time once the cards are up, so the press answers at once.
     setTimeout(()=>{if(offered!==list)return;const url=ideas.picture(idea);if(!url)return;const img=el('img');img.alt='';img.src=url;thumb.replaceChildren(img);},30);
     return b;}));
     offer.textContent='Three more';offer.className='';ideaNote.textContent=`Three bouquets to choose from: ${list.map(i=>sentenceOf(i.flowers)).map(s=>`${s.kinds} in ${s.colors}`).join('; ')}.`;refresh();};
   const turn=key=>rounds[key]=(rounds[key]??-1)+1;   // each size, and each bouquet liked, has its own run of ideas
-  let basis='';offer.onclick=()=>{const f=snapshot().flowers,size=sizeOf(f.length||12);if(!rounds[size]&&rounds[size]!==0)basis=paletteOf(f)?.id||'';let list;do list=ideas.three(size,basis,turn(size));while(list.some(shown));show(list);};
+  let basis='';offer.onclick=()=>{const {flowers:f,occasion}=snapshot();if(occasion)return show(ideas.occasion(occasion,turn(occasion)));const size=sizeOf(f.length||12);if(!rounds[size]&&rounds[size]!==0)basis=paletteOf(f)?.id||'';let list;do list=ideas.three(size,basis,turn(size));while(list.some(shown));show(list);};
   like.onclick=()=>show(ideas.like(picked,turn(`${picked.id} ${picked.palette}`)));
-  ideaMore.append(offer,like);ideaBox.append(ideaCards,ideaMore,ideaNote);sentence.after(ideaBox);
+  ideaMore.append(offer,like);ideaBox.append(ideaCards,ideaMore,ideaNote);sentence.before(ideaBox);
+  // A new occasion shows its three at once; none puts the offer back.
+  const offerFor=()=>{if(snapshot().occasion)return offer.onclick();offered=[];ideaCards.replaceChildren();offer.textContent='Show me three';offer.className='idea-offer';};
   const groupRows=el('div',undefined,'color-groups');let openKey='',openRow=null,held=new Set();
   const swatches=el('div',undefined,'builder-swatches');swatches.setAttribute('role','group');for(const [name,hex]of Object.entries(COLORS)){const b=el('button');b.type='button';b.dataset.color=name;b.style.setProperty('--color',hex);b.setAttribute('aria-label',cap(name));b.title=cap(name);b.onclick=()=>{if(b.getAttribute('aria-pressed')==='true')return;chosenPalette='';change(colorBouquet(snapshot().flowers,name,openRow.scope),`${cap(openRow.kind)} in ${name}`);};swatches.append(b);}
   const drawGroups=()=>{
@@ -251,5 +254,5 @@ export function createBuilderGuide({snapshot,commit,ideas,onPick=()=>{},restored
   }
   $('start-over').addEventListener('click',()=>go(0));
   window.addEventListener('popstate',()=>go(Math.max(0,BUILDER_STEPS.indexOf(new URL(location.href).searchParams.get('builderStep'))),{push:false}));
-  refresh();return {refresh,setStallRenderer:render=>{for(const species of controls.keys()){const f={id:-1,species,color:SPECIES[species].color,width:1,mm:SPECIES[species].bloomMm,stage:'open',form:0};const image=el('img');image.alt='';image.src=render(f).bucket;controls.get(species).pick.querySelector('.stall-bunch').replaceChildren(image);}},go:name=>go(Math.max(0,BUILDER_STEPS.indexOf(name)))};
+  refresh();return {refresh,offer:offerFor,setStallRenderer:render=>{for(const species of controls.keys()){const f={id:-1,species,color:SPECIES[species].color,width:1,mm:SPECIES[species].bloomMm,stage:'open',form:0};const image=el('img');image.alt='';image.src=render(f).bucket;controls.get(species).pick.querySelector('.stall-bunch').replaceChildren(image);}},go:name=>go(Math.max(0,BUILDER_STEPS.indexOf(name)))};
 }

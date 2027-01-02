@@ -1,5 +1,5 @@
 import { normalizeGift, normalizeFiller } from './gift-data.js';
-import { GLAZES, LIMITS, SPECIES, VASE } from './model.js';
+import { GLAZES, LAYERED, LIMITS, SPECIES, VASE } from './model.js';
 import { OCCASIONS } from './occasions.js';
 import { VASE_SHAPES, designedShape, shapeVase } from './vase-shapes.js';
 // The vase someone picked: a body shape (vase-shapes.js), a glaze and/or ribbed or smooth sides. Unset keeps the vase as designed (crowns
@@ -88,22 +88,25 @@ export function shelfName({ flowers, occasion }, taken = []) {
   return n > 1 ? `${name} ${n}` : name;
 }
 
-// Edits from the flower tag, to the flowers with these ids: { color }, { stage }, { mm } and { width } steps, { species } or { remove }.
+// Edits from the flower tag, to the flowers with these ids: { color }, { heart } (the inner petals' color), { stage }, { mm } and { width } steps, { species } or { remove }.
 // A step stops at its limit, so a group keeps moving until all of it is there.
 const within = (n, low, high) => Math.min(high, Math.max(low, n));
 export const hasPetalWidth = species => species === 'rose';   // the other sculpts keep their petals' shape
 function asSpecies(f, species) {
   const from = SPECIES[f.species].bloomMm, to = SPECIES[species].bloomMm;
-  return { ...f, species, mm: to && within(Math.round(to * (from ? f.mm / from : 1) / 5) * 5, LIMITS.minMm, LIMITS.maxMm), width: hasPetalWidth(species) ? f.width : 1,
+  const { heart, ...plain } = f;   // only blooms in layers have inner petals to color
+  return { ...plain, species, mm: to && within(Math.round(to * (from ? f.mm / from : 1) / 5) * 5, LIMITS.minMm, LIMITS.maxMm), width: hasPetalWidth(species) ? f.width : 1,
     stage: species === 'tulip' && f.stage === 'open' ? 'half' : f.stage };   // a fresh tulip is a closed cup
 }
-export function editFlowers(flowers, ids, { remove, species, color, stage, mm = 0, width = 0 }) {
+export function editFlowers(flowers, ids, { remove, species, color, heart, stage, mm = 0, width = 0 }) {
   const chosen = new Set(ids);
   if (remove) return flowers.filter(f => !chosen.has(f.id));
   return flowers.map(f => {
     if (!chosen.has(f.id)) return f;
     const g = species && species !== f.species ? asSpecies(f, species) : { ...f };
     if (color) g.color = color;
+    if (heart && LAYERED[g.species]) g.heart = heart;
+    if (g.heart === g.color) delete g.heart;   // the same color again: one that follows the petals
     if (stage) g.stage = stage;
     if (mm && g.mm) g.mm = within(g.mm + mm, LIMITS.minMm, LIMITS.maxMm);
     if (width && hasPetalWidth(g.species)) g.width = within(g.width + width, LIMITS.minWidth, LIMITS.maxWidth);

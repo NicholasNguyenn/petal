@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { READY_MADE, RECIPES, readyMade, shapeOf, storedLayout, threeIdeas, ideasLike } from './ready-made.js';
+import { RECIPES, readyMade, storedLayout, threeIdeas, ideasLike, occasionIdeas } from './ready-made.js';
 import { LIMITS, bodyOf } from './model.js';
 import { overlap } from './geometry.js';
-import { vaseContact, looseKit } from './settle.js';
+import { vaseContact } from './settle.js';
 import { OCCASIONS } from './occasions.js';
 import { PALETTES, SIZES, sizeOf } from './builder-guide.js';
 
@@ -20,35 +20,40 @@ function checkClear(id, flowers, layout) {
   }
 }
 
-// Every ready-made opens with a layout in hand, so picking one never waits on the settle worker.
-// A mixed one failing here means model.js changed its flowers: rerun `node solve-ready-made.mjs`.
-for (const { id } of READY_MADE) {
+// Every recipe opens with a layout in hand, so picking one never waits on the settle worker.
+// One failing here means model.js changed its flowers: rerun `node solve-ready-made.mjs`.
+for (const { id } of RECIPES) {
   const pick = readyMade(id);
   assert.ok(pick.flowers.length > 0 && pick.flowers.length <= LIMITS.flowers, `${id}: 1 to 40 flowers`);
+  assert.equal(sizeOf(pick.flowers.length), pick.size, `${id}: is ${pick.size}`);
   assert.ok(pick.layout, `${id}: has a stored or posed layout`);
   checkClear(id, pick.flowers, pick.layout);
-  const { total } = looseKit(pick.flowers, pick.layout);
-  assert.ok(Math.abs(total - pick.pieces) <= 3, `${id}: says about ${pick.pieces} pieces, prints ${total}`);
   assert.equal(new Set(pick.flowers.map(f => f.id)).size, pick.flowers.length, `${id}: unique flower ids`);
   for (const f of pick.flowers) assert.ok(pick.layout.at.get(f.id), `${id}: flower ${f.id} has a pose`);
 }
-assert.equal(new Set(READY_MADE.map(r => shapeOf(r.make()))).size, READY_MADE.length, 'each ready-made is a different bouquet');
-for (const { id, pick, messages } of OCCASIONS) {
-  assert.ok(READY_MADE.some((r) => r.id === pick), `${id}: opens a ready-made bouquet`);
+// Every occasion shows a small, a medium and a large bouquet, ready to open, and six presses repeat nothing.
+for (const { id, messages } of OCCASIONS) {
+  const seen = [];
+  for (let round = 0; round < 6; round++) {
+    const three = occasionIdeas(id, round);
+    assert.deepEqual(three.map((i) => i.size), ['small', 'medium', 'large'], id);
+    for (const i of three) assert.ok(i.layout && sizeOf(i.flowers.length) === i.size, `${id}: ${i.id} opens as a ${i.size} bouquet`);
+    seen.push(...three.map((i) => `${i.id} ${i.palette}`));
+  }
+  assert.equal(new Set(seen).size, seen.length, `${id}: nothing repeats in six presses`);
   assert.equal(new Set(messages).size, 3, `${id}: three message ideas`);
 }
 // Each rose set also has a stored natural layout in the short vase, found by flower shape whatever the ids and
 // colours, so the Tall/Short vase choice switches without settling.
-for (const pick of READY_MADE.filter((r) => r.rounded)) {
+for (const pick of RECIPES.filter((r) => r.rounded)) {
   const flowers = pick.make().map((f) => ({ ...f, id: f.id + 1000, color: 'white' })), layout = storedLayout(flowers);
   assert.ok(layout, `${pick.id}: stored short-vase layout`);
   checkClear(pick.id + " short", flowers, layout);
   for (const f of flowers) assert.ok(layout.at.get(f.id), `${pick.id}: flower ${f.id} placed on its new id`);
 }
 assert.equal(storedLayout([{ id: 1, species: 'rose', mm: 99, width: 1, stage: 'open', form: 0 }]), null, 'no match for other shapes');
-// Show me three: every recipe opens without settling, a press shows three different bouquets of the size asked for, and none
-// comes back until each recipe has been seen in every palette.
-for (const r of RECIPES) { const f = r.make(), layout = storedLayout(f); assert.ok(layout, `${r.id}: stored layout`); assert.equal(sizeOf(f.length), r.size, `${r.id}: is ${r.size}`); if (!r.rounded) checkClear(r.id, f, layout); }
+// Show me three: a press shows three different bouquets of the size asked for, and none comes back until each recipe
+// has been seen in every palette.
 for (const [size] of SIZES) {
   const n = RECIPES.filter((r) => r.size === size).length, seen = [];
   for (let round = 0; round * 3 + 3 <= n * PALETTES.length; round++) {

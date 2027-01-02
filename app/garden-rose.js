@@ -18,13 +18,17 @@ import anemonePetals from './garden-anemone-petals.js';
 import anemoneCentre from './garden-anemone-centre.js';
 import cosmosPetals from './garden-cosmos-petals.js';
 import cosmosCentre from './garden-cosmos-centre.js';
-import dahlia from './garden-dahlia.js';
-import peony from './garden-peony.js';
-import ranunculus from './garden-ranunculus.js';
+import dahliaOuter from './garden-dahlia-outer.js';
+import dahliaHeart from './garden-dahlia-heart.js';
+import peonyOuter from './garden-peony-outer.js';
+import peonyHeart from './garden-peony-heart.js';
+import ranunculusOuter from './garden-ranunculus-outer.js';
+import ranunculusHeart from './garden-ranunculus-heart.js';
 
 export const sources = { open: data, half, bud, 'daisy-ring': daisyRing, 'daisy-centre': daisyCentre,
   'tulip-open': tulipOpen, 'tulip-stamens': tulipStamens, 'tulip-half': tulipHalf, 'lavender-spike': lavenderSpike,
-  'sunflower-ring': sunflowerRing, 'sunflower-disc': sunflowerDisc, 'anemone-petals': anemonePetals, 'anemone-centre': anemoneCentre, dahlia, peony, ranunculus,
+  'sunflower-ring': sunflowerRing, 'sunflower-disc': sunflowerDisc, 'anemone-petals': anemonePetals, 'anemone-centre': anemoneCentre,
+  'dahlia-outer': dahliaOuter, 'dahlia-heart': dahliaHeart, 'peony-outer': peonyOuter, 'peony-heart': peonyHeart, 'ranunculus-outer': ranunculusOuter, 'ranunculus-heart': ranunculusHeart,
   'cosmos-petals': cosmosPetals, 'cosmos-centre': cosmosCentre }, masters = {};
 function decode(data) {
   const raw = atob(data), bytes = new Uint8Array(raw.length);

@@ -22,7 +22,7 @@ export const SPECIES = {
 
 export const LIMITS = { flowers: 40, minMm: 40, maxMm: 110, minWidth: 0.75, maxWidth: 1.5 };
 export const EXAMPLE = 'three roses, four daisies, two tulips, one dahlia and three lavender';
-// Flowers that look right in any color (Quiet white in ready-made.js).
+// Flowers that look right in any color (quiet-white in ready-made.js).
 export const MIX = 'five roses, four ranunculus and three tulips';
 
 let nextId = 1;
@@ -498,7 +498,8 @@ function formShapes(f) {
   const out = [];
   for (const piece of design(f)) {
     if (piece.piece === 'center') { const c = centerSize(piece); out.push(orb([0, 0, piece.z + 5], Math.max(10, Math.hypot(c.d / 2 + c.ring, 5) + 0.5))); continue; }
-    if (piece.dims?.garden) { out.push(...gardenCapsules(piece.dims, piece.z, HEAD_PAD)); continue; }
+    if (piece.role === 'heart') continue;   // inside the whole bloom's envelope, just below
+    if (piece.dims?.garden) { out.push(...gardenCapsules(LAYERED[f.species] ? { ...piece.dims, mesh: f.species } : piece.dims, piece.z, HEAD_PAD)); continue; }
     if (!piece.tiers) continue;
     const s = piece.scale;
     if (piece.core) out.push(...coreShapes(piece.core, s, piece.z));
@@ -927,8 +928,11 @@ export const pieceGeometry = (p) => ({ piece: p.piece, ...(p.tiers && { tiers: p
 // the bloom size they were fitted at (flowers/README.md).
 const RINGED = { daisy: ['daisy-ring', 'daisy-centre', 'yellow', 55], sunflower: ['sunflower-ring', 'sunflower-disc', 'brown', 65],
   anemone: ['anemone-petals', 'anemone-centre', 'ink', 60], cosmos: ['cosmos-petals', 'cosmos-centre', 'yellow', 60] };
-// Full Meshy blooms of one colour, on a sepal star: the mesh and the bloom size it was fitted at.
-const ONE_PART = { dahlia: ['dahlia', 70], peony: ['peony', 70], ranunculus: ['ranunculus', 50] };
+// Full Meshy blooms in two layers on a sepal star (flowers/fit/split_layers.py): outer petals, and the inner petals
+// that hold them on. The bloom size they were fitted at, and the floor of the outer petals in mm.
+export const LAYERED = { dahlia: [70, 1.4], peony: [70, 1.4], ranunculus: [50, 1.2] };
+// A flower in one color: inner petals of their own color go back to following the rest.
+export const recolor = ({ heart, ...f }, color) => ({ ...f, color });
 // The pieces of one flower's head, bottom up, with each piece's height in the stack.
 export function design(f) {
   // The Meshy lavender spike (flowers/README.md): one size, as lavender has no bloom size; 15 mm across, 60 mm tall.
@@ -951,9 +955,10 @@ export function design(f) {
     return [{ piece: 'head', role: 'bloom', color: f.color, dims: cup, z: 0 },
       { piece: 'head', role: 'stamens', color: 'yellow', dims: meshDims('tulip-stamens', f.mm, 45), z: LAYER * cup.garden[2] }];
   }
-  const [mesh, mm] = ONE_PART[f.species];
+  const [mm, floor] = LAYERED[f.species], outer = meshDims(`${f.species}-outer`, f.mm, mm);
   return [{ piece: 'head', role: 'sepals', color: 'green', tiers: SEPALS, scale: f.mm / mm, z: 0 },
-    { piece: 'head', role: 'bloom', color: f.color, dims: meshDims(mesh, f.mm, mm), z: LAYER }];
+    { piece: 'head', role: 'bloom', color: f.color, dims: outer, z: LAYER },
+    { piece: 'head', role: 'heart', color: f.heart || f.color, dims: meshDims(`${f.species}-heart`, f.mm, mm), z: LAYER + floor * outer.garden[2] }];
 }
 
 const cap = (t) => `${t[0].toUpperCase()}${t.slice(1)}`;
@@ -986,8 +991,8 @@ export function kit(flowers) {
     const varied = [f.stage && STAGE_NAME[f.species][f.stage], f.form && FORMS[f.form], f.width !== 1 && `${Math.round(f.width * 100)}% width`, sized].filter(Boolean).join(', ');
     for (const p of design(f)) {
       const geometry = pieceGeometry(p);
-      if (p.role === 'bloom') add(`head|${f.species}|${f.color}|${f.width}|${f.mm}|${f.stage || 'open'}|${f.form || 0}`, { part: 'head', name: p.tiers?.every((t) => t.flat) ? `${cap(f.species)} petal layers` : RINGED[f.species] ? `${cap(f.species)} petal rings` : `${cap(f.species)} heads`, detail: varied, color: f.color, shape: s.shape, width: f.width, geometry }, 1);
-      else if (p.dims?.mesh) add(`${p.role}|${p.dims.mesh}|${f.mm}|${p.color}`, { part: 'center', name: p.role === 'stamens' ? 'Tulip stamens' : `${cap(f.species)} centers`, detail: sized, color: p.color, geometry }, 1);
+      if (p.role === 'bloom') add(`head|${f.species}|${f.color}|${f.width}|${f.mm}|${f.stage || 'open'}|${f.form || 0}`, { part: 'head', name: p.tiers?.every((t) => t.flat) ? `${cap(f.species)} petal layers` : RINGED[f.species] ? `${cap(f.species)} petal rings` : LAYERED[f.species] ? `${cap(f.species)} outer petals` : `${cap(f.species)} heads`, detail: varied, color: f.color, shape: s.shape, width: f.width, geometry }, 1);
+      else if (p.dims?.mesh) add(`${p.role}|${p.dims.mesh}|${f.mm}|${p.color}`, { part: 'center', name: p.role === 'stamens' ? 'Tulip stamens' : `${cap(f.species)} ${p.role === 'heart' ? 'inner petals' : 'centers'}`, detail: sized, color: p.color, geometry }, 1);
       else if (p.role === 'sepals') add(`sepals|${f.species}|${f.mm}|${p.scale}`, { part: 'sepals', name: `${cap(f.species)} sepal stars`, detail: sized, color: 'green', geometry }, 1);
       else if (p.piece === 'center') add(p.dims ? `center|${f.species}` : 'center', { part: 'center', name: `${cap(f.species)} centers`, detail: '', color: p.color, geometry }, 1);
     }
@@ -1018,7 +1023,7 @@ export function builds(flowers) {
     ...((q.start === 1 && leaves) || (q.start === 2 && leafRings(p.segments, leaves) > 1) ? ['leaf ring'] : []),
     q.bent ? `${p.bend}° bent stem piece, curving outward` : `${q.units * HOLDER.segment} mm stem piece`]);
   const head = (f) => design(f).map((q) => (q.piece === 'center' || q.role === 'center' ? `${f.species} center` : q.role === 'stamens' ? 'tulip stamens, pressed into the cup'
-    : f.species === 'lavender' ? 'lavender spike' : q.role === 'sepals' ? 'sepal star' : RINGED[f.species] ? `${f.species} petal ring` : `${f.species} head`));
+    : f.species === 'lavender' ? 'lavender spike' : q.role === 'sepals' ? 'sepal star' : LAYERED[f.species] ? `${f.species} ${q.role === 'heart' ? 'inner' : 'outer'} petals` : RINGED[f.species] ? `${f.species} petal ring` : `${f.species} head`));
   const thinSteps = (name, p) => ['stem foot', `flat ${name}, ${p.len} mm, its tab into the foot so it curves outward`, ...(name === "baby's breath" ? SPRIG_STEPS : [])];
   const label = (f) => `${cap(f.species)}${f.mm ? ` ${f.mm} mm` : ''}${f.width !== 1 ? `, ${Math.round(f.width * 100)}% width` : ''}`;
   return [

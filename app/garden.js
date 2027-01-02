@@ -125,7 +125,7 @@ function daisyEye({ d, h, ring } = centerSize({}), color = COLORS.yellow) {
   return g;
 }
 
-const MESH_NAMES = { 'daisy-ring': 'Daisy petal ring', 'daisy-centre': 'Daisy center', 'tulip-open': 'Open tulip cup', 'tulip-stamens': 'Tulip stamens', 'tulip-half': 'Half-open tulip', 'lavender-spike': 'Lavender spike', 'sunflower-ring': 'Sunflower petal ring', 'sunflower-disc': 'Sunflower seed disc', 'anemone-petals': 'Anemone petals', 'anemone-centre': 'Anemone center', dahlia: 'Dahlia', peony: 'Peony', ranunculus: 'Ranunculus', 'cosmos-petals': 'Cosmos petal ring', 'cosmos-centre': 'Cosmos center' };
+const MESH_NAMES = { 'daisy-ring': 'Daisy petal ring', 'daisy-centre': 'Daisy center', 'tulip-open': 'Open tulip cup', 'tulip-stamens': 'Tulip stamens', 'tulip-half': 'Half-open tulip', 'lavender-spike': 'Lavender spike', 'sunflower-ring': 'Sunflower petal ring', 'sunflower-disc': 'Sunflower seed disc', 'anemone-petals': 'Anemone petals', 'anemone-centre': 'Anemone center', 'dahlia-outer': 'Dahlia outer petals', 'dahlia-heart': 'Dahlia inner petals', 'peony-outer': 'Peony outer petals', 'peony-heart': 'Peony inner petals', 'ranunculus-outer': 'Ranunculus outer petals', 'ranunculus-heart': 'Ranunculus inner petals', 'cosmos-petals': 'Cosmos petal ring', 'cosmos-centre': 'Cosmos center' };
 // Use the actual indexed print surface, including the keyed underside.
 function gardenGeo(dims) {
   const key = JSON.stringify(dims);
@@ -1341,7 +1341,7 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
     wasLoose = loose;
     const seen = new Set(), entering = [];
     flowers.forEach((f, i) => {
-      const p = at.get(f.id), sig = JSON.stringify([f.species, f.color, f.width, f.mm, f.stage, f.form, p.x, p.y, p.z, p.collarLeaf, p.collarLeafZ, p.kink, p.bend, p.top, p.bendAt, p.domeRoute, p.socket, p.dir, p.out, p.head]);
+      const p = at.get(f.id), sig = JSON.stringify([f.species, f.color, f.heart, f.width, f.mm, f.stage, f.form, p.x, p.y, p.z, p.collarLeaf, p.collarLeafZ, p.kink, p.bend, p.top, p.bendAt, p.domeRoute, p.socket, p.dir, p.out, p.head]);
       seen.add(f.id);
       if (signature.get(f.id) === sig) return;
       const old = live.get(f.id), oldWidth = old?.userData.width, before = poses.get(f.id);
@@ -1414,7 +1414,7 @@ export function createGarden(stage, { onPick, onFrame, onAssembly = () => {} }) 
     const base = live.get(id)?.userData.head?.userData.base;
     if (base && Math.hypot(base.x, base.y) > 12) {
       controls.autoRotate = false;
-      orbitTo = Math.max(-1.25, Math.min(1.25, Math.atan2(base.x, -base.y)));
+      orbitTo = Math.atan2(base.x, -base.y);
     }
   }
 
@@ -1602,7 +1602,8 @@ export function createPlate(canvas) {
     const push = new THREE.Vector3(), turn = new THREE.Quaternion(), box = new THREE.Box3();
     const laid = units.map((o) => {
       o.getWorldQuaternion(turn);
-      push.addScaledVector(new THREE.Vector3(0, 0, 1).applyQuaternion(turn), GAP);   // assembly order: bottom up
+      push.addScaledVector(new THREE.Vector3(0, 0, 1).applyQuaternion(turn),
+        /inner petals$/.test(o.userData.part?.name) ? GAP + f.mm * 0.4 : GAP);   // assembly order: bottom up; a heart clears the cup it sits in
       box.setFromObject(o);
       const group = new THREE.Group(), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
       group.position.copy(c).add(push); display.add(group); group.updateMatrixWorld(true);

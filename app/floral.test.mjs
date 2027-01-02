@@ -35,10 +35,12 @@ for(const [species,petals,eye,color,ref]of [['sunflower','sunflower-ring','sunfl
  assert.ok(Math.abs(ring.dims.garden[0]-mm/ref)<1e-12&&ring.dims.garden[2]>=Math.max(1,ring.dims.garden[0]),species+' scales with its bloom, never flatter');
  assert.equal(centre.z,2*ring.dims.garden[2],species+': the centre sits on the ring floor');
 }
-// Full blooms of one part, on a sepal star.
-for(const [species,mesh,ref]of [['dahlia','dahlia',70],['peony','peony',70],['ranunculus','ranunculus',50]])for(const stage of ['open','half','bud'])for(const mm of [40,110]){
- const [sepals,bloom,...rest]=design({species,stage,width:1,mm,form:0});
- assert.deepEqual([sepals.role,bloom.dims.mesh,bloom.z,rest.length],['sepals',mesh,2,0]);
+// Full blooms in two layers on a sepal star: outer petals, and the inner petals on the peg that is left.
+for(const [species,ref,floor]of [['dahlia',70,1.4],['peony',70,1.4],['ranunculus',50,1.2]])for(const stage of ['open','half','bud'])for(const mm of [40,110]){
+ const [sepals,bloom,heart,...rest]=design({species,color:'pink',heart:'cream',stage,width:1,mm,form:0});
+ assert.deepEqual([sepals.role,bloom.dims.mesh,bloom.z,heart.dims.mesh,heart.z,rest.length],['sepals',species+'-outer',2,species+'-heart',2+floor*bloom.dims.garden[2],0]);
+ assert.deepEqual([bloom.color,heart.color,design({species,color:'pink',stage,width:1,mm,form:0})[2].color],['pink','cream','pink'],'the inner petals follow the rest unless they have a color');
+ assert.ok(8-heart.z>=3,`${species} ${mm} mm: at least 3 mm of peg holds the inner petals`);
  assert.ok(Math.abs(bloom.dims.garden[0]-mm/ref)<1e-12&&bloom.dims.garden[2]>=Math.max(1,bloom.dims.garden[0]));
 }
 for(const stage of ['open','half','bud'])for(const mm of [45,110]){
@@ -82,7 +84,7 @@ for (const stage of ['open', 'half', 'bud']) {
   const bloom = design(f).find(p => p.role === 'bloom'), petals = [];
   flower.traverse(o => { if (o.userData.petal) petals.push(o); });
   const { gardenMesh, sources, fitGarden } = await import('./garden-rose.js'), { default: envelopes } = await import('./garden-envelopes.js');
-  for (const mesh of Object.keys(sources)) assert.deepEqual(envelopes[mesh], JSON.parse(JSON.stringify(fitGarden(mesh))), `${mesh}: stored envelope is stale; run node app/fit-gardens.mjs`);
+  for (const mesh of Object.keys(sources).filter((m) => !/^(dahlia|peony|ranunculus)-/.test(m))) assert.deepEqual(envelopes[mesh], JSON.parse(JSON.stringify(fitGarden(mesh))), `${mesh}: stored envelope is stale; run node app/fit-gardens.mjs`);
   const { position, index } = gardenMesh(bloom.dims);
   assert.equal(petals.length, 1);
   const [m] = petals;

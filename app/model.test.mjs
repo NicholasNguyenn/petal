@@ -85,8 +85,7 @@ const headCases = ['rose', 'dahlia', 'peony', 'ranunculus', 'tulip', 'daisy', 's
 for (const { species, stage, form, mm, width } of headCases) {
   const f = { id: 1, species, color: 'red', width, mm, stage, form }, balls = headShapes(f), r = (d) => (d * Math.PI) / 180;
   let printed = 0;
-  const garden = design(f).find(piece => piece.dims?.garden);
-  if (garden) {
+  for (const garden of design(f).filter(piece => piece.dims?.garden && ['bloom', 'heart'].includes(piece.role))) {
     const { position } = gardenMesh(garden.dims);
     for (let i = 0; i < position.length; i += 3) {
       const q = [position[i], position[i+1], position[i+2] + garden.z];
@@ -147,11 +146,11 @@ for (const { species, stage, form, mm, width } of headCases) {
 // ...and it does detect: the same flower placed twice in one spot collides with itself.
 const rose = ex.find((f) => f.species === 'rose');
 assert.ok(overlap(bodyOf(rose, exAll.at.get(rose.id)), bodyOf({ ...rose, id: 999 }, exAll.at.get(rose.id))) > 10);
-// Opening bouquet: 21 head pieces (3 roses x 2, 4 daisies x 2, two tulip cups, the dahlia's 2, 3 lavender
+// Opening bouquet: 22 head pieces (3 roses x 2, 4 daisies x 2, two tulip cups, the dahlia's 3, 3 lavender
 // spikes), a
 // leaf ring per flower but lavender plus a second on stems of 4+ segments, round(0.8 x 13) = 10 fillers, the
 // stem pieces, and the insert and bucket.
-const exArr = arrange(ex), exHeads = 3 * 2 + 4 * 2 + 2 + 2 + 3;
+const exArr = arrange(ex), exHeads = 3 * 2 + 4 * 2 + 2 + 3 + 3;
 const exLeaves = ex.filter((f) => f.species !== 'lavender').reduce((s, f) => s + (exAt.get(f.id).segments >= 4 ? 2 : 1), 0);
 assert.ok(exArr.fillers.length >= 1 && exArr.fillers.length <= 10, 'up to round(0.8 x 13) = 10 fillers; any that would clip are left out');
 assert.equal(qty(ex)['Leaf rings'], exLeaves);

@@ -3,11 +3,11 @@
 // flower's stems (a numbered list of every stem's pieces, left to right, beside one of them as an exploded stack)
 // and one step per handful of stems going into the vase. Stems printed in one piece skip straight to the vase.
 // Pure: no DOM, so node can check that every printed part is used exactly as often as the kit prints it.
-import { design, pieceGeometry } from './model.js';
+import { design, pieceGeometry, LAYERED } from './model.js';
 
 const cap = t => t[0].toUpperCase() + t.slice(1);
 const mm = v => String(Math.round(v * 10) / 10);  // fitted lengths can be 64.635: say 64.6
-const HEAD = new Set(['sepals', 'bloom', 'center']);
+const HEAD = new Set(['sepals', 'bloom', 'heart', 'center', 'stamens']);
 const geometryKey = p => JSON.stringify([pieceGeometry(p), p.color]);
 const letter = i => String.fromCharCode(65 + (i % 26)) + (i >= 26 ? Math.floor(i / 26) + 1 : '');
 
@@ -25,7 +25,7 @@ function partFor(step, rows, item) {
   if ((m = step.match(/^foliage spray( \w+)?$/))) return { row: find((g, r) => g.piece === 'slim_foliage' && r.name === `Foliage sprays${m[1] || ''}`), qty: 1, caption: 'spray' };
   if (HEAD.has(step)) {
     const piece = design(item).find(q => (q.role || q.piece) === step), key = geometryKey(piece);
-    return { row: find((g, r) => JSON.stringify([r.geometry, r.color]) === key), qty: 1, caption: step === 'bloom' ? [item.color !== item.species && item.color, item.species].filter(Boolean).join(' ') : step === 'center' ? 'center' : 'sepals' };
+    return { row: find((g, r) => JSON.stringify([r.geometry, r.color]) === key), qty: 1, caption: step === 'heart' ? 'inner petals' : step === 'bloom' ? LAYERED[item.species] ? 'outer petals' : [item.color !== item.species && item.color, item.species].filter(Boolean).join(' ') : step === 'center' || step === 'stamens' ? step : 'sepals' };
   }
   throw new Error(`Unknown assembly step "${step}".`);
 }
@@ -42,7 +42,7 @@ function sayStem(lists, item, { head, many, pictured }) {
   if (all.some(t => /puffs/.test(t))) notes.push('Hold the twig, not the collar, as you press each puff on.');
   return notes.join(' ');
 }
-const sayHead = (layers, item, names, many) => `${many ? `Every ${item.species} head (${names})` : `Head ${names}`}: ${layers.map(t => t === 'sepals' ? 'sepal star' : t === 'center' ? 'center' : `${item.species} petals`).join(', then ')}, pressed together in order.${many ? ' Build each as many times as shown.' : ''}`;
+const sayHead = (layers, item, names, many) => `${many ? `Every ${item.species} head (${names})` : `Head ${names}`}: ${layers.map(t => t === 'sepals' ? 'sepal star' : t === 'center' || t === 'stamens' ? t : LAYERED[item.species] ? `${t === 'heart' ? 'inner' : 'outer'} petals` : `${item.species} petals`).join(', then ')}, pressed together in order.${many ? ' Build each as many times as shown.' : ''}`;
 // Split a list into the fewest runs of at most `size`, as even as they can be.
 const runs = (list, size) => { const n = Math.ceil(list.length / size); return Array.from({ length: n }, (_, k) => list.slice(Math.round(k * list.length / n), Math.round((k + 1) * list.length / n))); };
 
@@ -55,7 +55,7 @@ export function assemblySteps({ flowers, builds, rows }, { handful = 8, perStep 
   const groups = [], byKey = new Map();
   builds.forEach((b, i) => {
     const item = flowers[i] || { kind: b.label === 'Foliage' ? 'foliage' : 'sprig' };
-    const look = item.species ? [item.species, item.color, item.mm, item.width, item.stage, item.form] : [b.label];
+    const look = item.species ? [item.species, item.color, item.mm, item.width, item.stage, item.form, item.heart] : [b.label];
     const key = JSON.stringify([look, b.steps]);
     if (!byKey.has(key)) {
       const name = item.species ? cap(item.species) : b.label === 'Foliage' ? 'Foliage spray' : b.label;

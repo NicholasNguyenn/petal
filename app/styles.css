@@ -168,19 +168,47 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .sheet { padding: 24px 16px 20px; box-shadow: none; }
 }
 
-/* Settling progress: eight petals unfold around a marigold heart, one per eighth of the work. */
-.bloom { position: absolute; inset: 0; z-index: 3; display: grid; place-content: center; justify-items: center; gap: 10px; pointer-events: none; }
-.bloom[hidden] { display: none; }
-.bloom svg { width: 128px; height: 128px; overflow: visible; }
+/* The loader, in the middle of the stage: a pale ghost of the bouquet on its way, over a faded scene. Its blooms take their
+   colors one by one as the work goes on. */
+.bloom { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 48px 0 20px; pointer-events: none; animation: ghost-in .3s .12s ease both; }
+@keyframes ghost-in { from { opacity: 0; } }
+.ghost { flex: 0 1 500px; min-height: 0; max-width: 84%; overflow: visible; transform-origin: 50% 96%; animation: ghost-sway 3.6s ease-in-out infinite alternate; filter: drop-shadow(0 10px 18px rgb(4 28 22 / .22)); }
+@keyframes ghost-sway { from { rotate: -1.4deg; } to { rotate: 1.4deg; } }
+.ghost-stems path { fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; opacity: .55; }
+.ghost-vase { fill: rgb(255 255 255 / .62); stroke: #fff; stroke-width: 2; }
+.ghost-bloom > :first-child { fill: rgb(255 255 255 / .5); stroke: #fff; stroke-width: 1.5; }
+.ghost-color { opacity: 0; scale: .4; transition: opacity .4s ease, scale .6s cubic-bezier(.2,1.5,.4,1); }
+.ghost-bloom.in .ghost-color { opacity: 1; scale: 1; }
+.ghost-color > :first-child { stroke: rgb(255 255 255 / .8); stroke-width: 1.5; }
+/* The page's own ghost colors in by the clock: one bloom after another, then it waits. */
+.bloom.first .ghost-color { animation: ghost-color .7s cubic-bezier(.2,1.5,.4,1) both; }
+@keyframes ghost-color { from { opacity: 0; scale: .4; } to { opacity: 1; scale: 1; } }
+.bloom.first .ghost-bloom:nth-of-type(2) .ghost-color { animation-delay: 0.25s; }
+.bloom.first .ghost-bloom:nth-of-type(3) .ghost-color { animation-delay: 0.70s; }
+.bloom.first .ghost-bloom:nth-of-type(4) .ghost-color { animation-delay: 1.15s; }
+.bloom.first .ghost-bloom:nth-of-type(5) .ghost-color { animation-delay: 1.60s; }
+.bloom.first .ghost-bloom:nth-of-type(6) .ghost-color { animation-delay: 2.05s; }
+.bloom.first .ghost-bloom:nth-of-type(7) .ghost-color { animation-delay: 2.50s; }
+.bloom.first .ghost-bloom:nth-of-type(8) .ghost-color { animation-delay: 2.95s; }
+.bloom.first .ghost-bloom:nth-of-type(9) .ghost-color { animation-delay: 3.40s; }
+.bloom.first .ghost-bloom:nth-of-type(10) .ghost-color { animation-delay: 3.85s; }
+.bloom-pct:empty { display: none; }
+body:not(.guided-builder) :is(.sheet > *, .drag) { visibility: hidden; }   /* main.js rearranges these first */
+.ghost-fold { fill: rgb(255 255 255 / .28); }
+.scene canvas { transition: opacity .35s ease; }
+.stage.ghosted .scene canvas { opacity: .12; }
+.stage.ghosted :is(.drag, .string, .zoom-tools) { visibility: hidden; }
+.bloom p { margin: 0; padding: 9px 18px; border-radius: 999px; background: var(--paper); color: var(--ink); font: 700 16px/1.2 Figtree, system-ui, sans-serif; box-shadow: 0 3px 2px rgb(4 28 22 / .2), 0 12px 22px -8px rgb(4 28 22 / .5); }
+.bloom-pct { display: inline-block; min-width: 3.2ch; text-align: right; font-variant-numeric: tabular-nums; color: var(--ink-soft); }
+/* A change to the bouquet on show keeps that in view, so there it is one line with a flower that opens, petal by petal. */
+.bloom-flower { display: none; width: 44px; height: 44px; overflow: visible; }
 .bloom-petal { fill: var(--pink); stroke: var(--ink); stroke-width: 2; transform: rotate(var(--turn)) scale(var(--open, 0)); transition: transform .45s var(--ease); }
 .bloom-heart { fill: var(--marigold); stroke: var(--ink); stroke-width: 2; }
-.bloom p { margin: 0; padding: 6px 12px; border-radius: 999px; background: var(--paper); color: var(--ink); font: 700 15px/1.2 Figtree, system-ui, sans-serif; box-shadow: 0 2px 0 var(--ink); }
-.bloom-pct { font-variant-numeric: tabular-nums; color: var(--ink-soft); }
-/* In the builder the loader is a paper tag in the stage's lower left, level with the zoom buttons, so the stems it
-   is settling stay in view and can be watched gliding into place when it finishes. */
-body.guided-builder .bloom { inset: auto auto 16px 16px; display: flex; align-items: center; gap: 8px; padding: 4px 14px 4px 4px; border: var(--rule) solid var(--paper-edge); border-radius: 99px; background: var(--paper); box-shadow: 0 3px 2px rgb(4 28 22 / .25), 0 12px 22px -8px rgb(4 28 22 / .55); animation: rise .3s var(--ease) both; }
-body.guided-builder .bloom svg { width: 34px; height: 34px; }
-body.guided-builder .bloom p { padding: 0; background: none; box-shadow: none; }
+.bloom.small { inset: auto auto 12% 50%; translate: -50% 0; flex-direction: row; gap: 10px; width: max-content; padding: 6px 20px 6px 8px; border-radius: 99px; background: var(--paper); box-shadow: 0 3px 2px rgb(4 28 22 / .25), 0 12px 22px -8px rgb(4 28 22 / .55); }
+.stage:has(> .flower-tag:not([hidden])) .bloom.small { left: calc((100% - 356px) / 2); }   /* beside the flower's card */
+@media (max-width: 780px) { .bloom { gap: 8px; padding: 36px 0 12px; } .bloom p { padding: 7px 14px; font-size: 14px; } .bloom.small { bottom: 54px; } .bloom.small .bloom-flower { width: 32px; height: 32px; } }
+.bloom.small p { padding: 0; background: none; box-shadow: none; }
+.bloom.small .ghost { display: none; } .bloom.small .bloom-flower { display: block; }
 /* A note about the last change, on paper over the stage, with its own Undo. */
 /* Phones: the note is about the vase, so it sits under the awning and leaves the vase in view. */
 
@@ -219,15 +247,9 @@ body.rounded .card { max-width: none; }
 body.rounded .demo { display: none; }
 @media(pointer:coarse) { body.rounded .dot { width: 36px; height: 36px; } }
 
-/* Header toolbar: Tools, a compact Ready-made dropdown of bouquet pictures, and Replay build as an icon. */
+/* Header toolbar: Menu, and Replay build as an icon. */
 .toolbar { display:flex; flex-wrap:nowrap; gap:8px; align-items:center; }
-.ready-tools { position:relative; color:var(--on-green); }
-.ready-tools>summary,.replay { min-height:44px; border:1px solid #cfe3d780; border-radius:8px; background:var(--awning-deep); color:var(--on-green); }
-.ready-tools>summary { cursor:pointer; display:flex; align-items:center; gap:6px; padding:8px 10px 8px 14px; }
-.ready-icon { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.4; stroke-linecap:round; stroke-linejoin:round; }
-.ready-tools>summary { padding-left:12px; padding-right:10px; }
-.chevron { width:12px; height:12px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; transition:rotate .2s var(--ease); }
-.ready-tools[open] .chevron { rotate:180deg; }
+.replay { min-height:44px; border:1px solid #cfe3d780; border-radius:8px; background:var(--awning-deep); color:var(--on-green); }
 .replay { min-width:44px; display:flex; align-items:center; justify-content:center; gap:6px; padding:0 12px 0 10px; cursor:pointer; font:600 14px/1 Figtree, system-ui, sans-serif; }
 .tool-label { font:600 14px/1 Figtree, system-ui, sans-serif; white-space:nowrap; }
 /* Narrow phones keep the icons; the names stay as accessible labels and tooltips. */
@@ -237,21 +259,10 @@ body.rounded .demo { display: none; }
 .replay .icon-skip,.replay[data-active="true"] .icon-replay { display:none; }
 .replay[data-active="true"] .icon-skip { display:block; }
 .replay:disabled { opacity:.45; cursor:default; }
-.ready-tools>summary:hover,.replay:not(:disabled):hover { background:var(--awning); }
-.ready-tools>summary:focus-visible,.replay:focus-visible { outline:2px solid var(--marigold); outline-offset:2px; }
-.ready-paper { position:absolute; top:calc(100% + 9px); left:0; max-width:calc(100vw - 32px); max-height:calc(100dvh - 180px); overflow:auto; padding:10px; color:var(--ink); background:var(--paper); box-shadow:0 12px 30px #0000004d; border-radius:10px; }
-.ready-made { display:grid; grid-template-columns:repeat(3,112px); gap:8px; }
-.ready-made button { display:flex; flex-direction:column; gap:1px; padding:5px 5px 7px; border:1px solid transparent; border-radius:9px; background:none; color:var(--ink); text-align:left; }
-.ready-made button:hover { background:#f4ead4; }
-.ready-made button[aria-pressed="true"] { border-color:var(--awning); background:#f4ead4; }
+.replay:not(:disabled):hover { background:var(--awning); }
+.replay:focus-visible { outline:2px solid var(--marigold); outline-offset:2px; }
 .ready-thumb { display:grid; place-items:center; aspect-ratio:13/16; margin-bottom:5px; border-radius:6px; background:radial-gradient(circle at 50% 38%,#fffdf6,#efe3c8); overflow:hidden; }
 .ready-thumb img { width:100%; height:100%; object-fit:contain; }
-.ready-made strong { font:700 13px/1.25 Figtree,system-ui,sans-serif; }
-.ready-made small { font-size:12px; color:var(--ink-soft); }
-.ready-dots { display:flex; }
-.ready-dots span { width:20px; height:20px; border-radius:50%; border:2px solid var(--paper); margin-left:-8px; box-shadow:0 0 0 1px #17211d26; }
-.ready-dots span:first-child { margin-left:0; }
-.ready-paper :focus-visible { outline:2px solid var(--awning); outline-offset:2px; }
 /* A selected bloom's tag: its controls on paper, tied to the bloom by the string through its eyelet. */
 .flower-tag { position:absolute; z-index:5; left:16px; bottom:16px; width:min(380px,calc(100% - 32px)); display:flex; flex-direction:column; gap:10px; padding:12px; color:var(--ink); background:var(--paper); border-radius:10px; box-shadow:0 12px 30px #0000004d; animation:rise .3s var(--ease); }
 .flower-tag[hidden] { display:none; }
@@ -377,9 +388,8 @@ body.rounded .demo { display: none; }
 .tools-paper :focus-visible { outline-color:var(--awning); }
 .skip-link { position:fixed;left:12px;top:-80px;padding:12px;background:var(--paper);color:var(--ink);z-index:20; }.skip-link:focus { top:8px; }
 .no-script { position:fixed;bottom:0;left:0;right:0;z-index:20;background:var(--paper);color:var(--ink);padding:18px;text-align:center; }
-@media(max-width:600px){.top{gap:10px;padding:10px 14px;}.logo{height:46px;margin:-4px 0;}.bouquet-tools>summary,.ready-tools>summary{font-size:13px;padding:8px 10px;}.top>.primary{font-size:13px;padding:0 12px;}.toolbar{gap:6px;}.toolbar>details{position:static;}.tools-paper,.ready-paper{left:14px;right:14px;width:auto;max-width:none;top:calc(100% + 4px);}.ready-made{grid-template-columns:repeat(3,minmax(0,1fr));}.dot{min-width:32px;min-height:32px;}}
+@media(max-width:600px){.top{gap:10px;padding:10px 14px;}.logo{height:46px;margin:-4px 0;}.bouquet-tools>summary{font-size:13px;padding:8px 10px;}.top>.primary{font-size:13px;padding:0 12px;}.toolbar{gap:6px;}.toolbar>details{position:static;}.tools-paper{left:14px;right:14px;width:auto;max-width:none;top:calc(100% + 4px);}.dot{min-width:32px;min-height:32px;}}
 
-.preview-loading{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);background:var(--paper);color:var(--ink);padding:10px 16px;border-radius:8px;z-index:2;}
 [hidden]{display:none!important;}
 
 .kit-details{border-top:1px solid var(--paper-edge);margin-top:18px;padding-top:8px}.kit-details>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700}
@@ -412,7 +422,7 @@ body.rounded .demo { display: none; }
 .plate-labels button { font-size:13px; }
 .plate-labels small { font-size:12px; }
 @media(min-width:781px) {
-  .stage[data-plate="true"] .plate { height:clamp(260px,44vh,380px); min-height:232px; }   /* gives way to the controls, down to seven labels */
+  .stage[data-plate="true"] .plate { height:clamp(260px,44vh,380px); }   /* gives way to the controls, down to its labels (main.js) */
   .stage .flower-tag.group :is(.plate,.plate-detail) { display:none; }
   .stage[data-plate="true"] .plate-detail { font-size:13px; }
   .plate canvas { width:44%; }
@@ -508,7 +518,7 @@ body.dragging-bunch, body.dragging-bunch * { cursor:grabbing !important; user-se
 button { transition: scale .12s cubic-bezier(.16,1,.3,1); }
 button:not(:disabled):not(.stall-pick):active { scale: .96; }
 @media (prefers-reduced-motion: reduce) { button { transition: none; } button:not(:disabled):active { scale: none; } }
-@media(min-width:781px) and (max-width:1080px) { .occasions .ready-thumb { display:none; } .occasions button { justify-content:center; text-align:center; } .guided-builder .sheet h2 { font-size:21px; } }
+@media(min-width:781px) and (max-width:1080px) { .guided-builder .sheet h2 { font-size:21px; } }
 /* Step 1 reads top to bottom: the occasion, the bouquet as a sentence, then pick flowers one by one. */
 .sentence { display:grid; gap:8px; }
 .sentence-line { font-size:18px; line-height:1.6; text-wrap:pretty; }
@@ -517,7 +527,7 @@ button:not(:disabled):not(.stall-pick):active { scale: .96; }
 .sentence .builder-note { margin-top:-6px; }
 .sentence-choices { flex-wrap:wrap; }
 @media(pointer:coarse) { .blank { min-height:44px; } .sentence-choices button { min-height:44px; } }
-/* Three finished bouquets to choose from: big enough to compare, drawn on the same pale card as the ready-mades. */
+/* Three finished bouquets to choose from: big enough to compare, each on a pale card. */
 .ideas { display:grid; gap:8px; }
 .idea-cards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
 .idea-cards:empty { display:none; }
@@ -533,13 +543,9 @@ button:not(:disabled):not(.stall-pick):active { scale: .96; }
 .builder-heading .builder-total { flex:none; }
 .occasions { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
 .occasions h3 { grid-column:1 / -1; font:600 14px/1.3 Figtree,system-ui,sans-serif; }
-.occasions button { display:flex; align-items:center; gap:6px; min-height:44px; padding:3px 4px 3px 3px; border:1px solid var(--paper-edge); border-radius:8px; background:#fffdf7; color:var(--ink); text-align:left; font:600 13px/1.15 Figtree,system-ui,sans-serif; }
+.occasions button { min-height:44px; padding:4px 6px; border:1px solid var(--paper-edge); border-radius:8px; background:#fffdf7; color:var(--ink); text-align:center; font:600 14px/1.15 Figtree,system-ui,sans-serif; }
 .occasions button:hover { background:#f4ead4; }
 .occasions button[aria-pressed="true"] { border-color:var(--awning); box-shadow:inset 0 0 0 1px var(--awning); background:#f1f0df; }
-.occasions .ready-thumb { flex:none; width:31px; height:36px; margin:0; }
-.occasions .ready-thumb img { object-fit:cover; scale:1.65; transform-origin:50% 22%; }   /* the blooms, not the vase */
-.occasions .ready-dots span { width:13px; height:13px; margin-left:-6px; border-width:1px; }
-.occasions .ready-dots span:first-child { margin-left:0; }
 
 /* The steps' sheet. Its last item, the action bar, stays at the foot of the sheet (of the screen on phones, where the
    page scrolls), and scrolling to a control always stops clear of it. */
@@ -622,7 +628,7 @@ button:not(:disabled):not(.stall-pick):active { scale: .96; }
 .burst svg { position:absolute; inset:0; fill:var(--pink); }
 .burst strong { position:relative; font:800 17px/1 Figtree,system-ui,sans-serif; letter-spacing:-.02em; }
 
-@media(min-width:781px) and (pointer:fine) { .occasions button { min-height:40px; } .occasions .ready-thumb { height:32px; } }
+@media(min-width:781px) and (pointer:fine) { .occasions button { min-height:40px; } }
 @media(max-width:1080px) { .vase-sides button { padding-inline:10px; } .builder-actions { gap:6px; } .builder-actions .send,.builder-actions .primary { padding-inline:14px; } }
 @media(min-width:781px) and (max-width:1080px) { .guided-builder .sheet { --side:14px; } .guided-builder .builder-progress { grid-template-columns:repeat(3,auto); } .flower-choice { --bunch:46px; } .stall-bunch { margin-right:6px; } .flower-count { grid-template-columns:28px minmax(0,1fr) 28px; } }
 @media(max-width:780px) {

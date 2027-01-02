@@ -1,10 +1,11 @@
 import { createBuilderGuide, supportsCrown, crownFlowers } from './builder-guide.js';
-import { start, pinkRoses, naturalRoses, EXAMPLE, COLORS, SPECIES, LIMITS, STAGES, STAGE_NAME, vaseFor } from './model.js';
+import { start, pinkRoses, naturalRoses, EXAMPLE, COLORS, SPECIES, LIMITS, LAYERED, STAGES, STAGE_NAME, vaseFor } from './model.js';
 import { looseArrangement, looseKit, rememberLoose, withSprigs, bouquetSize } from './settle.js';
 import { handTieArrangement } from './hand-tie.js';
 import { loadLayout, saveLayout } from './layout-cache.js';
 import { canRound, roundedArrangement, canStandTall, tallVase } from './dome.js';
-import { READY_MADE, readyMade, shapeOf, storedLayout, threeIdeas, ideasLike } from './ready-made.js';
+import { storedLayout, threeIdeas, ideasLike, occasionIdeas } from './ready-made.js';
+import { ghostBouquet } from './ghost.js';
 import { OCCASIONS } from './occasions.js';
 
 import { decodeGift } from './gift-data.js';
@@ -289,14 +290,19 @@ function renderTagControls(f) {
   }
   // The bouquet's colors first, in an order that holds while this flower is open.
   if (f.id !== taggedId) { const used = [...new Set(flowers.map((x) => x.color))]; tagColors = [...used, ...Object.keys(COLORS).filter((c) => !used.includes(c))]; }
-  const swatches = makeEl('div', 'tag-swatches'), whole = (test) => group.every(test), target = many ? 'these flowers' : 'this flower';
-  for (const name of tagColors) {
-    const on = whole((x) => x.color === name), b = button('', '', `color-${name}`, () => { if (!on) edit({ color: name }, (what) => `Made ${what} ${name}`); });
-    b.style.setProperty('--color', COLORS[name]); b.title = capital(name);
-    b.setAttribute('aria-label', `Make ${target} ${name}`); b.setAttribute('aria-pressed', String(on));
-    swatches.append(b);
-  }
-  row('Color', swatches);
+  const whole = (test) => group.every(test), target = many ? 'these flowers' : 'this flower';
+  const swatches = (part, of, inner = '') => {   // `part` is the field to set; `inner` names it when it isn't the whole flower
+    const box = makeEl('div', 'tag-swatches');
+    for (const name of tagColors) {
+      const on = whole((x) => of(x) === name), b = button('', '', `${part}-${name}`, () => { if (!on) edit({ [part]: name }, (what) => `Made ${inner && `the ${inner} of `}${what} ${name}`); });
+      b.style.setProperty('--color', COLORS[name]); b.title = capital(name);
+      b.setAttribute('aria-label', `Make ${inner && `the ${inner} of `}${target} ${name}`); b.setAttribute('aria-pressed', String(on));
+      box.append(b);
+    }
+    return box;
+  };
+  row('Color', swatches('color', (x) => x.color));
+  if (LAYERED[f.species]) row('Inside', swatches('heart', (x) => x.heart || x.color, 'inner petals'));   // a printed part of its own
   const stepper = (k, value, less, more, lessLabel, moreLabel, atMin, atMax) => {
     const s = makeEl('div', 'stepper'), down = button('', '', `${k}-less`, less), up = button('', '', `${k}-more`, more), out = makeEl('output', '', value);
     down.innerHTML = svgIcon('M10 3 5 8l5 5'); up.innerHTML = svgIcon('M6 3l5 5-5 5');
@@ -351,6 +357,7 @@ let makePlate = null, plate = null, plateKey = '', plateParts = [], labelsPlaced
 // The plate keeps the printed kit's names; clicking a piece also says what it does, in plain words.
 function plainPiece(name) {
   const said = [[/head$/i, 'the bloom itself'], [/center$/i, 'the middle of the flower, set on top of the petals'],
+    [/inner petals$/i, 'the heart of the bloom, pressed into the outer petals'], [/outer petals$/i, 'the cup the inner petals press into'],
     [/^sepal/i, 'the green star that cups the bloom from below'], [/connector/i, 'a joint that links two stem pieces at an angle, so the stem can lean'],
     [/extension/i, 'a straight piece that makes the stem longer'], [/^bent/i, 'a stem piece with a bend in it'],
     [/^bottom stem/i, 'the lowest stem piece, the end that stands in the vase'], [/leaf/i, 'a leaf that fits onto the stem'],
@@ -390,6 +397,7 @@ function showPlate(f) {
     lines.append(document.createElementNS('http://www.w3.org/2000/svg', 'line'));
   });
   $('plate-detail').textContent = `${plateParts.length} printed ${plateParts.length === 1 ? 'piece' : 'pieces'}. Click one to see what it is.`;
+  $('plate').style.minHeight = `${plateParts.length * 30 + 8}px`;   // room for every label
   labelsPlaced = false;
 }
 // Labels sit level with their pieces where they can, at least LABEL px apart; each line runs from the piece's
@@ -401,7 +409,7 @@ function drawLeaders(anchors) {
     const gap = Math.min(30, box / items.length), order = anchors.map((a, i) => i).sort((a, b) => anchors[a].y - anchors[b].y);
     let y = 0;
     for (const i of order) { y = Math.max(anchors[i].y, y + (y || order[0] !== i ? gap : 0)); items[i].dataset.y = y; }
-    const over = Math.max(0, y + gap / 2 - box);
+    const over = Math.max(0, y + 20 - box);
     items.forEach((li) => { li.style.top = `${Math.max(2, li.dataset.y - over - 12)}px`; });
     labelsPlaced = true;
   }
@@ -440,18 +448,31 @@ function apply(next, message, text, fresh, mode={}) {
   reply(message);
 }
 
-// The settling loader: petal k of 8 unfolds as progress passes k/8, with the solver's current phase.
+// The loader, in the middle of the stage: a ghost of the bouquet on its way, its blooms coloring in as the work goes on.
+// A change to the bouquet on show keeps that in view instead, under a small flower that opens.
 const PHASES = { seed: 'Placing the stems', settle: 'Letting the stems settle', fill: "Tucking in baby's breath", finish: 'Final touches' };
 $('bloom-petals').innerHTML = Array.from({ length: 8 }, (_, k) => `<path class="bloom-petal" style="--turn:${k * 45}deg" d="M0 -8C14 -18 14 -42 0 -54C-14 -42 -14 -18 0 -8Z"/>`).join('');
+let loading = true, ghostOf = -1;   // loading: the 3D view isn't here yet, and index.html's own ghost stays up
 function bloom(progress, phase) {
-  if (progress === null) { $('bloom').hidden = true; return; }
-  $('bloom').hidden = false;
+  if (loading) return;
+  const box = $('bloom');
+  if (progress === null) { box.hidden = true; ghostOf = -1; stage.classList.remove('ghosted'); return; }
+  if (ghostOf !== drawVersion) {
+    ghostOf = drawVersion;
+    const edit = shownLayout && flowers.filter((f) => shownLayout.at.has(f.id)).length >= 0.8 * flowers.length;
+    box.classList.remove('first'); box.classList.toggle('small', !!edit); stage.classList.toggle('ghosted', !edit);
+    $('ghost').innerHTML = edit ? '' : ghostBouquet(flowers);
+  }
+  box.hidden = false;
+  const blooms = $('ghost').querySelectorAll('.ghost-bloom');
+  blooms.forEach((g, k) => g.classList.toggle('in', k < progress * blooms.length));
   [...$('bloom-petals').children].forEach((petal, k) => petal.style.setProperty('--open', Math.min(1, Math.max(0, progress * 8 - k)).toFixed(2)));
   $('bloom-phase').textContent = PHASES[phase] || PHASES.settle;
   $('bloom-pct').textContent = `${Math.round(progress * 100)}%`;
-  $('bloom').setAttribute('aria-valuenow', Math.round(progress * 100));
-  $('bloom').setAttribute('aria-valuetext', `${$('bloom-phase').textContent}, ${Math.round(progress * 100)}%`);
+  box.setAttribute('aria-valuenow', Math.round(progress * 100));
+  box.setAttribute('aria-valuetext', `${$('bloom-phase').textContent}, ${Math.round(progress * 100)}%`);
 }
+const loaded = () => { loading = false; bloom(null); };
 
 // Keeps the bouquet and its undo steps in this browser. A bouquet someone sent leaves the visitor's own draft alone until it is changed.
 function persist() {
@@ -479,8 +500,6 @@ function draw({ refit = false, flag = true } = {}) {
   renderCards();builderGuide?.refresh();
   tagFlower(flowers.find((f) => f.id === selected) || null);  // rename or drop the tag now, not after settling
   for (const [id, count] of [['pink-roses', 12], ['full-roses', 18], ['wide-roses', 24], ['jar-roses', 30]]) $(id).setAttribute('aria-pressed', loose && flowers.length === count && flowers.every((f) => f.species === 'rose'));
-  const shape = shapeOf(flowers);
-  for (const b of $('ready-made').children) b.setAttribute('aria-pressed', String(b.dataset.shape === shape && rounded === (b.dataset.rounded === 'true')));
   const version = ++drawVersion;
   settlingWorker?.terminate(); settlingWorker = null; clearTimeout(settleTimer); bloom(null);
   const ready = () => {
@@ -492,7 +511,7 @@ function draw({ refit = false, flag = true } = {}) {
   };
   const previewKey=layoutKey(flowers,rounded);
   if(!previewCache.has(previewKey)&&deviceStore){const saved=loadLayout(deviceStore,previewKey);if(saved)previewCache.set(previewKey,saved);}
-  // A shipped layout for these flower shapes (the ready-mades, and the rose sets in the short vase) skips the settle.
+  // A shipped layout for these flower shapes (ready-made.js, and the rose sets in the short vase) skips the settle.
   if(!previewCache.has(previewKey)&&!rounded){const shipped=storedLayout(flowers);if(shipped)previewCache.set(previewKey,shipped);}
   // "More" baby's breath is fitted to the settled bouquet once, in the worker, and kept with its layout.
   const solved=previewCache.get(previewKey),more=filler==='more'&&flowers.length>0;
@@ -522,45 +541,11 @@ for(const [id,count] of [['pink-roses',12],['full-roses',18],['wide-roses',24],[
   apply(count===30?naturalRoses():pinkRoses(count),`${count} pink roses.`,`${count} roses in three pinks`,true,{loose:true,rounded:true,earlier:false});
 });
 
-// Ready-made bouquets open instantly: their solved layout goes into the preview cache before drawing.
-// Each card shows a picture of the bouquet, rendered once in idle time and kept on this device (colour dots
-// stand in until then). Bump THUMBS when flowers are drawn differently.
-const THUMBS = 'petal:ready-thumbs:v6';   // v6: fuller 30-rose crown and garden mix
-const thumbs = (() => { try { return JSON.parse(deviceStore?.getItem(THUMBS)) || {}; } catch { return {}; } })();
-const showThumb = (id, url) => document.querySelectorAll(`[data-id="${id}"] .ready-thumb`).forEach((slot) => { const img = document.createElement('img'); img.alt = ''; img.src = url; slot.replaceChildren(img); });
-function renderThumbs() {
-  const b = [...$('ready-made').children].find((x) => thumbs[x.dataset.id]?.shape !== x.dataset.shape && !x.dataset.tried);
-  if (!b || !garden) return;
-  b.dataset.tried = 'true';
-  const { flowers: sample, layout: solved } = readyMade(b.dataset.id);
-  if (solved) {
-    thumbs[b.dataset.id] = { shape: b.dataset.shape, url: garden.previewBouquet(sample, solved) }; showThumb(b.dataset.id, thumbs[b.dataset.id].url);
-    try { deviceStore?.setItem(THUMBS, JSON.stringify(thumbs)); } catch { /* storage full or blocked: render again next visit */ }
-  }
-  (window.requestIdleCallback || ((f) => setTimeout(f, 200)))(renderThumbs);
-}
-function openReadyMade(pick, chosen) {
-  const { flowers: next, layout: solved } = readyMade(pick.id);
-  selected = null;
-  const key = layoutKey(next, !!pick.rounded);
-  if (solved) previewCache.set(key, solved);
-  // Mixed ones also go in the device cache, so a reload reopens them without settling (crowns pose in ms).
-  if (solved && !pick.rounded && deviceStore) saveLayout(deviceStore, key, solved);
-  apply(next, `${pick.name}: ${pick.note.toLowerCase()}, about ${pick.pieces} printed pieces.`, `${pick.name} (${pick.note.toLowerCase()})`, true, { rounded: !!pick.rounded, earlier: false, presentation: 'vase', vase: {}, filler: 'some', occasion: chosen });
-  $('ready-tools').open = false;
-  // Its layout was cached above, so the bouquet is already drawn: build it piece by piece (skipped for reduced motion).
-  garden?.replayAssembly();
-}
-function readyButton(pick, box, open, ...text) {
-  const b = makeEl('button'), thumb = makeEl('span', 'ready-thumb'), dots = makeEl('span', 'ready-dots'), sample = pick.make();
-  b.type = 'button'; b.dataset.id = pick.id; b.dataset.shape = shapeOf(sample); b.dataset.rounded = String(!!pick.rounded);
-  for (const c of [...new Set(sample.map((f) => f.color))].slice(0, 4)) { const d = makeEl('span'); d.style.background = COLORS[c]; dots.append(d); }
-  thumb.append(dots); b.append(thumb, ...text); b.addEventListener('click', open); box.append(b);
-  return b;
-}
-// "Show me three" (builder-guide.js): its pictures, and opening one.
+// Three bouquets to choose from (builder-guide.js): their pictures and piece counts, and opening one. Their layouts are
+// solved already, so one opens at once: it goes into the preview cache before drawing.
 const ideas = {
-  three: threeIdeas, like: ideasLike,
+  three: threeIdeas, like: ideasLike, occasion: occasionIdeas,
+  pieces: ({ flowers: sample, layout: solved }) => looseKit(sample, solved).total,
   picture: ({ flowers: sample, layout: solved }) => garden && solved ? garden.previewBouquet(sample, solved) : '',
   open({ flowers: next, layout: solved, rounded: tall }, words) {
     selected = null;
@@ -568,33 +553,31 @@ const ideas = {
     apply(next, `${words}.`, words, true, { rounded: tall, earlier: false, presentation: 'vase', vase: {}, filler: 'some' });
   },
 };
-for (const pick of READY_MADE) readyButton(pick, $('ready-made'), () => openReadyMade(pick), makeEl('strong', '', pick.name), makeEl('small', '', pick.note), makeEl('small', '', `about ${pick.pieces} pieces`));
 // The occasion picked is remembered, so the card page can offer fitting messages.
 function chooseOccasion(id) {
   occasion = id || '';
   try { if (id) deviceStore?.setItem('petal:occasion', id); else deviceStore?.removeItem('petal:occasion'); } catch { /* storage blocked: the card page offers no ideas */ }
   for (const b of $('occasions').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.occasion === id));
 }
-for (const { id, name, pick } of OCCASIONS) {
-  const ready = READY_MADE.find((r) => r.id === pick);
-  readyButton(ready, $('occasions'), () => openReadyMade(ready, id), makeEl('span', '', name)).dataset.occasion = id;
+// Picking one shows three bouquets for it; picking it again goes back to none.
+for (const { id, name } of OCCASIONS) {
+  const b = makeEl('button', '', name); b.type = 'button'; b.dataset.occasion = id;
+  b.addEventListener('click', () => { chooseOccasion(occasion === id ? '' : id); persist(); builderGuide.offer(); });
+  $('occasions').append(b);
 }
 if (exportDraft) chooseOccasion(occasion);
-for (const [id, { url, shape }] of Object.entries(thumbs)) if ($('ready-made').querySelector(`[data-id="${id}"]`)?.dataset.shape === shape) showThumb(id, url);
 
 
-// The header menus: one open at a time. Escape closes an open menu (back to its button), and otherwise lets go
-// of the selected flower; a press anywhere outside a menu closes it.
-const menus = [$('bouquet-tools'), $('ready-tools')];
-for (const m of menus) m.addEventListener('toggle', () => { if (m.open) for (const o of menus) if (o !== m) o.open = false; });
+// Escape closes the open menu (back to its button), and otherwise lets go of the selected flower; a press anywhere
+// outside the menu closes it.
+const menu = $('bouquet-tools');
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || $('shelf').open) return;
   if (!help.hidden) { showHelp(false); return; }
-  const open = menus.find((m) => m.open);
-  if (open) { open.open = false; open.querySelector('summary').focus(); }
+  if (menu.open) { menu.open = false; menu.querySelector('summary').focus(); }
   else if (selected !== null) select(null);
 });
-document.addEventListener('pointerdown', (e) => { for (const m of menus) if (m.open && !m.contains(e.target)) m.open = false; });
+document.addEventListener('pointerdown', (e) => { if (menu.open && !menu.contains(e.target)) menu.open = false; });
 // Keyboard shortcuts. Ctrl+Z undoes, and Ctrl+Shift+Z or Ctrl+Y redoes, anywhere but a text box (which keeps its own undo). Delete, the arrows and
 // + / - act only when nothing that uses those keys has focus. ? opens the help card that lists them.
 const typing = (el) => el?.closest?.('input, textarea, select, [contenteditable=""], [contenteditable="true"]');
@@ -802,7 +785,7 @@ for (let i = 0; i < 24; i++) {
 }
 $('burst-shape').setAttribute('d', `M${burst.join('L')}Z`);
 
-builderGuide=createBuilderGuide({ideas,snapshot:()=>({flowers,loose,rounded,earlier,presentation,vaseStyle,filler,baseVase:designedVase(),get fitted(){if(!layoutReady||!flowers.length)return null;const a=arranged(flowers);return {sprigs:a.fillers.filter(p=>p.kind==='sprig').length,extra:a.fillers.length-looseArrangement(flowers).fillers.length,size:bouquetSize(flowers,a)};}}),restored:!!exportDraft,onPick:(added,button)=>added.forEach(f=>pendingPicks.set(f.id,garden?.pickFlower(f,button)||null)),commit:(next,caption,mode)=>{selected=null;apply(next,caption,caption,false,mode);}});
+builderGuide=createBuilderGuide({ideas,snapshot:()=>({flowers,occasion,loose,rounded,earlier,presentation,vaseStyle,filler,baseVase:designedVase(),get fitted(){if(!layoutReady||!flowers.length)return null;const a=arranged(flowers);return {sprigs:a.fillers.filter(p=>p.kind==='sprig').length,extra:a.fillers.length-looseArrangement(flowers).fillers.length,size:bouquetSize(flowers,a)};}}),restored:!!exportDraft,onPick:(added,button)=>added.forEach(f=>pendingPicks.set(f.id,garden?.pickFlower(f,button)||null)),commit:(next,caption,mode)=>{selected=null;apply(next,caption,caption,false,mode);}});
 placeRedo();
 // Drag a bunch from its bucket onto the stage to add one, as a click on the bucket does. Mouse and pen only:
 // on touch the buckets scroll the sheet, and a tap still adds.
@@ -845,7 +828,6 @@ if(designNote)reply(designNote,designNote.startsWith('That')?'no':'');
 
 import('./garden.js').then(({ createGarden, createPlate }) => {
   makePlate = createPlate;
-  $('preview-loading').hidden=true;
   garden = createGarden(stage, { onPick: (id) => select(id === selected ? null : id), onFrame: drawString, onAssembly: active => {
     $('assembly').dataset.active = String(active);
     $('assembly').title = active ? 'Skip build' : 'Replay build';
@@ -857,9 +839,9 @@ import('./garden.js').then(({ createGarden, createPlate }) => {
   $('zoom-out').addEventListener('click', () => garden.zoom(1.2));
   $('zoom-fit').addEventListener('click', () => garden.reset());
   document.querySelector('.zoom-tools').hidden = false;
-  (window.requestIdleCallback || ((f) => setTimeout(f, 200)))(renderThumbs);
   $('assembly').disabled = false;
   $('assembly').addEventListener('click', () => stage.dataset.assembling === 'true' ? garden.finishAssembly() : garden.replayAssembly());
+  loaded();
   draw({ refit: true, flag: false });
   document.querySelectorAll('[data-view]').forEach(button => {button.setAttribute('aria-pressed',button.dataset.view===(new URLSearchParams(location.search).get('view')||'front'));button.addEventListener('click', () => {
     document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed',b===button));
@@ -877,7 +859,7 @@ import('./garden.js').then(({ createGarden, createPlate }) => {
   const watch = new ResizeObserver(frame);
   [cards, stage].forEach((el) => watch.observe(el));
 }).catch(() => {
-  $('preview-loading').hidden=true;
+  loaded();
   const note = document.createElement('p');
   note.className = 'no3d';
   note.textContent = 'The 3D view couldn\'t load, so your kit list is still here. Check your connection and refresh to see the bouquet.';
