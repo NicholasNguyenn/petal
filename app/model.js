@@ -4,7 +4,7 @@ import { add, sub, mul, capsule, ball as orb, body, overlap, closestPoints } fro
 
 export const COLORS = {
   red: '#b81d3a', pink: '#e768a1', blush: '#efacc9', berry: '#c94a87', peach: '#f5a97a', coral: '#ef7f5f',
-  white: '#fbf8f0', cream: '#f7e6bd', yellow: '#f7c21c', lavender: '#a896dc', purple: '#7d5bbf', ink: '#2b2638',
+  white: '#fbf8f0', cream: '#f7e6bd', yellow: '#f7c21c', lavender: '#a896dc', purple: '#7d5bbf', ink: '#2b2638', brown: '#6b4127',
 };
 
 export const SPECIES = {
@@ -13,6 +13,7 @@ export const SPECIES = {
   tulip: { plural: 'tulips', color: 'pink', bloomMm: 45, sepals: false, leaves: 1, center: false, shape: 'pointed', order: 2 },
   daisy: { plural: 'daisies', color: 'white', bloomMm: 55, sepals: false, leaves: 1, center: true, shape: 'round', order: 3 },
   lavender: { plural: 'lavender', color: 'lavender', bloomMm: null, sepals: false, leaves: 0, center: false, shape: null, order: 4 },
+  sunflower: { plural: 'sunflowers', color: 'yellow', bloomMm: 65, sepals: false, leaves: 1, center: true, shape: 'pointed', order: 8 },
   // center: true is the daisy's; an object sizes another printed center ({ d, h, ring, color }; centerSize()).
   ranunculus: { plural: 'ranunculus', color: 'coral', bloomMm: 50, sepals: true, leaves: 1, center: false, shape: 'round', order: 5 },
   anemone: { plural: 'anemones', color: 'white', bloomMm: 60, sepals: false, leaves: 1, center: { d: 13, h: 8.5, ring: 2.6, color: 'ink' }, shape: 'round', order: 6 },
@@ -1024,6 +1025,9 @@ const CORES = { rose: [[9.6, 0], [10.5, 3], [7.1, 10], [4.4, 16.8]], tulip: [[6,
 export const centerSize = (piece) => ({ d: DAISY_CENTER.diameter, h: DAISY_CENTER.height, ring: 0, ...piece.dims });
 // What serve.py needs to print one design() piece.
 export const pieceGeometry = (p) => ({ piece: p.piece, ...(p.tiers && { tiers: p.tiers, scale: p.scale }), ...(p.core && { core: p.core }), ...p.dims });
+// Flat Meshy flowers sculpted whole, then cut in two: petal ring, centre pressed on the peg above it, its colour, and
+// the bloom size they were fitted at (flowers/README.md).
+const RINGED = { daisy: ['daisy-ring', 'daisy-centre', 'yellow', 55], sunflower: ['sunflower-ring', 'sunflower-disc', 'brown', 65] };
 // The pieces of one flower's head, bottom up, with each piece's height in the stack.
 export function design(f) {
   // The Meshy lavender spike (flowers/README.md): one size, as lavender has no bloom size; 15 mm across, 60 mm tall.
@@ -1035,10 +1039,10 @@ export function design(f) {
   ];
   // Meshy daisies and tulips (flowers/README.md): each colour is its own printed part, stacked on the head peg.
   // The petal part's 2 mm floor grows with the bloom's height scale, and the cap above sits on it.
-  if (f.species === 'daisy') {
-    const ring = meshDims('daisy-ring', f.mm, 55);
+  if (RINGED[f.species]) {
+    const [petals, centre, color, mm] = RINGED[f.species], ring = meshDims(petals, f.mm, mm);
     return [{ piece: 'head', role: 'bloom', color: f.color, dims: ring, z: 0 },
-      { piece: 'head', role: 'center', color: 'yellow', dims: meshDims('daisy-centre', f.mm, 55), z: LAYER * ring.garden[2] }];
+      { piece: 'head', role: 'center', color, dims: meshDims(centre, f.mm, mm), z: LAYER * ring.garden[2] }];
   }
   if (f.species === 'tulip') {
     if (stage !== 'open') return [{ piece: 'head', role: 'bloom', color: f.color, dims: meshDims('tulip-half', f.mm, 45), z: 0 }];
@@ -1096,7 +1100,7 @@ export function kit(flowers) {
     const varied = [f.stage && STAGE_NAME[f.species][f.stage], f.form && FORMS[f.form], f.width !== 1 && `${Math.round(f.width * 100)}% width`, sized].filter(Boolean).join(', ');
     for (const p of design(f)) {
       const geometry = pieceGeometry(p);
-      if (p.role === 'bloom') add(`head|${f.species}|${f.color}|${f.width}|${f.mm}|${f.stage || 'open'}|${f.form || 0}`, { part: 'head', name: p.tiers?.every((t) => t.flat) ? `${cap(f.species)} petal layers` : p.dims?.mesh === 'daisy-ring' ? 'Daisy petal rings' : `${cap(f.species)} heads`, detail: varied, color: f.color, shape: s.shape, width: f.width, geometry }, 1);
+      if (p.role === 'bloom') add(`head|${f.species}|${f.color}|${f.width}|${f.mm}|${f.stage || 'open'}|${f.form || 0}`, { part: 'head', name: p.tiers?.every((t) => t.flat) ? `${cap(f.species)} petal layers` : RINGED[f.species] ? `${cap(f.species)} petal rings` : `${cap(f.species)} heads`, detail: varied, color: f.color, shape: s.shape, width: f.width, geometry }, 1);
       else if (p.dims?.mesh) add(`${p.role}|${p.dims.mesh}|${f.mm}|${p.color}`, { part: 'center', name: p.role === 'stamens' ? 'Tulip stamens' : `${cap(f.species)} centers`, detail: sized, color: p.color, geometry }, 1);
       else if (p.role === 'sepals') add(`sepals|${f.species}|${f.mm}|${p.scale}`, { part: 'sepals', name: `${cap(f.species)} sepal stars`, detail: sized, color: 'green', geometry }, 1);
       else if (p.piece === 'center') add(p.dims ? `center|${f.species}` : 'center', { part: 'center', name: `${cap(f.species)} centers`, detail: '', color: p.color, geometry }, 1);
@@ -1128,7 +1132,7 @@ export function builds(flowers) {
     ...((q.start === 1 && leaves) || (q.start === 2 && leafRings(p.segments, leaves) > 1) ? ['leaf ring'] : []),
     q.bent ? `${p.bend}° bent stem piece, curving outward` : `${q.units * HOLDER.segment} mm stem piece`]);
   const head = (f) => design(f).map((q) => (q.piece === 'center' || q.role === 'center' ? `${f.species} center` : q.role === 'stamens' ? 'tulip stamens, pressed into the cup'
-    : f.species === 'lavender' ? 'lavender spike' : q.role === 'sepals' ? 'sepal star' : f.species === 'daisy' ? 'daisy petal ring' : `${f.species} head`));
+    : f.species === 'lavender' ? 'lavender spike' : q.role === 'sepals' ? 'sepal star' : RINGED[f.species] ? `${f.species} petal ring` : `${f.species} head`));
   const thinSteps = (name, p) => ['stem foot', `flat ${name}, ${p.len} mm, its tab into the foot so it curves outward`, ...(name === "baby's breath" ? SPRIG_STEPS : [])];
   const label = (f) => `${cap(f.species)}${f.mm ? ` ${f.mm} mm` : ''}${f.width !== 1 ? `, ${Math.round(f.width * 100)}% width` : ''}`;
   return [

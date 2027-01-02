@@ -80,6 +80,8 @@ sees: pegs, holes, pockets, seats and floors.
 python -I flowers/fit/fit_daisy_whole.py flowers/out/Meshy_daisy_whole.stl flowers/out 55 --probe   # pick cut + centre radius
 python -I flowers/fit/fit_daisy_whole.py flowers/out/Meshy_daisy_whole.stl flowers/out 55 2.8 11.5
 openscad -o ../out/daisy-whole-centre-55mm.stl daisy-centre-joint.scad               # run from flowers/scad
+# sunflower: the same script; longer petals, and a second copy of the petal row underneath to close the gaps
+python -I flowers/fit/fit_daisy_whole.py flowers/out/Meshy_sunflower_whole.stl flowers/out 65 2.6 15.3 --name=sunflower-whole --stretch=17.3,1.3 --row=15,2
 # tulips: cups, then the stamens from their own sculpt
 python -I flowers/fit/fit_tulips.py flowers/out
 openscad -o ../out/tulip-half-36mm.stl tulip-half-joint.scad                         # run from flowers/scad
@@ -125,7 +127,7 @@ Then:
 2. Re-solve the ready-made layouts that use the species: `node app/solve-ready-made.mjs <id> ...`.
 3. Rebuild the gift runtime: `node app/build.mjs`.
 
-The daisy and both tulips are in the app.
+The daisy, both tulips, the lavender and the sunflower are in the app.
 
 ## Rules
 
@@ -185,13 +187,18 @@ pocket in the floor lets the cap sit down into the petal part.
 | Lavender spike | `prompts/lavender-spike.txt` (v2) | 2 | 10 cr | `lavender-spike-60mm-core.stl` (`fit/fit_lavender.py`) | 14.6 × 60 mm, 3.6 g | **Current lavender.** The sculpt's disc and bare stalk are cut off, so the purple starts at the lowest whorl, and a 4.2 mm solid core in that whorl holds the rib socket. The first image had open tube florets that read as coral. Not sliced yet |
 | Baby's breath cluster | `prompts/babys-breath-cluster.txt` (v2) | 1 | 10 cr | none | 448k faces from Meshy | **Not used** (user's choice, 2026-12-31). Parts made in code replace it: `sprig_branch()` and `sprig_puff()` in `scad/parts.scad`. The sculpt stays undownloaded in the Meshy workspace |
 | Daisy calyx cup (bracts) | `prompts/daisy-bracts.txt` (anchored on `refs/daisy-whole.jpg`) | 1 | 10 cr | `daisy-bracts-cup.stl` (`fit/fit_bracts.py`) | 25.8 × 16.6 mm; with the connector 3.0 g sliced, 14 min | Fused onto the connector (`bract_connector()`): seat on the connector top, tips cut 0.3 mm under the ring, cut back around the socket and stem path. Small bed contact (about 50 mm²): use a brim |
+| **Sunflower, whole** → yellow ring + brown seed disc | `prompts/sunflower-whole.txt` | 1 | 10 cr | `sunflower-whole-ring-65mm.stl`, `sunflower-whole-centre-core-65mm.stl` | ring 65 × 9.7 mm, 12.3 g sliced, 44 min; disc 30.3 × 10.3 mm, 3.5 g, 12 min | In the app. Meshy merged the back row of petals, so the fit script lays a second copy of the sculpted row under the first. Slices with no warnings |
 
 Slice check (Bambu Studio engine, `print_tests/round1/slice/slice.py`: X1C, 0.2 mm, PLA, supports off):
 every part slices with no warnings. Daisy ring 8.2 g / 31 min, daisy centre 1.9 g / 9 min, flare
 connectors 1.8–2.1 g / 10 min. The engine flags floating islands, not sag, so the half tulip's inner
 roof still needs a real print.
 
-Total so far: 14 images (about 8% of a weekly Gemini limit) and 80 Meshy credits (160 left, after daily check-ins). Meshy downloads: 10 of 10 free this month.
+Total to 2026-12-31: 14 images (about 8% of a weekly Gemini limit) and 80 Meshy credits. From 2027-01-01 (260 credits and 10 downloads at the start; the plan is in [`docs/flower-ranking-2027-01-01.md`](../docs/flower-ranking-2027-01-01.md)):
+
+| Flower | Images | Credits | Downloads | Credits left |
+|---|---|---|---|---|
+| Sunflower | 1 | 10 | 1 | 250 |
 
 ## Lessons
 
@@ -209,6 +216,11 @@ Total so far: 14 images (about 8% of a weekly Gemini limit) and 80 Meshy credits
 | `fit_bracts.py` crashed (access violation) in the 45° fill | manifold3d crashes on empty cross-sections; stop the fill once a layer below the part is empty |
 | The app's per-face overhang check flagged every Meshy part (200–1400 mm²): steps from the 45° fill, surface noise, and a 0.05 mm stray membrane inside the half tulip | Check layer by layer, as a slicer does (`unsupported` in `pack_app.py`). Slice the fill mid-layer and put each slab under the layer it holds; one layer lower, it stepped every slope past 23° |
 | `find -newer` picked up the reference image Antigravity copied into its brain folder | Take the file name Antigravity prints, not the first new `.jpg` |
+| The downloaded STL was not in the Downloads folder | `preview_status` lists the browser's downloads with their paths. Downloading the same model again does not use another download: the count on the button went from 10 to 9 for two clicks |
+| Meshy merged the sunflower's back petals, leaving gaps down to the floor | `--row=15,2` in `fit_daisy_whole.py` adds a second, lower, turned copy of the sculpted petals. No credits, and it stays in style |
+| A sealed 2 mm hollow above the seed disc's socket: the daisy's cone roof starts 0.4 mm above the socket's end | `CAP` in `pack_app.py` starts it at the socket. The daisy centre still has a 0.4 mm skin there (it is in use, so its shape stays) |
+| Packed parts kept zero-thickness slivers, and skins that only touch, which an STL welds into open edges | `pack_app.py` simplifies, nudges touching skins 0.004 mm apart, and refuses a part that is not one watertight body |
+| A flat flower counted as 1.6 times its real width in the layout, because long triangles on its base fatten the collision capsules | `fitGarden` splits long triangles for meshes made from now on; older ones keep their fit, as saved layouts depend on it |
 | The old Meshy tab could not be driven after the session restarted | Open a new tab of your own; it shares the signed-in profile |
 
 ## Critique of this process

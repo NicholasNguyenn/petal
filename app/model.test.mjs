@@ -79,7 +79,7 @@ for (const p of exAll.fillers) { const e = stemShapes(p, false, p.kind).end; ass
 // capsules reach at most HEAD_EXCESS past the printed petals (roses about 3 mm; the old petal-wide balls about 11).
 const segGap = (q, b) => { const ab = b.b.map((v, k) => v - b.a[k]), t = Math.max(0, Math.min(1, ab.reduce((n, v, k) => n + v * (q[k] - b.a[k]), 0) / (ab.reduce((n, v) => n + v * v, 0) || 1))); return Math.hypot(...q.map((v, k) => v - b.a[k] - ab[k] * t)) - b.r; };
 const HEAD_EXCESS = 5.5;
-const headCases = ['rose', 'dahlia', 'tulip', 'daisy'].flatMap((species) => [
+const headCases = ['rose', 'dahlia', 'tulip', 'daisy', 'sunflower'].flatMap((species) => [
   ...['open', 'half', 'bud'].flatMap((stage) => [0, 1, 2].map((form) => ({ species, stage, form, mm: SPECIES[species].bloomMm, width: 1 }))),
   { species, stage: 'open', form: 0, mm: 40, width: 0.75 }, { species, stage: 'open', form: 0, mm: 110, width: 1.5 }]);
 for (const { species, stage, form, mm, width } of headCases) {

@@ -12,9 +12,12 @@ import tulipOpen from './garden-tulip-open.js';
 import tulipStamens from './garden-tulip-stamens.js';
 import tulipHalf from './garden-tulip-half.js';
 import lavenderSpike from './garden-lavender-spike.js';
+import sunflowerRing from './garden-sunflower-ring.js';
+import sunflowerDisc from './garden-sunflower-disc.js';
 
 export const sources = { open: data, half, bud, 'daisy-ring': daisyRing, 'daisy-centre': daisyCentre,
-  'tulip-open': tulipOpen, 'tulip-stamens': tulipStamens, 'tulip-half': tulipHalf, 'lavender-spike': lavenderSpike }, masters = {};
+  'tulip-open': tulipOpen, 'tulip-stamens': tulipStamens, 'tulip-half': tulipHalf, 'lavender-spike': lavenderSpike,
+  'sunflower-ring': sunflowerRing, 'sunflower-disc': sunflowerDisc }, masters = {};
 function decode(data) {
   const raw = atob(data), bytes = new Uint8Array(raw.length);
   for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
@@ -33,8 +36,28 @@ export function gardenMesh({ garden, roseStage = 'open', mesh = roseStage }) {
 // The collision envelope of a mesh: one convex capsule per angle and height band, fitted in master coordinates.
 // garden-envelopes.js stores the result for every mesh (node fit-gardens.mjs), so the layout code and its workers
 // never load the meshes; floral.test.mjs checks the stored copy against this.
+// Long triangles on a flat base cross many bands and fatten every capsule they touch (a 55 mm daisy counts as 90 mm
+// wide), so they are split first. The older meshes keep their fit, because saved layouts were settled with it.
+const UNSPLIT = ['open', 'half', 'bud', 'daisy-ring', 'daisy-centre', 'tulip-open', 'tulip-stamens', 'tulip-half', 'lavender-spike'];
+function splitLong({ points, index }, longest = 2) {
+  const p = [...points], out = [], middles = new Map(), todo = [];
+  const middle = (a, b) => {
+    const key = a < b ? `${a},${b}` : `${b},${a}`;
+    if (!middles.has(key)) { middles.set(key, p.length / 3); for (let k = 0; k < 3; k++) p.push((p[3*a+k] + p[3*b+k]) / 2); }
+    return middles.get(key);
+  };
+  for (let i = 0; i < index.length; i += 3) todo.push([index[i], index[i+1], index[i+2]]);
+  while (todo.length) {
+    const t = todo.pop(), d = t.map((a, k) => { const b = t[(k+1)%3]; return Math.hypot(p[3*a]-p[3*b], p[3*a+1]-p[3*b+1], p[3*a+2]-p[3*b+2]); });
+    const k = d.indexOf(Math.max(...d));
+    if (d[k] <= longest) { out.push(...t); continue; }
+    const [a, b, c] = [t[k], t[(k+1)%3], t[(k+2)%3]], m = middle(a, b);
+    todo.push([a, m, c], [m, b, c]);
+  }
+  return { points: p, index: out };
+}
 export function fitGarden(mesh) {
-  const { points: p, index } = masters[mesh] ||= decode(sources[mesh]);
+  const master = masters[mesh] ||= decode(sources[mesh]), { points: p, index } = UNSPLIT.includes(mesh) ? master : splitLong(master);
   const bands = new Map(), step = 2 * Math.PI / 24;
   for (let i = 0; i < index.length; i += 3) {
     const a = 3 * index[i], b = 3 * index[i + 1], c = 3 * index[i + 2];

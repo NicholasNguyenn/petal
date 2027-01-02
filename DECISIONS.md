@@ -626,3 +626,11 @@ Known and not changed: a loose bouquet's preview lets flower heads overlap by up
 - **What it does.** Under the sentence, one press shows three finished bouquets of the size on show, each of other flowers in other colors. Picking one opens it at once. **Three more** moves on, and **More like this** keeps the flowers in two other palettes and the palette with other flowers.
 - **Why it is instant.** Every recipe's layout is solved ahead (`RECIPES` in `ready-made.js`, `solve-ready-made.mjs`), and colors don't move stems. Three pictures take about 0.3 s and opening one about 0.1 s in headless Chrome. Settling a new mix live took 2 to 7 s.
 - **Recipes.** 18, four or five to a size, picked by eye from about twenty tried. Mixed ones stand in the short vase: in the tall one the vase dwarfed the flowers. In eight palettes that makes 32 to 40 bouquets a size before any repeats.
+
+## 2027-01-01 — Sunflower, the first flower added from the new ranking
+
+- **Why.** The four flowers still drawn in code were critiqued next to the Meshy ones, and 13 candidates scored in `docs/flower-ranking-2027-01-01.md`. The sunflower came first: more Americans recognise it than a rose, and the set had no dark-centred yellow flower.
+- **What it is.** One Meshy sculpt cut into two press-fit parts: a yellow petal ring and a brown seed disc that hides the peg (`RINGED` in `model.js`, shared with the daisy). 65 mm by default; brown is a new colour. 1 image, 10 credits, 1 download.
+- **Repaired in the fit, not by spending again.** Meshy merged the back row of petals and made the disc more than half the width. `fit_daisy_whole.py` now lengthens the petals (`--stretch`) and lays a second copy of the sculpted row underneath (`--row`). The disc is 47% of the width.
+- **Truer collision size.** New meshes split long triangles before their collision capsules are fitted, so the sunflower counts as 1.09 times its bloom, like the rose. The daisy still counts as 1.65 times, because saved layouts were settled with it.
+- **Checked:** one watertight body each, 0 mm² unsupported, no slicer warnings (12.3 g and 3.5 g, 56 minutes together), no overlap in two test bouquets. Not printed.

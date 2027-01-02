@@ -28,6 +28,13 @@ for(const stage of ['open','half','bud'])for(const mm of [40,55,110]){
  assert.ok(Math.abs(ring.dims.garden[0]-mm/55)<1e-12&&ring.dims.garden[2]>=1&&ring.dims.garden[2]>=ring.dims.garden[0],'daisy scales with its bloom, never flatter');
  assert.equal(centre.z,2*ring.dims.garden[2],'the centre sits on the ring floor');
 }
+// The other flat flower cut into petals and a centre, in the same stack.
+for(const [species,petals,eye,color,ref]of [['sunflower','sunflower-ring','sunflower-disc','brown',65]])for(const mm of [40,ref,110]){
+ const [ring,centre,...rest]=design({species,stage:'open',width:1,mm,form:0});
+ assert.deepEqual([ring.dims.mesh,centre.dims.mesh,centre.color,rest.length],[petals,eye,color,0]);
+ assert.ok(Math.abs(ring.dims.garden[0]-mm/ref)<1e-12&&ring.dims.garden[2]>=Math.max(1,ring.dims.garden[0]),species+' scales with its bloom, never flatter');
+ assert.equal(centre.z,2*ring.dims.garden[2],species+': the centre sits on the ring floor');
+}
 for(const stage of ['open','half','bud'])for(const mm of [45,110]){
  const parts=design({species:'tulip',stage,width:1,mm,form:0});
  assert.deepEqual(parts.map(p=>p.dims.mesh),stage==='open'?['tulip-open','tulip-stamens']:['tulip-half']);
@@ -79,7 +86,7 @@ for (const stage of ['open', 'half', 'bud']) {
   assert.equal(index.length / 3, {open: 135346, half: 85412, bud: 56438}[stage]);
 }
 // The daisy and tulip parts too: every coloured part the preview draws is its print surface.
-for (const f of [{ species: 'daisy', stage: 'open', mm: 60 }, { species: 'tulip', stage: 'open', mm: 45 }, { species: 'tulip', stage: 'half', mm: 50 }]) {
+for (const f of [{ species: 'daisy', stage: 'open', mm: 60 }, { species: 'tulip', stage: 'open', mm: 45 }, { species: 'tulip', stage: 'half', mm: 50 }, { species: 'sunflower', stage: 'open', mm: 70 }]) {
   const flower = buildFlower({ id: 4, width: 1, form: 0, color: 'white', ...f }, { ...pose, thin: false, slim: true }, 0), meshes = [];
   flower.traverse(o => { if (o.userData.petal) meshes.push(o); });
   const { gardenMesh } = await import('./garden-rose.js'), parts = design({ width: 1, form: 0, ...f });

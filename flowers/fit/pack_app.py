@@ -11,15 +11,19 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 OUT, APP = os.path.join(ROOT, 'flowers', 'out'), os.path.join(ROOT, 'app')
 OPENSCAD = os.path.join(ROOT, 'tools', 'openscad', 'OpenSCAD-2026.10.05-x86-64', 'openscad.com')
 SLIDE = 'slide_hole();'
+# Socket of a centre on the last 6 mm of peg, under a cone that prints without a bridge. The daisy's cone starts 0.4 mm too
+# high, which leaves a 0.4 mm skin under a hollow; it stays as it is because the daisy is in use.
+CAP = 'rib_hole(depth = 6.4); translate([0, 0, 6.39]) cylinder(d1 = 5.6, d2 = 1.6, h = 2.01, $fn = 48);'
 # name: (fitted STL, title, faces, joint cut, socket radius, socket top). Slide-hole parts are plugged first.
 PARTS = {
   'daisy-ring': ('daisy-whole-ring-55mm.stl', 'Daisy petal ring', 40000, SLIDE, 3.25, 2.05),
-  'daisy-centre': ('daisy-whole-centre-core-55mm.stl', 'Daisy centre', 40000,
-                   'rib_hole(depth = 6.4); translate([0, 0, 6.79]) cylinder(d1 = 5.6, d2 = 1.6, h = 2.01, $fn = 48);', 3.45, 8.85),
+  'daisy-centre': ('daisy-whole-centre-core-55mm.stl', 'Daisy centre', 40000, CAP.replace('6.39', '6.79'), 3.45, 8.85),
   'tulip-open': ('tulip-open-45mm.stl', 'Open tulip cup', 40000, SLIDE, 3.25, 2.05),
   'tulip-stamens': ('tulip-stamens-core.stl', 'Tulip stamens', 16000, 'rib_hole(depth = 6.4);', 3.45, 6.45),
   'tulip-half': ('tulip-half-36mm-core.stl', 'Half-open tulip', 40000, 'rib_hole();', 3.45, 8.45),
   'lavender-spike': ('lavender-spike-60mm-core.stl', 'Lavender spike', 40000, 'rib_hole();', 3.45, 8.45),
+  'sunflower-ring': ('sunflower-whole-ring-65mm.stl', 'Sunflower petal ring', 40000, SLIDE, 3.25, 2.05),
+  'sunflower-disc': ('sunflower-whole-centre-core-65mm.stl', 'Sunflower seed disc', 30000, CAP, 3.45, 8.45),
 }
 HEAD = ('//! {} by Nicholas Nguyen via Meshy 6 Lite, adapted for Petal (keyed joint, support-free base). CC BY 4.0 '
         'https://creativecommons.org/licenses/by/4.0/ https://www.meshy.ai/ Little-endian vertex and socket counts, '
@@ -73,8 +77,12 @@ for name in sys.argv[1:] or PARTS:
     t = tm.load_mesh(os.path.join(d, 'cut.stl'), process=True)
   b = manifold(t.vertices, t.faces).decompose()
   print(name, "bodies", sorted(round(x.volume(), 2) for x in b)); b = [max(b, key=lambda x: x.volume())]; assert b[0].status() == md.Error.NoError, name
-  o = b[0].to_mesh(); v, f = o.vert_properties[:, :3].astype('<f4'), o.tri_verts.astype('<u4')
+  o = max(b[0].simplify(0.005).decompose(), key=lambda x: x.volume()).to_mesh()  # drops zero-thickness slivers left by the cut
+  v, f = o.vert_properties[:, :3].astype('<f4'), o.tri_verts.astype('<u4')
+  _, same = np.unique(v, axis=0, return_inverse=True); again = np.bincount(same.ravel())[same.ravel()] > 1
+  v[again] -= 0.004 * tm.Trimesh(v, f, process=False).vertex_normals[again]  # skins that only touch: an STL would weld them
   v[:, 2] = np.maximum(v[:, 2], 0)  # float noise from the cut leaves a few vertices at -0.002; the bed is z = 0
+  whole = tm.Trimesh(v, f, process=True); assert whole.is_watertight and whole.body_count == 1, (name, whole.body_count)
   sock = (np.hypot(v[:, 0], v[:, 1]) <= sock_r) & (v[:, 2] <= sock_z)
   order = np.concatenate([np.flatnonzero(sock), np.flatnonzero(~sock)])
   v, f = v[order], np.argsort(order).astype('<u4')[f]

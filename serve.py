@@ -35,7 +35,8 @@ GARDEN = ROOT / "app" / "garden-rose-data.js"
 # Meshy sculpts: flowers/fit/pack_app.py fills their overhangs and checks them layer by layer, as a slicer sees them. The
 # per-face check below reads their surface noise as overhang, so its warning is left out for them. ponytail: checked at
 # 1x; scaled past about 2x, Meshy's thinnest stray sheets inside the cups become a line wide and could droop.
-SCULPTED = ("daisy-ring", "daisy-centre", "tulip-open", "tulip-stamens", "tulip-half", "lavender-spike")
+SCULPTED = ("daisy-ring", "daisy-centre", "tulip-open", "tulip-stamens", "tulip-half", "lavender-spike",
+            "sunflower-ring", "sunflower-disc")
 MASTERS = {"open": GARDEN, "half": GARDEN.with_name("garden-rose-half.js"), "bud": GARDEN.with_name("garden-rose-bud.js"),
            **{k: GARDEN.with_name(f"garden-{k}.js") for k in SCULPTED}}
 PARTS_SCAD = ROOT / "scad" / "parts.scad"
@@ -223,7 +224,7 @@ def garden_stl(source, scale, rib):
             xy[flat] += (0.4 - rib) * axis
     t = xyz[faces]
     n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
-    n /= np.linalg.norm(n, axis=1)[:, None]
+    n /= np.maximum(np.linalg.norm(n, axis=1), 1e-12)[:, None]  # a zero-area triangle keeps a zero normal, as STL allows
     records = np.zeros(len(t), dtype=[("n", "<f4", 3), ("v", "<f4", (3, 3)), ("a", "<u2")])
     records["n"], records["v"] = n, t
     return bytes(80) + len(t).to_bytes(4, "little") + records.tobytes()
