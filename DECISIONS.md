@@ -655,3 +655,11 @@ Known and not changed: a loose bouquet's preview lets flower heads overlap by up
 - **Simplifying rippled the underside**, which left 206 mm² of the first layer in the air. `pack_app.py` now presses the lowest 0.35 mm flat when that happens: 1.6 mm² left.
 - **Garden mix** was settled again. It prints 62 parts, 22 fewer, because it has one foliage spray where it had three baby's breath sprigs.
 - **Not checked:** no physical print yet.
+
+## 2027-01-01 — The peony joins the set
+
+- **Why.** It is the best-known full bloom the set lacked, and it can be the focal flower of a bouquet where the rose is not wanted.
+- **What.** One Meshy job, 10 credits, two images (the first looked like a lotus and was rejected before Meshy). One printed part, 70 mm, blush by default, on the green sepal star. Open, half-open and bud are the same sculpt at different sizes.
+- **Sealed hollows.** The sculpt had 13 tiny closed hollows in its creases, 1.5 mm³ in all. `pack_app.py` fills them. It still refuses a second body or a hollow over 2 mm³.
+- **Cost to print.** It is the heaviest Meshy bloom made for this set: 32 g and 98 minutes at 70 mm.
+- **Not checked:** no physical print yet.

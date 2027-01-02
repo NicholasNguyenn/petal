@@ -36,7 +36,7 @@ for(const [species,petals,eye,color,ref]of [['sunflower','sunflower-ring','sunfl
  assert.equal(centre.z,2*ring.dims.garden[2],species+': the centre sits on the ring floor');
 }
 // Full blooms of one part, on a sepal star.
-for(const [species,mesh,ref]of [['dahlia','dahlia',70]])for(const stage of ['open','half','bud'])for(const mm of [40,110]){
+for(const [species,mesh,ref]of [['dahlia','dahlia',70],['peony','peony',70]])for(const stage of ['open','half','bud'])for(const mm of [40,110]){
  const [sepals,bloom,...rest]=design({species,stage,width:1,mm,form:0});
  assert.deepEqual([sepals.role,bloom.dims.mesh,bloom.z,rest.length],['sepals',mesh,2,0]);
  assert.ok(Math.abs(bloom.dims.garden[0]-mm/ref)<1e-12&&bloom.dims.garden[2]>=Math.max(1,bloom.dims.garden[0]));
@@ -92,7 +92,7 @@ for (const stage of ['open', 'half', 'bud']) {
   assert.equal(index.length / 3, {open: 135346, half: 85412, bud: 56438}[stage]);
 }
 // The daisy and tulip parts too: every coloured part the preview draws is its print surface.
-for (const f of [{ species: 'daisy', stage: 'open', mm: 60 }, { species: 'tulip', stage: 'open', mm: 45 }, { species: 'tulip', stage: 'half', mm: 50 }, { species: 'sunflower', stage: 'open', mm: 70 }, { species: 'anemone', stage: 'half', mm: 55 }, { species: 'dahlia', stage: 'open', mm: 75 }]) {
+for (const f of [{ species: 'daisy', stage: 'open', mm: 60 }, { species: 'tulip', stage: 'open', mm: 45 }, { species: 'tulip', stage: 'half', mm: 50 }, { species: 'sunflower', stage: 'open', mm: 70 }, { species: 'anemone', stage: 'half', mm: 55 }, { species: 'dahlia', stage: 'open', mm: 75 }, { species: 'peony', stage: 'half', mm: 65 }]) {
   const flower = buildFlower({ id: 4, width: 1, form: 0, color: 'white', ...f }, { ...pose, thin: false, slim: true }, 0), meshes = [];
   flower.traverse(o => { if (o.userData.petal) meshes.push(o); });
   const { gardenMesh } = await import('./garden-rose.js'), parts = design({ width: 1, form: 0, ...f }).filter((p) => p.dims);

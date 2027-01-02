@@ -27,6 +27,7 @@ PARTS = {
   'anemone-petals': ('anemone-whole-ring-60mm.stl', 'Anemone petals', 40000, SLIDE, 3.25, 2.05),
   'anemone-centre': ('anemone-whole-centre-core-60mm.stl', 'Anemone centre', 30000, CAP, 3.45, 8.45),
   'dahlia': ('dahlia-whole-70mm-core.stl', 'Dahlia', 50000, 'rib_hole();', 3.45, 8.45),
+  'peony': ('peony-whole-70mm-core.stl', 'Peony', 70000, 'rib_hole();', 3.45, 8.45),
 }
 HEAD = ('//! {} by Nicholas Nguyen via Meshy 6 Lite, adapted for Petal (keyed joint, support-free base). CC BY 4.0 '
         'https://creativecommons.org/licenses/by/4.0/ https://www.meshy.ai/ Little-endian vertex and socket counts, '
@@ -88,7 +89,8 @@ for name in sys.argv[1:] or PARTS:
   v[again] -= 0.004 * tm.Trimesh(v, f, process=False).vertex_normals[again]  # skins that only touch: an STL would weld them
   v[:, 2] = np.maximum(v[:, 2], 0)  # float noise from the cut leaves a few vertices at -0.002; the bed is z = 0
   shells = tm.Trimesh(v, f, process=True).split(only_watertight=False); whole = max(shells, key=lambda p: len(p.faces))
-  assert whole.is_watertight and sum(abs(p.volume) for p in shells) - abs(whole.volume) < 0.1, (name, 'a second body or a sealed hollow')
+  rest = [p.volume for p in shells if p is not whole]  # negative: a sealed hollow, filled in by leaving its shell out
+  assert whole.is_watertight and sum(x for x in rest if x > 0) < 0.1 and min(rest, default=0) > -2, (name, 'a second body or a big hollow', rest)
   v, f = np.array(whole.vertices, '<f4'), np.array(whole.faces, '<u4')  # without the sculpt's pinhead bubbles
   sock = (np.hypot(v[:, 0], v[:, 1]) <= sock_r) & (v[:, 2] <= sock_z)
   order = np.concatenate([np.flatnonzero(sock), np.flatnonzero(~sock)])

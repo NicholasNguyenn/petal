@@ -13,6 +13,7 @@ export const SPECIES = {
   tulip: { plural: 'tulips', color: 'pink', bloomMm: 45, sepals: false, leaves: 1, center: false, shape: 'pointed', order: 2 },
   daisy: { plural: 'daisies', color: 'white', bloomMm: 55, sepals: false, leaves: 1, center: true, shape: 'round', order: 3 },
   lavender: { plural: 'lavender', color: 'lavender', bloomMm: null, sepals: false, leaves: 0, center: false, shape: null, order: 4 },
+  peony: { plural: 'peonies', color: 'blush', bloomMm: 70, sepals: true, leaves: 1, center: false, shape: 'round', order: 9 },
   sunflower: { plural: 'sunflowers', color: 'yellow', bloomMm: 65, sepals: false, leaves: 1, center: true, shape: 'pointed', order: 8 },
   // center: true is the daisy's; an object sizes another printed center ({ d, h, ring, color }; centerSize()).
   ranunculus: { plural: 'ranunculus', color: 'coral', bloomMm: 50, sepals: true, leaves: 1, center: false, shape: 'round', order: 5 },
@@ -1011,7 +1012,7 @@ export const pieceGeometry = (p) => ({ piece: p.piece, ...(p.tiers && { tiers: p
 const RINGED = { daisy: ['daisy-ring', 'daisy-centre', 'yellow', 55], sunflower: ['sunflower-ring', 'sunflower-disc', 'brown', 65],
   anemone: ['anemone-petals', 'anemone-centre', 'ink', 60] };
 // Full Meshy blooms of one colour, on a sepal star: the mesh and the bloom size it was fitted at.
-const ONE_PART = { dahlia: ['dahlia', 70] };
+const ONE_PART = { dahlia: ['dahlia', 70], peony: ['peony', 70] };
 // The pieces of one flower's head, bottom up, with each piece's height in the stack.
 export function design(f) {
   // The Meshy lavender spike (flowers/README.md): one size, as lavender has no bloom size; 15 mm across, 60 mm tall.

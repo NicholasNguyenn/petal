@@ -496,7 +496,7 @@ export function settle(flowers, { iterations, initial = seedPegs(flowers), polis
 // How many grams of sand, gravel or coins in the vase keep the bouquet up when it is tipped 15 degrees, rounded up to 50.
 // Head weights are grams for a 100 mm bloom, from the printed meshes at three quarters of solid PLA; they grow with the
 // cube of the size. An estimate: nothing here has been printed and weighed, so the guide says to test it by hand.
-const HEAD_GRAMS = { rose: 150, tulip: 135, daisy: 75, sunflower: 60, dahlia: 65, ranunculus: 160, anemone: 67, cosmos: 35 }, PLA = 1.24e-3, FILL = 1.2e-3;
+const HEAD_GRAMS = { rose: 150, tulip: 135, daisy: 75, sunflower: 60, dahlia: 65, peony: 129, ranunculus: 160, anemone: 67, cosmos: 35 }, PLA = 1.24e-3, FILL = 1.2e-3;
 export function ballast(flowers, placed, tilt = 15) {
   const vase = placed.vase, foot = vase.profile[0][0], sum = [0, 0, 0, 0];
   const put = (g, x, y, z) => { sum[0] += g; sum[1] += g * x; sum[2] += g * y; sum[3] += g * z; };

@@ -36,7 +36,7 @@ GARDEN = ROOT / "app" / "garden-rose-data.js"
 # per-face check below reads their surface noise as overhang, so its warning is left out for them. ponytail: checked at
 # 1x; scaled past about 2x, Meshy's thinnest stray sheets inside the cups become a line wide and could droop.
 SCULPTED = ("daisy-ring", "daisy-centre", "tulip-open", "tulip-stamens", "tulip-half", "lavender-spike",
-            "sunflower-ring", "sunflower-disc", "anemone-petals", "anemone-centre", "dahlia")
+            "sunflower-ring", "sunflower-disc", "anemone-petals", "anemone-centre", "dahlia", "peony")
 MASTERS = {"open": GARDEN, "half": GARDEN.with_name("garden-rose-half.js"), "bud": GARDEN.with_name("garden-rose-bud.js"),
            **{k: GARDEN.with_name(f"garden-{k}.js") for k in SCULPTED}}
 PARTS_SCAD = ROOT / "scad" / "parts.scad"

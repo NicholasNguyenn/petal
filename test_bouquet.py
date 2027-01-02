@@ -288,7 +288,7 @@ def test_floral_redesign():
     script = """
 import {design,pieceGeometry} from './app/model.js';
 const cases=[];
-for(const species of ['daisy','tulip','sunflower','anemone','dahlia','cosmos','ranunculus'])for(const stage of ['open','half','bud']){
+for(const species of ['daisy','tulip','sunflower','anemone','dahlia','peony','cosmos','ranunculus'])for(const stage of ['open','half','bud']){
  const sizes=species==='tulip'?[45,110]:[40,110];
  for(const mm of sizes)for(const form of [0,2]){
   const flower={species,stage,mm,width:1,form};
