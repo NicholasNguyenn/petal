@@ -16,7 +16,7 @@ export const SPECIES = {
   sunflower: { plural: 'sunflowers', color: 'yellow', bloomMm: 65, sepals: false, leaves: 1, center: true, shape: 'pointed', order: 8 },
   // center: true is the daisy's; an object sizes another printed center ({ d, h, ring, color }; centerSize()).
   ranunculus: { plural: 'ranunculus', color: 'coral', bloomMm: 50, sepals: true, leaves: 1, center: false, shape: 'round', order: 5 },
-  anemone: { plural: 'anemones', color: 'white', bloomMm: 60, sepals: false, leaves: 1, center: { d: 13, h: 8.5, ring: 2.6, color: 'ink' }, shape: 'round', order: 6 },
+  anemone: { plural: 'anemones', color: 'white', bloomMm: 60, sepals: false, leaves: 1, center: true, shape: 'round', order: 6 },
   cosmos: { plural: 'cosmos', color: 'berry', bloomMm: 60, sepals: false, leaves: 1, center: { d: 14, h: 8.5, ring: 0, color: 'yellow' }, shape: 'round', order: 7 },
 };
 
@@ -931,14 +931,6 @@ const HEADS = {
         petal: P(22 - 10 * t, (14 - 5 * t) * w, 0.3 + 0.2 * t, { maxCurl: 0 }) };
     });
   },
-  // Two overlapping rings of three broad, rounded petals, bed-backed like the daisy's rays; they cup up more as the
-  // flower closes. The dark domed center with its ring of stamens is a separate piece (SPECIES.anemone.center).
-  anemone: (w, stage) => {
-    const [len, curl, cup] = { open: [27, 0.07, 0.32], half: [25, 0.11, 0.4], bud: [21, 0.16, 0.48] }[stage];
-    return [
-      { n: 3, r: 5, h: 0, tilt: 0, phase: 0, flat: true, petal: P(len, 25 * w, cup, { thick: 1.8, curl }) },
-      { n: 3, r: 5, h: 0, tilt: 0, phase: 60, flat: true, petal: P(len - 2, 23 * w, cup + 0.04, { thick: 2.3, curl: curl - 0.01 }) }];
-  },
   // Eight wedge petals, broad and blunt at the end with three small teeth, around a small gold center.
   cosmos: (w, stage) => {
     const [len, curl, cup] = { open: [29, 0.05, 0.16], half: [27, 0.09, 0.22], bud: [21, 0.15, 0.3] }[stage];
@@ -1027,7 +1019,8 @@ export const centerSize = (piece) => ({ d: DAISY_CENTER.diameter, h: DAISY_CENTE
 export const pieceGeometry = (p) => ({ piece: p.piece, ...(p.tiers && { tiers: p.tiers, scale: p.scale }), ...(p.core && { core: p.core }), ...p.dims });
 // Flat Meshy flowers sculpted whole, then cut in two: petal ring, centre pressed on the peg above it, its colour, and
 // the bloom size they were fitted at (flowers/README.md).
-const RINGED = { daisy: ['daisy-ring', 'daisy-centre', 'yellow', 55], sunflower: ['sunflower-ring', 'sunflower-disc', 'brown', 65] };
+const RINGED = { daisy: ['daisy-ring', 'daisy-centre', 'yellow', 55], sunflower: ['sunflower-ring', 'sunflower-disc', 'brown', 65],
+  anemone: ['anemone-petals', 'anemone-centre', 'ink', 60] };
 // The pieces of one flower's head, bottom up, with each piece's height in the stack.
 export function design(f) {
   // The Meshy lavender spike (flowers/README.md): one size, as lavender has no bloom size; 15 mm across, 60 mm tall.

@@ -634,3 +634,11 @@ Known and not changed: a loose bouquet's preview lets flower heads overlap by up
 - **Repaired in the fit, not by spending again.** Meshy merged the back row of petals and made the disc more than half the width. `fit_daisy_whole.py` now lengthens the petals (`--stretch`) and lays a second copy of the sculpted row underneath (`--row`). The disc is 47% of the width.
 - **Truer collision size.** New meshes split long triangles before their collision capsules are fitted, so the sunflower counts as 1.09 times its bloom, like the rose. The daisy still counts as 1.65 times, because saved layouts were settled with it.
 - **Checked:** one watertight body each, 0 mm² unsupported, no slicer warnings (12.3 g and 3.5 g, 56 minutes together), no overlap in two test bouquets. Not printed.
+
+## 2027-01-01 — The anemone is a Meshy sculpt
+
+- **Why.** The code-made anemone was six identical slabs with straight 7 mm walls round a button (`flowers/renders/anemone-before.png`).
+- **Now.** One sculpt cut into ruffled, overlapping petals in any colour and an ink centre: a dimpled button in a ring of stamens, one press-fit part that hides the peg (`flowers/renders/anemone.png`). It came back with 12 petals, not the 8 asked for; real anemones also come semi-double, and it looks fuller. 1 image, 10 credits, 1 download.
+- **Stamens** keep their sculpted tops and stand on solid columns, so nothing thin can snap.
+- **What changes for saved bouquets.** Anemones keep their place, size and colour but take the new shape, and petal width no longer applies. `bud-vase` was re-solved.
+- **Checked:** one watertight body each, no slicer warnings (12.5 g and 2.4 g), no overlap in three bouquets. Not printed.

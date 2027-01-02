@@ -3,6 +3,7 @@
 #   --name=sunflower-whole names the files for another flat flower (default daisy-whole).
 #   --stretch=17.3,1.25 makes the petals longer: 1.25 times from radius 17.3 mm outward, then back to the full width.
 #   --row=15,2 lays a second copy of the petals under the first, turned 15 deg and 2 mm lower, to close gaps.
+#   --thick=0.5 thickens the petals downward by 0.5 mm, for a sculpt whose rims are under 1.2 mm.
 #   --probe prints the radial top/bottom profile to pick cut and centre radius by eye.
 # Ring: cut flat at the petal undersides (cut), overhangs filled at 45 deg (no supports), 2 mm floor
 # under the centre, 5.4 mm slide hole. Centre: the dome inside radius rc, solid from z 2 up, sits on the
@@ -12,7 +13,7 @@ sys.path[:0] = [os.environ.get('PETAL_MESH_LIB', r'C:\Users\glitc\Documents\Code
 import numpy as np, trimesh as tm, manifold3d as md
 args = [a for a in sys.argv[1:] if not a.startswith('--')]; probe = '--probe' in sys.argv
 opt = lambda k, d=None: next((a.split('=', 1)[1] for a in sys.argv if a.startswith(f'--{k}=')), d)
-NAME, STRETCH, ROW = opt('name', 'daisy-whole'), opt('stretch'), opt('row')
+NAME, STRETCH, ROW, THICK = opt('name', 'daisy-whole'), opt('stretch'), opt('row'), float(opt('thick', 0))
 src, out = args[0], args[1]; D = float(args[2]) if len(args) > 2 else 55.0
 m = max(tm.load_mesh(src, process=True).split(only_watertight=False), key=lambda b: len(b.faces))
 if len(m.faces) > 90000:  # Meshy gives ~300k faces; 80k keeps every bead at 55 mm and fits in minutes, not hours
@@ -34,6 +35,8 @@ if probe:
 CUT, RC = float(args[3]), float(args[4]); GAP, FLOOR, SLIDE_D = 0.15, 2.0, 5.4
 cyl = lambda r, h, z=0: md.Manifold.cylinder(h, r, r, 128).translate((0, 0, z))
 a = md.Manifold(md.Mesh(vert_properties=np.array(v, dtype='f'), tri_verts=np.array(m.faces, dtype='uint32')))
+if THICK:
+  a = md.Manifold.batch_boolean([a] + [a.translate((0, 0, -d)) for d in np.linspace(0, THICK, 3)[1:]], md.OpType.Add)
 t = a.translate((0, 0, -CUT)).trim_by_plane((0, 0, 1), 0); whole = t
 if ROW:
   turn, down = map(float, ROW.split(','))

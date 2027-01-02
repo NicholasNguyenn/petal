@@ -36,7 +36,7 @@ GARDEN = ROOT / "app" / "garden-rose-data.js"
 # per-face check below reads their surface noise as overhang, so its warning is left out for them. ponytail: checked at
 # 1x; scaled past about 2x, Meshy's thinnest stray sheets inside the cups become a line wide and could droop.
 SCULPTED = ("daisy-ring", "daisy-centre", "tulip-open", "tulip-stamens", "tulip-half", "lavender-spike",
-            "sunflower-ring", "sunflower-disc")
+            "sunflower-ring", "sunflower-disc", "anemone-petals", "anemone-centre")
 MASTERS = {"open": GARDEN, "half": GARDEN.with_name("garden-rose-half.js"), "bud": GARDEN.with_name("garden-rose-bud.js"),
            **{k: GARDEN.with_name(f"garden-{k}.js") for k in SCULPTED}}
 PARTS_SCAD = ROOT / "scad" / "parts.scad"
@@ -193,7 +193,9 @@ def defines(geo):
         return {"part": piece}
     if "garden" in geo:
         # The browser supplies three bounded scale factors, never triangulation or file paths.
-        x, y, z = rows([geo["garden"]], 1, [(0.68, 2.5), (0.64, 2.5), (0.8, 2.5)])[0]
+        # A 40 mm bloom (LIMITS.minMm in model.js) is 0.57 of a part fitted at 70 mm.
+        low = (0.55, 0.55) if "mesh" in geo else (0.68, 0.64)
+        x, y, z = rows([geo["garden"]], 1, [(low[0], 2.5), (low[1], 2.5), (0.8, 2.5)])[0]
         if max(x, y) > z or min(x, y) < 0.85 * max(x, y):
             raise Rejected("invalid Garden rose proportions")
         mesh = geo.get("mesh", geo.get("roseStage", "open"))
